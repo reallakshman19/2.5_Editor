@@ -127,5 +127,6 @@ dialog.engineering-dialog:not(:modal,.engineering-dialog--report,.engineering-di
   #hifi-viewer-workspace{position:relative}
   #hifi-viewer-stage{margin-right:17px}
   #hifi-inspector-shell{position:absolute;inset:0 0 0 auto;z-index:6;transition:none}
+  #hifi-inspector-shell:not(.collapsed){top:54px}
   #hifi-shell.canvas-focus #hifi-viewer-stage{margin-right:0}
 }

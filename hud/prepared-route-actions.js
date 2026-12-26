@@ -15,11 +15,11 @@ export async function planPreparedLine(state,shellApi,isCurrent){
   const parsed=parseHudLineCommand(text,anchor,axis),meta={source:'hud-enter'};
   const active=draft.newLine?null:draft.routeId||engine.getActiveRoute()?.id;
   const routeId=active||uid('route'),commands=[];
-  let warnings=[];
+  let catalogueWarnings=null;
   if(!active){
     const qualified=await resolvePipeAuthoringSpec({size:draft.size||draft.bore||'',...(draft.schedule?{schedule:draft.schedule}:{}),rating:draft.rating||'',pipelineRef:draft.pipelineRef||'',...(draft.materialGrade?{materialGrade:draft.materialGrade}:{})},shellApi,isCurrent);
     if(!qualified||!isCurrent())return null;
-    warnings=qualified.warnings;
+    catalogueWarnings=qualified.warnings;
     commands.push(createCommand(CommandTypes.ROUTE_START,{...parsed.fromPoint,routeId,spec:qualified.spec},{source:'hud-start-route'}));
   }
   let bend;
@@ -34,16 +34,16 @@ export async function planPreparedLine(state,shellApi,isCurrent){
     }
   }
   commands.push(createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId,to:parsed.toPoint,mergeCollinear:true,...(bend?{bend}:{})},{...meta,mode:parsed.mode,commandText:parsed.commandText}));
-  return {routeId,commands,axis,sign,parsed,length,bend,warnings};
+  return {routeId,commands,axis,sign,parsed,length,bend,catalogueWarnings};
 }
 export async function commitPreparedLine(state,shellApi,isCurrent){
   const draft = await planPreparedLine(state,shellApi,isCurrent);
   if (!draft) return null;
-  const {routeId,commands,axis,sign,parsed,length,bend,warnings}=draft;
+  const {routeId,commands,axis,sign,parsed,length,bend,catalogueWarnings}=draft;
   const route=await shellApi.getRouteEngine().executePrepared(commands,{isCurrent});
   if(!route)return null;
   const nextAnchor=route.nodes.at(-1);
-  return {routeId,anchorPoint:nextAnchor,previewPoint:computePreviewPoint(nextAnchor,axis,parsed.lengthMm||length,sign),lastLengthMm:parsed.lengthMm||length,parsed,warnings:[...warnings,...(bend&&route.engineering?.at(-1)?.warning?[route.engineering.at(-1).warning]:[])]};
+  return {routeId,anchorPoint:nextAnchor,previewPoint:computePreviewPoint(nextAnchor,axis,parsed.lengthMm||length,sign),lastLengthMm:parsed.lengthMm||length,parsed,catalogueWarnings,warnings:bend&&route.engineering?.at(-1)?.warning?[route.engineering.at(-1).warning]:[]};
 }
 export function planPreparedPolyline(payload,values={},qualified=null){
   const routeId=uid('route');

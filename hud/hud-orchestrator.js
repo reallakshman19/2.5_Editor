@@ -113,7 +113,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     autoCollapseBm1();
     const nextDraft = buildInitialLineDraft(shellApi, store.getState().draft || {});
     const awaitingAnchorClick = !nextDraft.anchorPoint;
-    store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, awaitingAnchorClick, errors: [], notice: null, pipeConnection: null });
+    store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, awaitingAnchorClick, errors: [], notice: null, pipeSpecWarnings:[], pipeConnection: null });
     emitHudTrace('LINE_MODE_OPEN', { axis: nextDraft.axis, routeId: nextDraft.routeId || null, awaitingAnchorClick });
   };
   const activatePolyline = () => {
@@ -195,7 +195,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         const latest=store.getState().draft||state.draft||{};
         const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm, ...(result.clearCommand ? {commandText: ''} : {}) });
         nextDraft.previewPoint = result.previewPoint;
-        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[] });
+        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[],pipeSpecWarnings:result.catalogueWarnings??store.getState().pipeSpecWarnings??[] });
         emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
       };
       const start = pipeSnaps.startAt(input.draft.anchorPoint);
@@ -213,7 +213,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
           applied: receipt => {
             const route = engine.getActiveRoute(), anchorPoint = route.nodes.at(-1);
             const lastLengthMm = line?.parsed.lengthMm || state.lastLengthMm;
-            advance({routeId: route.id, anchorPoint, lastLengthMm, warnings:receipt.warnings, clearCommand:true,
+            advance({routeId: route.id, anchorPoint, lastLengthMm, warnings:receipt.warnings,catalogueWarnings:line?.catalogueWarnings, clearCommand:true,
               previewPoint:computePreviewPoint(anchorPoint, line?.axis || state.draft.axis, lastLengthMm || state.draft.lengthMm, line?.sign || state.draft.sign)});
             shellApi.setViewerStatus?.('Pipe connected · revision ' + receipt.revision, 'ok');
           },

@@ -20,7 +20,7 @@ export function openThreeEditPipe({canvas,renderer,engine,shellApi,isCurrent,onC
  const offset=input('Plane offset (mm)',defaults.startElevationMm??0,'number'),grid=input('Cursor grid (mm)',0,'number');grid.min=0;
  const coord=input('XYZ / @dX,dY,dZ','');coord.placeholder='0,0,1000';
  const info=el('p','Click start and next point, or drag to draw. Typed XYZ may change elevation.'),list=el('ol'),actions=el('div');actions.className='three-edit-pipe-actions';root.append(info,list,actions);canvas.append(root);
- const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;actions.append(b);return b;};
+ const button=(label,fn)=>{const b=el('button',label);b.type='button';b.className='hifi-btn';b.onclick=fn;actions.append(b);return b;};
  let points=[],pending=null,preview=null,group=new T.Group(),active=true,busy=false,generation=0,rows=[];
  group.name='Pipe route draft preview';renderer.addOverlayGroup(group,{quiet:true});
  const live=()=>active&&root.isConnected&&isCurrent()&&engine.getState().model===basis;
