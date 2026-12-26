@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inspector} from '../inspector-browser.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {serve,openBrowser,openEditor,option} from './harness.mjs';
 const site=await serve(option('--site','reports/site')),browser=await openBrowser({plain:true}),out=option('--shots',null);
@@ -11,6 +12,7 @@ try{
   const {page,context,errors}=await openEditor(browser,site.url,{width,height});
   const r={width,height};results.push(r);
   try{await page.locator('#hifi-btn-piping').click();await page.waitForTimeout(400);r.viewer=await measure(page,'#hifi-viewer-canvas');assert.ok(r.viewer.usable>=70,JSON.stringify(r.viewer));
+   if(width<=1600){const aperture=()=>page.locator('#hifi-viewer-canvas canvas').boundingBox();const before=await aperture();await inspector(page);assert.deepEqual(await aperture(),before,'Property popup must not shift camera aperture');await inspector(page,false);assert.deepEqual(await aperture(),before);r.inspectorStable=true;}
    await page.locator('#hifi-btn-canvas-focus').click();await page.waitForTimeout(350);r.full=await measure(page,'#hifi-viewer-canvas');assert.ok(r.full.gross>=r.viewer.gross-1);await page.locator('#hifi-btn-canvas-focus').click();await page.waitForTimeout(350);
    await page.locator('#hifi-tab-three-edit').click();await page.waitForFunction(()=>window.__threeEdit?.renderer?._camera);await page.waitForTimeout(300);r.three=await measure(page,'#hifi-three-edit-canvas');assert.ok(r.three.usable>=70,JSON.stringify(r.three));
    if(width===1440){

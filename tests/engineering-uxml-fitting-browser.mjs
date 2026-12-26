@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
 export async function runUxmlFittingBrowser(context,address){
  const page=await context.newPage(),steps=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  const fixture=JSON.parse(await readFile(new URL('./fixtures/phase08-editor-native-ceg.json',import.meta.url),'utf8'));
- const select=async()=>{await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='T1'),null,'uxml-fitting-browser');});for(const name of ['Edit component properties and placement','Explicit fitting port connections']){const x=page.getByText(name,{exact:true});if(!await x.evaluate(n=>n.parentElement.open))await x.click();}};
+ const select=async()=>{await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='T1'),null,'uxml-fitting-browser');});await inspector(page);for(const name of ['Edit component properties and placement','Explicit fitting port connections']){const x=page.getByText(name,{exact:true});if(!await x.evaluate(n=>n.parentElement.open))await x.click();}};
  const download=async()=>{const pending=page.waitForEvent('download',{timeout:30000});await page.locator('#hifi-btn-export-uxml').click();return readFile(await (await pending).path(),'utf8');};
  const inspect=xml=>page.evaluate(text=>{const d=new DOMParser().parseFromString(text,'application/xml'),rows=t=>[...d.querySelectorAll(t+' > Item')].map(n=>JSON.parse(n.getAttribute('data')));return {ports:rows('Ports'),anchors:rows('Anchors')};},xml);
  try{

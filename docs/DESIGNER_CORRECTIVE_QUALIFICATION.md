@@ -34,3 +34,10 @@ node tests/site/commands-browser.mjs --site reports/site
 ```
 
 These tests use independent literal geometric values and pinned source dimensions. They do not simulate commercial designer productivity. Source-qualified industrial originals, sealed independent holdouts, licensed paired commercial trials, full WSW2 35-click reconstruction, broad PCF dialect coverage and physical multi-system clash volume remain NOT_RUN / unqualified. No production deployment or solver-default change.
+
+### Compact inspector regression replay
+
+The superseding hosted run exposed old browser journeys assuming the inspector and 3D tree were already open. The actual collapsed layout now exposes an accessible inspector toggle (expanded state and controlled region). Tests explicitly open the panel when editing and close it before a competing canvas tool; no engineering assertions or tolerances were removed. Typed wall tests wait for each observed committed wall before submitting another point. The expanded inspector is verified not to shift the camera pixel aperture at 1280 and 1440 pixels. CAT02 also revealed a genuine previously masked product error: a double-click on a whole pipe run selected the run via the group-selection path but did not open Properties. The handler now opens the Inspector for both group and single-part selection.
+
+Observed locally: 9/9 UXML actual journeys, full-app join/span and linked-view editing, IR45/47/48/49, 84/84 CAT02 cases, seven room checkpoints, all 132 targeted unit/native tests. Earlier CADC evidence remains source-qualified to the prior v12 working tree; the latest v14 changes above are bounded interaction/accessibility and test-path corrections. Fresh exact-head hosted qualification is required.
+Final local v14: 132/132 targeted tests; 3/3 designer canvas viewport checks (including stable aperture twice), 84/84 CAT02; seven plant-export workflows (35 actual RVM/ATT part records, supports/bend/tee and line labels). All verified locally across the original journeys. The full hosted renderer and packaging workflows must rerun on the next head.

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
 export async function runUxmlRestraintBrowser(context,address){
  const page=await context.newPage(),steps=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  const fixture=JSON.parse(await readFile(new URL('./fixtures/phase08-editor-native-ceg.json',import.meta.url),'utf8'));
- const select=async()=>{await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='S1'),null,'uxml-restraint-browser');});const summary=page.getByText('Connections and component operations',{exact:true});if(!await summary.evaluate(n=>n.parentElement.open))await summary.click();};
+ const select=async()=>{await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='S1'),null,'uxml-restraint-browser');});await inspector(page);const summary=page.getByText('Connections and component operations',{exact:true});if(!await summary.evaluate(n=>n.parentElement.open))await summary.click();};
  const rows=()=>page.evaluate(()=>window.__viewerShell.getRouteEngine().getInlineComponents().find(c=>c.id==='S1')?.metadata?.restraints||[]);
  try{
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});await page.locator('#hifi-btn-piping').click();await page.locator('#hifi-input-pcf').setInputFiles({name:'restraint.uxml',mimeType:'application/xml',buffer:Buffer.from(cegToUxmlXml(fixture))});await page.waitForFunction(()=>!!window.__viewerShell.getRouteEngine().getState().model.uxmlSource);await select();

@@ -5,6 +5,7 @@
  *   node tests/site/plant-export-browser.mjs --site _site [--width 1100] [--only tray] [--shots folder]
  */
 import assert from 'node:assert/strict';
+import {inspector} from '../inspector-browser.mjs';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {createProject} from '../../core/engineering/project-format.js';
@@ -29,10 +30,10 @@ async function tray(){
  await form.getByRole('button',{name:'Browse sizes'}).click();const sizes=page.locator('.section-catalogue');await sizes.waitFor();assert.equal(await sizes.getByRole('option').count(),12);await shot(page,'tray-sizes');await sizes.getByRole('option',{name:/TRAY 450x50x2/}).click();await sizes.getByRole('button',{name:'Draw with this size'}).click();assert.equal(await form.getByLabel('Size',{exact:true}).inputValue(),'TRAY 450x50x2');
  await page.keyboard.press('Escape');await form.waitFor({state:'detached'});await page.keyboard.press('Control+z');await trays(page,1);await page.keyboard.press('Control+y');await trays(page,2);
  await page.evaluate(()=>{const r=window.__viewerShell.getRouteEngine().getRoutes().at(-1),id='route:'+r.id+':seg:'+r.segments[0].id;window.__viewerShell.setSharedSelection([id],id);});
- const edit=page.locator('.steel-editor');await edit.getByRole('heading',{name:'Cable tray'}).waitFor();await edit.getByLabel('Size',{exact:true}).selectOption('TRAY 600x100x2');await edit.getByRole('button',{name:'Apply cable tray'}).click();await until(()=>routes(page),v=>assert.equal(v.at(-1)[0],'TRAY 600x100x2'),'the new size');
+ await inspector(page);const edit=page.locator('.steel-editor');await edit.getByRole('heading',{name:'Cable tray'}).waitFor();await edit.getByLabel('Size',{exact:true}).selectOption('TRAY 600x100x2');await edit.getByRole('button',{name:'Apply cable tray'}).click();await until(()=>routes(page),v=>assert.equal(v.at(-1)[0],'TRAY 600x100x2'),'the new size');
  // The steel tool keeps its own section, grade and highlight.
- await page.keyboard.press('Escape');await page.click('#hifi-tool-profile');await form.waitFor();assert.equal(await form.getByLabel('Grade or material').inputValue(),'');assert.ok(!(await form.getByLabel('Section',{exact:true}).innerText()).includes('TRAY'));await page.keyboard.press('Escape');
- await page.click('#hifi-tab-three-edit');await page.locator('.three-edit-tree, .three-edit-row').first().waitFor();await shot(page,'tray-3d');
+ await inspector(page,false);await page.keyboard.press('Escape');await page.click('#hifi-tool-profile');await form.waitFor();assert.equal(await form.getByLabel('Grade or material').inputValue(),'');assert.ok(!(await form.getByLabel('Section',{exact:true}).innerText()).includes('TRAY'));await page.keyboard.press('Escape');
+ await page.click('#hifi-tab-three-edit');if(await page.locator('.three-edit-layout').evaluate(n=>n.classList.contains('tree-hidden')))await page.getByRole('button',{name:'Tree',exact:true}).click();await page.locator('.three-edit-tree, .three-edit-row').first().waitFor();await shot(page,'tray-3d');
  await end(e,'cable tray is drawn on the frame, changed and undone; a point typed while the tool loads counts');
 }
 async function drawing(){
@@ -87,7 +88,7 @@ async function overlays(){
   await flip(false);await until(drawn,v=>assert.equal(v,none),id+' without symbols');await flip(true);await until(drawn,v=>assert.equal(v,all),id+' with symbols again');
  }
  // 3D Edit has the same switch in its display menu, and both show the same state.
- await flip(false);await page.click('#hifi-tab-three-edit');await page.locator('.three-edit-row, .three-edit-tree').first().waitFor();await page.click('[popovertarget="three-edit-menu-display"]');const other=page.locator('#three-edit-menu-display').getByRole('checkbox',{name:'Support symbols'});assert.equal(await other.isChecked(),false);
+ await flip(false);await page.click('#hifi-tab-three-edit');if(await page.locator('.three-edit-layout').evaluate(n=>n.classList.contains('tree-hidden')))await page.getByRole('button',{name:'Tree',exact:true}).click();await page.locator('.three-edit-row, .three-edit-tree').first().waitFor();await page.click('[popovertarget="three-edit-menu-display"]');const other=page.locator('#three-edit-menu-display').getByRole('checkbox',{name:'Support symbols'});assert.equal(await other.isChecked(),false);
  await other.check();await page.keyboard.press('Escape');await shot(page,'symbols-3d-edit');await page.click('#hifi-btn-piping');await until(drawn,v=>assert.equal(v,'1/1 1/1 1/1 1/1 1/1'),'symbols switched on in 3D Edit');
  // The files have their own choice: only the marks, then only the parts.
  const got=[];page.on('download',d=>got.push(d));const dialog=page.locator('.rvm-export-dialog'),save=async(on,off)=>{await page.click('#hifi-btn-export-rvm');await dialog.waitFor();await dialog.getByRole('checkbox',{name:on}).check();for(const name of off)await dialog.getByRole('checkbox',{name}).uncheck();await shot(page,'rvm-overlays');await dialog.getByRole('button',{name:'Export',exact:true}).click();await dialog.waitFor({state:'detached'});await until(async()=>got.length,v=>assert.equal(v,2),'downloads');const rvm=got.splice(0).find(d=>/rvm$/.test(d.suggestedFilename()));return readRvm(readFileSync(await rvm.path())).nodes.filter(n=>n.solids.length).map(n=>n.path.slice(1).join('/'));};
@@ -133,7 +134,8 @@ async function corners(){
  await look('hifi-btn-mode-3d','plan');await drawn([on(R),on(R+half*.8),[1000,0,0]],[sharp],'Solid 3D shows a bend');await shot(page,'corner-solid');
  // The bar and the panel say what the model has. Delete leaves the pipes alone, and an elbow without dimensions is a bend as well.
  const count=()=>page.evaluate(()=>{const m=window.__viewerShell.getRouteEngine().getState().model;return m.routes[0].segments.length+' pipes, '+m.components.length+' parts';}),panel=page.locator('.designer-properties');
- await panel.getByRole('heading',{name:'CORNER WITHOUT ELBOW'}).waitFor();await panel.getByText('The views show a bend here. The model has no elbow yet.').waitFor();
+ await inspector(page);await panel.getByRole('heading',{name:'CORNER WITHOUT ELBOW'}).waitFor();await panel.getByText('The views show a bend here. The model has no elbow yet.').waitFor();
+ await inspector(page,false);
  await page.keyboard.press('Delete');await until(()=>page.locator('#hifi-status-text').innerText(),v=>assert.equal(v,'There is no elbow here yet to delete. To remove a pipe, select the pipe.'),'the message');assert.equal(await count(),'3 pipes, 0 parts');
  const bar=page.getByRole('toolbar',{name:'Corner without elbow selected'}),status=()=>page.locator('#hifi-status-text').innerText(),undo=async()=>{await page.keyboard.press('Control+z');await until(count,v=>assert.equal(v,'3 pipes, 0 parts'),'undo');await drawn([on(R),on(R+half*.8)],[sharp],'the corner after undo');};
  await bar.getByText('The views show a bend here. The model has no elbow yet.').waitFor();assert.ok(await bar.getByRole('button',{name:'Place elbow',exact:true}).isVisible(),'Place elbow is in the bar itself, not behind its dots');
@@ -198,8 +200,8 @@ async function lines(){
  await look('hifi-btn-mode-draft2d','plan');await drawn([on(R+half),on(R-half),[1000,half,0]],[on(R+half*.5),sharp],'Draft 2D shows a bend');
  // Each pipe says what it is. The number is given to all selected lines at once, in the panel of one of them.
  const labels=()=>page.evaluate(()=>[...document.querySelectorAll('.line-label')].map(l=>l.innerText).sort().join(', ')),says=async(first,second=first)=>until(labels,v=>assert.equal(v,[first,second].map(l=>(l?l+' · ':'')+'NPS 8'+schedule).sort().join(', ')),'the labels');await says('CW-001');
- const number=async(value,hint)=>{const field=page.locator('.designer-properties').getByLabel('Line number',{exact:true});await until(()=>field.evaluate(i=>i.parentNode.innerText),v=>assert.ok(v.includes(hint),v),'the hint');await field.fill(value);await page.getByRole('button',{name:'Apply selected properties'}).click();},pick=n=>page.evaluate(n=>{const v=window.__viewerShell,ids=v.getRouteEngine().getRoutes().slice(0,n).flatMap(r=>r.segments.map(s=>'route:'+r.id+':seg:'+s.id));v.setSharedSelection(ids,ids[0]);},n);
- await pick(2);await number('CW-002','All 2 selected lines');await says('CW-002');await lets();await pick(1);await number('','The whole line');await says('','CW-002');await page.keyboard.press('Control+z');await says('CW-002');await shot(page,'lines-named');await lets();
+ const number=async(value,hint)=>{await inspector(page);const field=page.locator('.designer-properties').getByLabel('Line number',{exact:true});await until(()=>field.evaluate(i=>i.parentNode.innerText),v=>assert.ok(v.includes(hint),v),'the hint');await field.fill(value);await page.getByRole('button',{name:'Apply selected properties'}).click();},pick=n=>page.evaluate(n=>{const v=window.__viewerShell,ids=v.getRouteEngine().getRoutes().slice(0,n).flatMap(r=>r.segments.map(s=>'route:'+r.id+':seg:'+s.id));v.setSharedSelection(ids,ids[0]);},n);
+ await pick(2);await number('CW-002','All 2 selected lines');await says('CW-002');await lets();await pick(1);await number('','The whole line');await says('','CW-002');await page.keyboard.press('Control+z');await says('CW-002');await shot(page,'lines-named');await lets();await inspector(page,false);
  const text=(await download(page,'hifi-btn-export-dxf')).bytes.toString().split('\n'),texts=text.flatMap((v,k)=>v==='TEXT'&&text[k-1]==='0'?[text.slice(k,k+30)]:[]).map(t=>[t[t.findIndex((v,k)=>k%2===1&&v==='1')+1],t[t.findIndex((v,k)=>k%2===1&&v==='8')+1]].join(' on '));assert.deepEqual(texts,Array(2).fill('CW-002 NPS 8'+schedule+' on CW-002'));
  // A click on the bend means one of the two pipes, and both light up.
  await click(on(R));await until(chosen,v=>assert.match(v,/^PIPE [^,]+$/),'a click on the bend');assert.equal(await lit(),'ELBOW,PIPE');await shot(page,'lines-draft');await lets();assert.equal(await lit(),'');

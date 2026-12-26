@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
 export async function runUxmlLifecycleBrowser(context,address){
@@ -10,7 +11,7 @@ export async function runUxmlLifecycleBrowser(context,address){
  try{
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});await page.locator('#hifi-btn-piping').click();await open(cegToUxmlXml(fixture));
   const imported=await page.evaluate(()=>{const s=window.__viewerShell,e=s.getRouteEngine(),m=e.getState().model,r=m.routes[0],c=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===r.id);s.selectComponent(c,null,'uxml-browser');s.fitAll();return {routeId:r.id,reference:!!m.reference};});assert.equal(imported.reference,false);results.push('real file input and editable canvas');
-  await page.getByRole('textbox',{name:'Component Tag / note',exact:true}).fill('UXML-BROWSER');await page.getByRole('button',{name:'Apply selected properties',exact:true}).click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===id)?.segments[0].properties?.isonote==='UXML-BROWSER',imported.routeId);results.push('shared inspector property edit');
+  await inspector(page);await page.getByRole('textbox',{name:'Component Tag / note',exact:true}).fill('UXML-BROWSER');await page.getByRole('button',{name:'Apply selected properties',exact:true}).click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===id)?.segments[0].properties?.isonote==='UXML-BROWSER',imported.routeId);results.push('shared inspector property edit');
   await page.evaluate(()=>{const s=window.__viewerShell,e=s.getRouteEngine();s.selectComponent(e.getDerivedComponents().find(c=>c.id==='S1'),null,'uxml-browser');});
   await page.getByText('Connections and component operations',{exact:true}).click();
   await page.getByRole('combobox',{name:'Support host route',exact:true}).selectOption(imported.routeId);await page.getByRole('combobox',{name:'Support host span',exact:true}).selectOption('source');await page.getByRole('spinbutton',{name:'Support host station (mm)',exact:true}).fill('500');await page.getByRole('combobox',{name:'Support placement',exact:true}).selectOption('MOVE_TO_STATION');await page.getByRole('button',{name:'Attach existing support',exact:true}).click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===id)?.engineering?.some(e=>e.id==='S1'&&e.anchor.fraction===.5),imported.routeId);results.push('standalone support explicitly rehosted through actual inspector');

@@ -94,7 +94,7 @@ function updatePanelChrome(state) {
   const inspectorToggle = byId(VIEWER_UI_IDS.inspectorToggle);
 
   if (leftToggle) leftToggle.innerHTML = leftOpen ? '&lsaquo;' : '&rsaquo;';
-  if (inspectorToggle) inspectorToggle.innerHTML = inspectorOpen ? '&rsaquo;' : '&lsaquo;';
+  if (inspectorToggle) { inspectorToggle.innerHTML = inspectorOpen ? '&rsaquo;' : '&lsaquo;'; inspectorToggle.setAttribute('aria-expanded',String(inspectorOpen)); inspectorToggle.setAttribute('aria-controls','hifi-viewer-inspector'); inspectorToggle.setAttribute('aria-label',inspectorOpen?'Collapse inspector':'Open inspector'); }
 }
 
 function updateCanvasOverlays(state) {

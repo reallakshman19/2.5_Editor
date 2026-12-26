@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml,uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
 import {hydrateEditableUxml} from '../formats/uxml/editable-uxml-import.js';
@@ -14,7 +15,7 @@ export async function runUxmlEquipmentBrowser(context,address){
   await page.locator('#hifi-input-pcf').setInputFiles({name:'equipment.uxml',mimeType:'application/xml',buffer:Buffer.from(serializeEngineeringUxml({model:m}).text)});
   await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getInlineComponents().some(c=>c.id==='VESSEL'&&c.fixed));steps.push('native equipment import');
   await page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='VESSEL'),null,'uxml-equipment-browser');s.fitAll();});
-  await page.getByText('Edit physical equipment',{exact:true}).click();await page.getByRole('spinbutton',{name:'Actual equipment OD (mm)',exact:true}).fill('1100');await page.getByRole('button',{name:'Apply OD / wall',exact:true}).click();
+  await inspector(page);await page.getByText('Edit physical equipment',{exact:true}).click();await page.getByRole('spinbutton',{name:'Actual equipment OD (mm)',exact:true}).fill('1100');await page.getByRole('button',{name:'Apply OD / wall',exact:true}).click();
   await page.waitForFunction(()=>{const c=window.__viewerShell.getRouteEngine().getInlineComponents();return c.find(x=>x.id==='VESSEL')?.geometry.odMm===1100&&Math.abs(c.find(x=>x.id==='N1')?.geometry.ep1.y-3550)<1e-6;});steps.push('actual shell inspector resize and nozzle reseat');
   const pending=page.waitForEvent('download',{timeout:30000});await page.locator('#hifi-btn-export-uxml').click();const xml=await readFile(await (await pending).path(),'utf8'),graph=uxmlToCeg(xml,{skipCatalogueEnrichment:true}).ceg,n=graph.components.N1;
   assert.equal(graph.components.VESSEL.derived.engineeringGeometry.odMm,1100);assert.equal(graph.anchors[n.anchorIds.find(id=>graph.anchors[id].role==='EP2')].point.y,3800);steps.push('toolbar UXML export fixed face retained');assert.deepEqual(errors,[]);return steps;
