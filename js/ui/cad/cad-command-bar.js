@@ -354,8 +354,9 @@ export class CadCommandBar {
     // 5b. HUD route Line tool (Piping Smart 2D): x,y,z or @dx,dy,dz is its next point; Enter or C ends it.
     const hud = this.getHudApi?.();
     if (/^(|C|CLOSE|DONE)$/i.test(raw) && hud?.getState?.()?.pathOwner && hud.getState().draftPoints?.length) return finishNativeAction(hud.finishPath(), ok => ({ ok, mode: 'path-finish' }));
+    if (/^(|DONE)$/i.test(raw)&&hud?.getState?.()?.mode==='polyline-draw'&&hud.getState().draftPoints?.length>=2)return finishNativeAction(hud.finishPipeRun(),ok=>({ok,mode:'pipe-run-finish'}));
     if (!raw) return null;
-    if ((hud?.getState?.()?.mode === 'line-draw' || hud?.getState?.()?.pathOwner && hud.getState().mode === 'planar-guide') && isTypedPoint(raw)) {
+    if ((['line-draw','polyline-draw'].includes(hud?.getState?.()?.mode) || hud?.getState?.()?.pathOwner && hud.getState().mode === 'planar-guide') && isTypedPoint(raw)) {
       return finishNativeAction(hud.submitTypedPoint(raw), res => {
         if (res?.ok) { this.lastPoint = { ...res.point }; this.setViewerStatus(`Point accepted (${[res.point.x, res.point.y, res.point.z].map(v => Math.round(v * 100) / 100).join(', ')})`, 'active'); }
         else if (res?.error) this.setViewerStatus(`Line point not accepted: ${res.error}`, 'error');

@@ -544,7 +544,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     return commitCurrentLine('LINE_COMMIT_TYPED').then(() => ({ ok: true, mode: 'line-point', point: p }));
   };
   const api = {
-    submitTypedPoint,finishPath,
+    submitTypedPoint,finishPath,finishPipeRun:async()=>{await pipeDrawing.finishPolyline();return store.getState().mode==='idle';},
     setPipeSnapGeometryOnly: pipeSnaps.setGeometryOnly, setPipeSnapTarget:pipeSnaps.setChoice, choosePipeSnap:pipeSnaps.choose,
     applyPipeSnap:pipeSnaps.apply, cancelPipeSnap:()=>pipeSnaps.cancel(), placePipeSnapPoint:pipeSnaps.placePointOnly,
     cancel: () => (_isCadActive?.() && _cadBridge ? _cadBridge.handleCancel() : cancelHud()),

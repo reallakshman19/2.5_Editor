@@ -5,6 +5,7 @@ import {parseHudLineCommand} from './hud-line-command-parser.js';
 import {buildLineCommandFromDraft} from './hud-line-professional.js';
 import {getActiveRouteAnchor,computePreviewPoint} from './hud-line-draw.js';
 import {clampLength} from './hud-format.js';
+import {resolvePipeAuthoringSpec} from './pipe-spec-resolution.js';
 
 export async function planPreparedLine(state,shellApi,isCurrent){
   const engine=shellApi.getRouteEngine(),draft=state.draft||{};
@@ -14,7 +15,13 @@ export async function planPreparedLine(state,shellApi,isCurrent){
   const parsed=parseHudLineCommand(text,anchor,axis),meta={source:'hud-enter'};
   const active=draft.newLine?null:draft.routeId||engine.getActiveRoute()?.id;
   const routeId=active||uid('route'),commands=[];
-  if(!active)commands.push(createCommand(CommandTypes.ROUTE_START,{...parsed.fromPoint,routeId,spec:{size:draft.size||draft.bore||'',...(draft.schedule?{schedule:draft.schedule}:{}),rating:draft.rating||'',pipelineRef:draft.pipelineRef||''}},{source:'hud-start-route'}));
+  let warnings=[];
+  if(!active){
+    const qualified=await resolvePipeAuthoringSpec({size:draft.size||draft.bore||'',...(draft.schedule?{schedule:draft.schedule}:{}),rating:draft.rating||'',pipelineRef:draft.pipelineRef||'',...(draft.materialGrade?{materialGrade:draft.materialGrade}:{})},shellApi,isCurrent);
+    if(!qualified||!isCurrent())return null;
+    warnings=qualified.warnings;
+    commands.push(createCommand(CommandTypes.ROUTE_START,{...parsed.fromPoint,routeId,spec:qualified.spec},{source:'hud-start-route'}));
+  }
   let bend;
   if(active){
     const activeRoute=engine.getRoutes().find(r=>r.id===routeId),current=activeRoute?.nodes?.at(-1);
@@ -27,26 +34,34 @@ export async function planPreparedLine(state,shellApi,isCurrent){
     }
   }
   commands.push(createCommand(CommandTypes.ROUTE_SEGMENT_ADD,{routeId,to:parsed.toPoint,mergeCollinear:true,...(bend?{bend}:{})},{...meta,mode:parsed.mode,commandText:parsed.commandText}));
-  return {routeId,commands,axis,sign,parsed,length,bend};
+  return {routeId,commands,axis,sign,parsed,length,bend,warnings};
 }
 export async function commitPreparedLine(state,shellApi,isCurrent){
   const draft = await planPreparedLine(state,shellApi,isCurrent);
   if (!draft) return null;
-  const {routeId,commands,axis,sign,parsed,length,bend}=draft;
+  const {routeId,commands,axis,sign,parsed,length,bend,warnings}=draft;
   const route=await shellApi.getRouteEngine().executePrepared(commands,{isCurrent});
   if(!route)return null;
   const nextAnchor=route.nodes.at(-1);
-  return {routeId,anchorPoint:nextAnchor,previewPoint:computePreviewPoint(nextAnchor,axis,parsed.lengthMm||length,sign),lastLengthMm:parsed.lengthMm||length,parsed,warnings:bend?(route.engineering?.at(-1)?.warning?[route.engineering.at(-1).warning]:[]):[]};
+  return {routeId,anchorPoint:nextAnchor,previewPoint:computePreviewPoint(nextAnchor,axis,parsed.lengthMm||length,sign),lastLengthMm:parsed.lengthMm||length,parsed,warnings:[...warnings,...(bend&&route.engineering?.at(-1)?.warning?[route.engineering.at(-1).warning]:[])]};
 }
-export function planPreparedPolyline(payload,values={}){
+export function planPreparedPolyline(payload,values={},qualified=null){
   const routeId=uid('route');
   const command=createCommand(CommandTypes.ROUTE_POLYLINE_CREATE,{
-    routeId,points:payload.points,spec:{routeId:payload.routeId||undefined,pipelineRef:payload.pipelineRef||undefined,...Object.fromEntries(['size','schedule','rating'].filter(k=>values[k]).map(k=>[k,values[k]]))}
+    routeId,points:payload.points,spec:qualified?.spec||{routeId:payload.routeId||undefined,pipelineRef:payload.pipelineRef||undefined,...Object.fromEntries(['size','schedule','rating'].filter(k=>values[k]).map(k=>[k,values[k]]))}
   },{source:'hud-polyline'});
-  return {routeId,commands:[command]};
+  return {routeId,commands:[command],warnings:qualified?.warnings||[]};
 }
-export function commitPreparedPolyline(engine,payload,isCurrent,values={}){
-  return engine.executePrepared(planPreparedPolyline(payload,values).commands,{isCurrent});
+export async function planQualifiedPolyline(payload,values,shellApi,isCurrent){
+ const qualified=await resolvePipeAuthoringSpec({routeId:payload.routeId||undefined,pipelineRef:payload.pipelineRef||undefined,...Object.fromEntries(['size','schedule','rating','materialGrade'].filter(k=>values[k]).map(k=>[k,values[k]]))},shellApi,isCurrent);
+ return qualified&&isCurrent()?planPreparedPolyline(payload,values,qualified):null;
+}
+export async function commitPreparedPolyline(engine,payload,isCurrent,values={},shellApi={}){
+ const planned=await planQualifiedPolyline(payload,values,shellApi,isCurrent);
+ if(!planned)return null;
+ const route=await engine.executePrepared(planned.commands,{isCurrent});
+ if(route&&planned.warnings.length)shellApi.setViewerStatus?.(planned.warnings.join('; '),'active');
+ return route;
 }
 export function commitPreparedBreak(engine,routeId,segmentId,point,isCurrent){
   return engine.executePrepared([createCommand(CommandTypes.ROUTE_BREAK,{routeId,segmentId,point},{source:'hud-break'})],{isCurrent});

@@ -145,7 +145,7 @@ export function finalizeIsoScene(title, rawInstances, metaInfo = {}) {
   const upAxisAuto = metaInfo.rotAxis || (votes[1] > votes[2] ? 'Y' : 'Z');
   const lines = Array.from(new Set(instances.map(x => x.line))).sort();
   const comps = Array.from(new Set(instances.map(x => x.comp))).sort();
-  return { title: title || 'ISO_MODEL', instances, adj, lines, comps, upAxisAuto, sourceKind: metaInfo.sourceKind || 'dxf', warnings: metaInfo.warnings || [] };
+  return { title: title || 'ISO_MODEL', instances, adj, lines, comps, upAxisAuto, sourceKind: metaInfo.sourceKind || 'dxf', warnings: metaInfo.warnings || [], occurrences:metaInfo.occurrences??null };
 }
 
 function buildDxfTransformMatrix(ins) {
@@ -429,6 +429,7 @@ export function isoPartMeta(c, ent = {}) {
   const meta = {
     Type: SUPPORT_CATS.has(comp) ? 'SUPPORT' : comp,
     ComponentId: a['SOURCE-ID'] || a.NAME || a['STEEL-MARK'] || ownerId,
+    OccurrenceId: c?.id || ownerId,
     Pipeline: line,
     Name: a.NAME || ownerId,
     NominalBore: a.SIZE ?? g.bore ?? '',
@@ -445,7 +446,7 @@ export function isoPartMeta(c, ent = {}) {
   return { comp, line, meta };
 }
 
-export function captureEditorSelectionToIsoScene({ components = [], snapshot, selectionIds = [], title = 'Smart 2D selection' }) {
+export function captureEditorSelectionToIsoScene({ components = [], snapshot, occurrences=null, selectionIds = [], title = 'Smart 2D selection' }) {
   const selSet = selectionIds.length ? new Set(selectionIds) : null;
   const compById = new Map(components.filter(Boolean).map(c => [c.id, c]));
   const rawInstances = [];
@@ -490,5 +491,6 @@ export function captureEditorSelectionToIsoScene({ components = [], snapshot, se
     rawInstances.push(makeIsoInstance(rawInstances.length, `${line}_${comp}`, line, comp, DEFAULT_COMP_COLORS[comp] || [46, 125, 199], welded.v, welded.n, welded.t, welded.e, [minX, minY, minZ], [maxX, maxY, maxZ], orig, meta, p0 && p1 ? { p0, p1 } : null));
   }
   const warnings = selSet ? [`Filtered to ${rawInstances.length} selected part(s) from the editor`] : [`Loaded all ${rawInstances.length} parts from the editor`];
-  return finalizeIsoScene(title, rawInstances, { rotAxis: 'Y', sourceKind: 'editor-selection', warnings });
+  if(!occurrences)warnings.push('Current model occurrence inventory unavailable; drawing quantities are unqualified.');
+  return finalizeIsoScene(title, rawInstances, { rotAxis: 'Y', sourceKind: 'editor-selection', warnings, occurrences });
 }

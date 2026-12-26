@@ -8,7 +8,7 @@
 const all=x=>({draw:'tool:'+x,model:'tool:'+x,edit:'3d:common.'+x}),rail=x=>({draw:'tool:'+x,model:'tool:'+x}),button=(id,...modes)=>Object.fromEntries((modes.length?modes:['draw','model','edit']).map(m=>[m,'button:'+id])),model=x=>({model:x}),pair=x=>({model:x,edit:x});
 const GROUPS=[
  ['Piping',[
-  ['pipe','PIPE P','Pipe','From point to point, with its size and class',model('tool:line')],
+  ['pipe','PIPE P','Pipe','From point to point, with its size and class',{model:'tool:line',edit:'3d:3d.pipe'}],
   ['valve','VALVE VA V','Valve','On a pipe, with its flanges and gaskets',all('valve')],
   ['valve-gate','VALVE-GATE VG','Gate valve','On a pipe, with its flanges and gaskets',model('place:VALVE/GATE')],
   ['valve-ball','VALVE-BALL VB','Ball valve','On a pipe, with its flanges and gaskets',model('place:VALVE/BALL')],

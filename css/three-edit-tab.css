@@ -76,3 +76,8 @@
 .viewport-endpoint-editor.geometry-pick-suspended{display:none!important}.shared-source-pick-banner{position:absolute;top:8px;right:8px;z-index:12;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;border:1px solid var(--steel,#3a4255);border-radius:5px;background:var(--bg-1,#141720);color:var(--text-primary,#e2e8f0);font-size:12px}.shared-source-pick-banner button{padding:5px;border-radius:4px;background:var(--bg-2,#1c2030);color:inherit;border:1px solid var(--steel,#3a4255)}
 
 
+
+.three-edit-pipe-draft{position:absolute;z-index:5;top:44px;left:8px;max-height:calc(100% - 64px);width:min(305px,calc(100% - 16px));overflow:auto;box-sizing:border-box;padding:9px;background:var(--bg-1,#141720);color:var(--text-primary,#e2e8f0);border:1px solid var(--steel,#3a4255);border-radius:8px;box-shadow:0 3px 10px #0004;font:12px var(--font-inter,sans-serif)}
+.three-edit-pipe-fields{display:grid;grid-template-columns:1fr 1fr;gap:5px}.three-edit-pipe-fields label{min-width:0;display:flex;flex-direction:column;gap:2px}
+.three-edit-pipe-fields :is(input,select){width:100%;box-sizing:border-box;min-width:0;padding:4px;background:var(--bg-2);color:inherit;border:1px solid var(--steel);border-radius:4px}
+.three-edit-pipe-draft ol{max-height:75px;overflow:auto;margin:5px 0;padding-left:22px}.three-edit-pipe-draft p{margin:5px 0}.three-edit-pipe-actions{display:flex;gap:4px;flex-wrap:wrap}.three-edit-pipe-actions button{padding:5px;cursor:pointer}

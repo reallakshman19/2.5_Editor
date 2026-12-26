@@ -44,6 +44,7 @@ jobs:
       - name: Clean root dependency install and shared asset preparation
         run: npm ci --no-audit --no-fund
       - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node --test tests/designer-corrections.test.mjs tests/commands.test.mjs
       - name: Verify pinned steel catalogue and steel members
         run: npm run test:steel && npm run test:rooms && npm run test:plant
       - name: Verify tee scope, flange hold and native UXML return

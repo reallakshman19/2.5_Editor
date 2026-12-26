@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {parsePcf} from '../domains/piping/parser.js';
+import {pcfComponentsToCeg} from '../formats/pcf/pcf-to-ceg.js';
+import {writeEngineeringPcf} from '../formats/pcf/engineering-pcf-writer.js';
+import {createCatalogueLibrary,createDesignerCatalogueResolver} from '../data/catalogue/library.js';
+import {resolvePipeAuthoringSpec} from '../hud/pipe-spec-resolution.js';
+import {planQualifiedPolyline} from '../hud/prepared-route-actions.js';
+import {createRouteEngine} from '../editor/route-engine.js';
+import {buildMtoRows} from '../js/popups/iso/iso-annotations.js';
+const log={info(){},warn(){},error(){},debug(){},count(){return 0;}};
+const graph=text=>pcfComponentsToCeg(parsePcf(text,log)).graph;
+const source='ISOGEN-FILES ISOGEN.FLS\\nUNITS-BORE INCH\\nUNITS-CO-ORDS MM\\nPIPELINE-REFERENCE X\\nTEE\\n    END-POINT 0 0 0 6BW24\\n    END-POINT 100 0 0 6 FL10\\n    CENTRE-POINT 50 0 0\\n    BRANCH1-POINT 50 60 0 4SW\\nPIPE\\n    END-POINT 0 100 0 6 ZZZ99\\n    END-POINT 100 100 0\\n'.replaceAll('\\n','\n');
+test('PCF native endpoint-specific attached, separated and unknown end tokens survive canonical emission',()=>{
+ const g=graph(source),t=g.components.comp_0.derived,p=g.components.comp_1.derived;
+ assert.equal(t.bore,150);assert.equal(t.outletBore,150);assert.equal(t.branchBore,100);
+ assert.deepEqual(t.pcfSource.portFields.EP1.suffix,['BW24']);assert.deepEqual(t.pcfSource.portFields.EP2.suffix,['FL10']);
+ assert.equal(p.pcfSource.portFields.EP2.boreMm,null);
+ const out=writeEngineeringPcf(g);
+ assert.match(out.text,/END-POINT 0 0 0 6BW24/);assert.match(out.text,/END-POINT 100 0 0 6 FL10/);assert.match(out.text,/BRANCH1-POINT 50 60 0 4SW/);
+ assert.match(out.text,/END-POINT 0 100 0 6 ZZZ99/);assert.match(out.text,/END-POINT 100 100 0\n/);assert.ok(out.warnings.some(w=>w.includes('ZZZ99')));
+ assert.equal(writeEngineeringPcf(graph(out.text)).text,out.text);
+ const id=g.components.comp_0.anchorIds.find(id=>g.anchors[id].role==='BRANCH_OUT');g.anchors[id].point.y=70;t.branchBore=80;
+ const edited=writeEngineeringPcf(g).text;assert.match(edited,/BRANCH1-POINT 50 70 0 3SW/);assert.match(edited,/END-POINT 0 0 0 6BW24/);assert.match(edited,/END-POINT 100 0 0 6 FL10/);
+});
+test('ordinary pipe and run exact source bind, missing/no match stays schematic, stale preparation aborts',async()=>{
+ const library=createCatalogueLibrary({read:async file=>JSON.parse(await readFile(process.env.DESIGNER_CATALOGUE_SNAPSHOT?join(process.env.DESIGNER_CATALOGUE_SNAPSHOT,file):new URL('../data/catalogue/snapshot/'+file,import.meta.url),'utf8'))}),resolver=createDesignerCatalogueResolver({getRows:()=>[],setLastResolution(){}},library),shell={prepareCatalogue:t=>resolver.prepare(t),resolveComponent:q=>resolver.resolveComponent(q)};
+ const result=await resolvePipeAuthoringSpec({size:'100',schedule:'40',rating:'150'},shell);
+ assert.equal(result.spec.custom['CATALOGUE-RECORD-ID'],'PIPE|NPS4|SCH40');assert.equal(result.spec.odMm,114.3);assert.equal(result.spec.wallThicknessMm,6.02);assert.equal(result.spec.custom.catalogueWeightKgPerM,16.08);
+ const missing=await resolvePipeAuthoringSpec({size:'100'},shell);assert.equal(missing.spec.odMm,undefined);assert.ok(missing.warnings.length);
+ const no=await resolvePipeAuthoringSpec({size:'999999',schedule:'40'},shell);assert.equal(no.spec.odMm,undefined);assert.ok(no.warnings.length);
+ assert.equal(await resolvePipeAuthoringSpec({size:'100',schedule:'40'},shell,()=>false),null);
+ const pts=[{x:1,y:2,z:3},{x:1001,y:2,z:3},{x:1001,y:2,z:503}],planned=await planQualifiedPolyline({points:pts},{size:'100',schedule:'40'},shell,()=>true),engine=createRouteEngine();
+ await engine.executePrepared(planned.commands,{isCurrent:()=>true});const r=engine.getRoutes()[0];assert.equal(r.spec.odMm,114.3);assert.equal(r.segments.length,2);assert.deepEqual(r.nodes.map(({x,y,z})=>({x,y,z})),pts);
+});
+test('ISO native BOM consumes canonical stock and bolt occurrence rows, labels missing length without adding fabricated mass',()=>{
+ const base={sourceKind:'editor-selection',instances:[{id:1,line:'L',comp:'PIPE',meta:{OccurrenceId:'p',Type:'PIPE',NominalBore:'150'},pipe:{lengthMm:9000,weightKg:999}},{id:2,line:'L',comp:'GASKET',meta:{OccurrenceId:'g1',Type:'GASKET',NominalBore:'150'}},{id:3,line:'L',comp:'GASKET',meta:{OccurrenceId:'g2',Type:'GASKET',NominalBore:'150'}}],occurrences:[{occurrenceId:'p',type:'PIPE',lengthMm:5552.4,catalogueProcurementMassKg:156.910824},{occurrenceId:'g1',type:'GASKET'},{occurrenceId:'g2',type:'GASKET'},...['g1','g2'].map(id=>({occurrenceId:id+':BOLTS',type:'BOLT',boltsPerSet:8,boltDiaMm:20,boltLengthMm:null,dryMassKg:null,size:'150',rating:'150'}))]};
+ const rows=buildMtoRows(base,[1,2,3],{});assert.equal(rows.find(r=>r.desc==='PIPE').qty,'5.55m');assert.equal(rows.find(r=>r.desc==='PIPE').wtVal,156.910824);const bolts=rows.find(r=>r.desc.startsWith('BOLTS'));assert.equal(bolts.qty,'16');assert.match(bolts.desc,/LENGTH \?/);assert.equal(bolts.wtOpen,true);assert.equal(bolts.wtVal,0);
+ assert.equal(buildMtoRows(base,[2],{}).find(r=>r.desc.startsWith('BOLTS')).qty,'8');assert.ok(!buildMtoRows(base,[1],{}).some(r=>r.desc.startsWith('BOLTS')));
+});

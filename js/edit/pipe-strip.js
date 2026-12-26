@@ -12,7 +12,7 @@ export function openPipeStrip({host,hud,getEngine,resolver,status}){
  const run=hud().getState().mode==='polyline-draw',names=activeSettings().tools.model.names[run?'polyline':'line'],strip=openStrip({host,name:names?.[1]||names?.[0]||'Pipe',image:run?'run':'pipe',close:()=>hud().cancel(),changed});let ready=false,key='',closed=false,stepMm='',stepping=false;
  const last=()=>lastOptions('pipe',{size:'',schedule:'',rating:'',cornerMode:'',elbowSubtype:'',elbowEndType:''}),rows=f=>resolver().library.rows(f)||[],draft=()=>hud().getState().draft||{};
  const end=()=>getEngine().getActiveRoute?.()||null,route=()=>{const d=draft();return run||d.newLine||!d.routeId?null:getEngine().getRoutes().find(r=>r.id===d.routeId)||null;};
- const values=()=>{const r=route(),l=last();return r?pipeValues(r,r.segments.at(-1)):{size:dnText(l.size),schedule:l.schedule,rating:rate(l.rating)};};
+ const values=()=>{const r=route(),l=last(),d=draft(),defaults=getEngine().getProjectDefaults?.()||{};return r?pipeValues(r,r.segments.at(-1)):{size:dnText(run?(l.size||defaults.size):(d.size||l.size||defaults.size)),schedule:run?(l.schedule||defaults.schedule||''):(d.schedule||l.schedule||defaults.schedule||''),rating:rate(run?(l.rating||defaults.rating):(d.rating||l.rating||defaults.rating))};};
  const schedules=size=>[...new Set(rows('PIPE').filter(r=>dnText(r.size)===size&&r.wallThicknessMm>0).map(r=>String(r.schedule)))].sort(comparePipeSchedules);
  function corner(){const d=draft();return d.cornerMode!=='catalogue'?'manual':d.elbowSubtype==='SR'?'SR':'LR';}
  async function changed(name,value){

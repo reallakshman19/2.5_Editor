@@ -17,11 +17,13 @@ export function createSelectionBar(options){
  let subject=null,key=null,owner=null,frame=null,gizmo=null,mode=null,drag=null,running=false,swallow=false,queued=false,destroyed=false;
  let clicked=options.clicked||null;const mods={free:false,one:false},view=buildBar(host,{open:kind=>open(kind),remove,run:action=>{cancel();action.run();}}),box=buildBox(host,{changed:typed,apply:()=>void commit(),cancel});
  const changer=createChangeTools({host,renderer,source,components:options.components,resolver:options.resolver,choose:options.choose||(()=>{}),status,pickId:options.pickId,canvas,changed:()=>later()});
- const live=()=>Boolean(subject)&&!running&&!busy()&&!changer.isOpen();
+ const sourceKey=s=>s&&[s.native,s.owner?.id??'',s.revision??'',...s.ids].join('|');
+ const currentSource=()=>{const s=source();return s&&s.owner===owner&&sourceKey(s)===key?s:null;};
+ const live=()=>Boolean(subject)&&Boolean(currentSource())&&!running&&!busy()&&!changer.isOpen();
 
  /* ---- what is selected ---- */
  function refresh(){
-  if(destroyed)return;const s=source(),next=s&&[s.native,s.owner?.id??'',s.revision??'',...s.ids].join('|');
+  if(destroyed)return;const s=source(),next=sourceKey(s);
   if(!s||next!==key||s.owner!==owner){
    if(drag||running)return;if(next?.split('|').slice(3).join('|')!==key?.split('|').slice(3).join('|'))changer.close();end();subject?.destroy();subject=null;key=next||null;owner=s?.owner;
    if(s){
@@ -48,7 +50,7 @@ export function createSelectionBar(options){
  /* ---- arrows and rings ---- */
  function arrows(native){
   if(gizmo?.native===native)return;gizmo?.destroy();
-  const session={get document(){return native?source()?.session?.document:source()?.engine?.getState().model;},hasDocument:()=>Boolean(subject),selectionManager:{getIds:()=>subject?['selection']:[]}};
+  const session={get document(){const s=currentSource();return native?s?.session?.document:s?.engine?.getState().model;},hasDocument:()=>Boolean(subject&&currentSource()),selectionManager:{getIds:()=>subject?['selection']:[]}};
   const visible=()=>{const f=frame.facing(),turning=mode?.kind==='rotate';const way=subject?.along?.axis;return AXES.filter(k=>turning?f[k]>.3:f[k]<.94&&(!way||Math.abs(way[k.toLowerCase()])>.999)).map(k=>turning?'R'+k:k);};
   // One element above the canvas host, so an arrow is seen before a selection rectangle can start.
   gizmo=attachNativeGizmo({stage:host.parentElement,renderer,session,cadOnly:native,axisBasis:frame.basis,sizePx:78,getModes:visible,getOperation:()=>mode?.kind==='rotate'?'rotate':'move',
@@ -133,7 +135,7 @@ export function createSelectionBar(options){
  const field=t=>/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName||'')||t?.isContentEditable;
  function keys(ev){
   // Esc can come before the bar has seen the click that picked the part.
-  if(ev.key==='Escape'&&!subject&&!mode&&!drag)refresh();
+  if(ev.key==='Escape'&&!mode&&!drag&&(!subject||!currentSource()))refresh();
   if(!mode&&!drag&&live()&&changer.can(subject)&&changer.keys(ev))return own(ev);
   modifiers(ev);clearable=ev.key==='Escape'&&!mode&&!drag&&!subject?.native&&live()&&!field(ev.target)&&!document.querySelector(':popover-open,dialog[open]');if(!mode&&!drag)return;const inside=box.contains(ev.target);
   if(ev.key==='Escape'){own(ev);ev.preventDefault();return cancel();}

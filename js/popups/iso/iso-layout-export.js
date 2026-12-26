@@ -265,7 +265,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
     }
     if (hasFooter) {
       cy -= mtoRh; target.fillRect(bx, cy, mtoW, mtoRh, pal.panel);
-      target.text(bx + 2.5, cy + (mtoRh - mtoFz * 0.72) / 2, 'TOTAL WEIGHT', mtoFz, pal.ink, 'left', true);
+      target.text(bx + 2.5, cy + (mtoRh - mtoFz * 0.72) / 2, (scene.sourceKind==='editor-selection'?'STOCK / DRY MASS':'TOTAL WEIGHT'), mtoFz, pal.ink, 'left', true);
       target.text(bx + mtoW - 2, cy + (mtoRh - mtoFz * 0.72) / 2, totWt.text, mtoFz, pal.ink, 'right', true);
     }
   }
