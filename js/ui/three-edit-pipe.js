@@ -21,7 +21,7 @@ export function openThreeEditPipe({canvas,renderer,engine,shellApi,isCurrent,onC
  const coord=input('XYZ / @dX,dY,dZ','');coord.placeholder='0,0,1000';
  const info=el('p','Click start and next point, or drag to draw. Typed XYZ may change elevation.'),list=el('ol'),actions=el('div');actions.className='three-edit-pipe-actions';root.append(info,list,actions);canvas.append(root);
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.className='hifi-btn';b.onclick=fn;actions.append(b);return b;};
- let points=[],pending=null,preview=null,group=new T.Group(),active=true,busy=false,generation=0,rows=[];
+ let points=[],pending=null,group=new T.Group(),active=true,busy=false,generation=0,rows=[];
  group.name='Pipe route draft preview';renderer.addOverlayGroup(group,{quiet:true});
  const live=()=>active&&root.isConnected&&isCurrent()&&engine.getState().model===basis;
  const say=s=>{info.textContent=s;};
@@ -31,19 +31,29 @@ export function openThreeEditPipe({canvas,renderer,engine,shellApi,isCurrent,onC
   renderer.invalidatePresentation();
  }
  function render(){list.replaceChildren(...points.map(p=>el('li',[p.x,p.y,p.z].map(v=>Number(v.toFixed(3))).join(', '))));finish.disabled=busy||points.length<2;draw();}
- function add(p){if(!p||!Object.values(p).every(Number.isFinite)||!distinct(points.at(-1),p))return false;points.push({x:p.x+0,y:p.y+0,z:p.z+0});generation++;render();return true;}
+ function add(p){if(!p||!Object.values(p).every(Number.isFinite)||!distinct(points.at(-1),p))return false;points.push({x:p.x+0,y:p.y+0,z:p.z+0});generation++;return true;}
  const point=ev=>{const r=dom.getBoundingClientRect(),v=offset.value.trim()?Number(offset.value):NaN,g=grid.value.trim()?Number(grid.value):NaN;if(!(r.width&&r.height)||!Number.isFinite(v)||!Number.isFinite(g)||g<0)return null;
   const p=renderer.pickConstructionPlane((ev.clientX-r.left)/r.width*2-1,1-(ev.clientY-r.top)/r.height*2,plane.value,v);if(!p)return null;
   const fixed={XY:'z',XZ:'y',YZ:'x'}[plane.value];return Object.fromEntries(['x','y','z'].map(k=>[k,k===fixed?v:g>0?Math.round(p[k]/g)*g:Math.round(p[k]*100)/100]));};
  const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
- const down=e=>{if(!live()||busy||e.target!==dom||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const p=point(e);if(!p){say('No intersection with the chosen working plane. Change plane or view.');return;}consume(e);pending={id:e.pointerId,start:p,x:e.clientX,y:e.clientY};dom.setPointerCapture?.(e.pointerId);draw(p);};
- const move=e=>{if(!pending||pending.id!==e.pointerId)return;consume(e);preview=point(e);draw(preview);};
- const release=()=>{const id=pending?.id;pending=null;if(id!==undefined&&dom.hasPointerCapture?.(id))dom.releasePointerCapture(id);preview=null;};
- const up=e=>{if(!pending||pending.id!==e.pointerId)return;consume(e);const start=pending.start,end=point(e),drag=Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>4;release();if(!live()||busy)return;if(!points.length)add(start);if(drag&&end)add(end);else if(points.length&&end)add(end);render();};
+ const down=e=>{if(!live()||busy||pending||e.target!==dom||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const p=point(e);if(!p){say('No intersection with the chosen working plane. Change plane or view.');return;}consume(e);pending={id:e.pointerId,start:p,x:e.clientX,y:e.clientY};dom.setPointerCapture?.(e.pointerId);draw(p);};
+ const move=e=>{if(!pending||pending.id!==e.pointerId)return;consume(e);draw(point(e));};
+ const release=()=>{const id=pending?.id;pending=null;if(id!==undefined&&dom.hasPointerCapture?.(id))dom.releasePointerCapture(id);};
+ const up=e=>{
+  if(!pending||pending.id!==e.pointerId)return;
+  consume(e);
+  const {start,x,y}=pending;
+  const drag=Math.hypot(e.clientX-x,e.clientY-y)>4;
+  release();
+  if(!live()||busy)return;
+  if(!drag||!points.length)add(start);
+  if(drag)add(point(e));
+  render();
+ };
  const cancel=e=>{if(pending?.id===e.pointerId){release();draw();}};
  const listen=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',cancel]];
  for(const [name,fn] of listen)canvas.addEventListener(name,fn,true);
- const addTyped=()=>{if(!live()||busy)return;const p=parseTypedPoint(coord.value,points.at(-1),Number(offset.value)||0);if(!p||p.error||!add(p.point)){say(p?.error||'Enter a distinct finite XYZ point.');return;}coord.value='';coord.focus();};
+ const addTyped=()=>{if(!live()||busy)return;const p=parseTypedPoint(coord.value,points.at(-1),Number(offset.value)||0);if(!p||p.error||!add(p.point)){say(p?.error||'Enter a distinct finite XYZ point.');return;}render();coord.value='';coord.focus();};
  coord.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();addTyped();}});
  button('Add XYZ',addTyped);button('Undo point',()=>{if(!busy&&points.length){points.pop();generation++;render();}});button('Cancel',()=>onCancel());
  const finish=button('Finish pipe',async()=>{if(!live()||busy||points.length<2)return;busy=true;render();const ticket=generation,current=()=>live()&&generation===ticket;

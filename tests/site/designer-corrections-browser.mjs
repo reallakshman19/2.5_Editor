@@ -23,6 +23,12 @@ try{
     await panel.getByLabel('Working plane').selectOption('XY');await panel.getByLabel('Plane offset (mm)').fill('1000');await panel.getByLabel('Cursor grid (mm)').fill('100');
     const screen=point=>page.evaluate(q=>{const rr=window.__threeEdit.renderer,c=rr._renderer.domElement.getBoundingClientRect(),v=rr.projectWorldToNdc(q[0]/1000,q[2]/1000,-q[1]/1000);return [c.left+(v.x+1)*c.width/2,c.top+(1-v.y)*c.height/2];},point);
     const [a,b]=await Promise.all([screen([0,0,1000]),screen([1000,0,1000])]);r.projected=[a,b];assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite));
+    await panel.getByLabel('Cursor grid (mm)').fill('0');
+    await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(a[0]+2,a[1]);await page.mouse.up();
+    assert.equal(await panel.locator('ol li').count(),1,'A click with slight movement must add only its starting point');
+    assert.equal(await panel.getByRole('button',{name:'Finish pipe'}).isDisabled(),true);
+    await panel.getByRole('button',{name:'Undo point'}).click();
+    await panel.getByLabel('Cursor grid (mm)').fill('100');
     await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...b,{steps:8});await page.mouse.up();await panel.locator('ol li').nth(1).waitFor();
     await panel.getByLabel('XYZ / @dX,dY,dZ').fill('@0,0,500');await panel.getByLabel('XYZ / @dX,dY,dZ').press('Enter');assert.equal(await panel.locator('ol li').count(),3);
     if(out)await page.screenshot({path:out+'/direct-preview.png'});

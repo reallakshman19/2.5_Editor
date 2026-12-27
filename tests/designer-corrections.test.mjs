@@ -10,6 +10,7 @@ import {resolvePipeAuthoringSpec} from '../hud/pipe-spec-resolution.js';
 import {planQualifiedPolyline} from '../hud/prepared-route-actions.js';
 import {createRouteEngine} from '../editor/route-engine.js';
 import {buildMtoRows} from '../js/popups/iso/iso-annotations.js';
+import {EngineeringInventory} from '../core/engineering/inventory.js';
 const log={info(){},warn(){},error(){},debug(){},count(){return 0;}};
 const graph=text=>pcfComponentsToCeg(parsePcf(text,log)).graph;
 const source='ISOGEN-FILES ISOGEN.FLS\\nUNITS-BORE INCH\\nUNITS-CO-ORDS MM\\nPIPELINE-REFERENCE X\\nTEE\\n    END-POINT 0 0 0 6BW24\\n    END-POINT 100 0 0 6 FL10\\n    CENTRE-POINT 50 0 0\\n    BRANCH1-POINT 50 60 0 4SW\\nPIPE\\n    END-POINT 0 100 0 6 ZZZ99\\n    END-POINT 100 100 0\\n'.replaceAll('\\n','\n');
@@ -39,4 +40,17 @@ test('ISO native BOM consumes canonical stock and bolt occurrence rows, labels m
  const base={sourceKind:'editor-selection',instances:[{id:1,line:'L',comp:'PIPE',meta:{OccurrenceId:'p',Type:'PIPE',NominalBore:'150'},pipe:{lengthMm:9000,weightKg:999}},{id:2,line:'L',comp:'GASKET',meta:{OccurrenceId:'g1',Type:'GASKET',NominalBore:'150'}},{id:3,line:'L',comp:'GASKET',meta:{OccurrenceId:'g2',Type:'GASKET',NominalBore:'150'}}],occurrences:[{occurrenceId:'p',type:'PIPE',lengthMm:5552.4,catalogueProcurementMassKg:156.910824},{occurrenceId:'g1',type:'GASKET'},{occurrenceId:'g2',type:'GASKET'},...['g1','g2'].map(id=>({occurrenceId:id+':BOLTS',type:'BOLT',boltsPerSet:8,boltDiaMm:20,boltLengthMm:null,dryMassKg:null,size:'150',rating:'150'}))]};
  const rows=buildMtoRows(base,[1,2,3],{});assert.equal(rows.find(r=>r.desc==='PIPE').qty,'5.55m');assert.equal(rows.find(r=>r.desc==='PIPE').wtVal,156.910824);const bolts=rows.find(r=>r.desc.startsWith('BOLTS'));assert.equal(bolts.qty,'16');assert.match(bolts.desc,/LENGTH \?/);assert.equal(bolts.wtOpen,true);assert.equal(bolts.wtVal,0);
  assert.equal(buildMtoRows(base,[2],{}).find(r=>r.desc.startsWith('BOLTS')).qty,'8');assert.ok(!buildMtoRows(base,[1],{}).some(r=>r.desc.startsWith('BOLTS')));
+});
+test('ISO native BOM omits schematic elbows and uses the reported mass and bolt thread designation',()=>{
+ const corner={id:'corner',type:'ELBOW',attributes:{'ENGINEERING-BEND-BASIS':'VISUAL_CORNER_ONLY'}};
+ const valve={id:'valve',type:'VALVE',attributes:{'DRY-MASS-KG':0}};
+ const gasket={id:'gasket',type:'GASKET',attributes:{SIZE:100}};
+ const bolt={id:'gasket:BOLTS',type:'BOLT',attributes:{SIZE:100,RATING:'150','BOLT-QUANTITY':8,'BOLT-DIA':16,'BOLT-SIZE-UNC':'5/8'}};
+ const inventory=new EngineeringInventory();
+ inventory.updateInline([corner,valve,gasket,bolt]);
+ const instances=[corner,valve,gasket].map(({id,type},index)=>({id:index,comp:type,meta:{OccurrenceId:id,Type:type}}));
+ const rows=buildMtoRows({sourceKind:'editor-selection',instances,occurrences:inventory.result({includeOccurrences:true}).occurrenceRows},null,{});
+ assert.ok(!rows.some(row=>row.desc==='ELBOW'),'the preview corner has no physical elbow to bill');
+ assert.deepEqual(rows.filter(row=>row.desc==='VALVE').map(({wt,wtOpen})=>[wt,wtOpen]),[['0.0',false]]);
+ assert.deepEqual(rows.filter(row=>row.desc.startsWith('BOLTS')).map(({qty,desc,wtOpen})=>[qty,desc,wtOpen]),[['8','BOLTS 5/8 in UNC LENGTH ?',true]]);
 });
