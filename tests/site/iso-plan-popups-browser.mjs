@@ -252,6 +252,15 @@ async function run() {
   assert.equal(archive.activeMto, false); assert.equal(archive.activeConnections, false);
   done('Main editor UXML.GZ / UXMLZ export and v1/v2.1/compat import plus eight source-only structural sections verified');
 
+  // F06 qualification is the drawing/MTO and structural UXML contract above.
+  // The ordinary (unfiltered) suite continues through the independent DWF lifecycle.
+  if (process.argv.includes('--only=F06')) {
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await context.close();
+    return;
+  }
+
   // 5. DWF of the imported model: the solids, and the shapes by a schema. More in dwf-export-browser.mjs.
   const { extractDwfArchive, parseW3dToScene } = await import('../../js/popups/iso/iso-dwf-reader.js');
   const dwf = page.locator('.dwf-export-dialog'), exportDwf = async () => {
