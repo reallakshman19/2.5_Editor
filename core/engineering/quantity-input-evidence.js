@@ -4,10 +4,16 @@ import {nominalDn} from './nominal-size.js';
 import {isVisualRouteCorner} from './visual-route-corner.js';
 const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
 const positive=v=>present(v)&&Number.isFinite(Number(v))&&Number(v)>0;
-export function declaredNominalBore(spec={}){
- const candidate=[spec.bore,spec.size,spec.nominalSize].find(present);
+export function declaredNominalBore(spec={},ignoreExchangeBore=false){
+ const candidate=[ignoreExchangeBore?null:spec.bore,spec.size,spec.nominalSize].find(present);
  const value=nominalDn(candidate);
  return positive(value)?Number(value):null;
+}
+export function reportedPipeNominalSize(component){
+ const a=component?.attributes||{},g=component?.geometry||{};
+ const candidates=g.nominalBore===undefined?[a.SIZE,a.BORE,g.bore]:[a.SIZE,g.nominalBore];
+ const size=candidates.find(present);
+ return positive(nominalDn(size))?size:'';
 }
 export function pipeInputGaps({size,odMm,wallThicknessMm,schedule,pipingClass,material}={}){
  const out=[];
@@ -24,7 +30,7 @@ export function componentQuantityEvidence(c,q){
  if(isVisualRouteCorner(c))return {dryMassBasis:'NOT_EVALUATED',quantityInputsMissing:'Visual corner only; physical fitting and quantities unavailable',details:['Visual corner only; physical fitting and quantities unavailable']};
  if(c.type==='PCF_SOURCE_RECORD')return {dryMassBasis:'NOT_EVALUATED',quantityInputsMissing:'Source-only record; physical quantities not evaluated',details:['Source-only record; physical quantities not evaluated']};
  if(isPipe){
-  const size=[a.SIZE,a.BORE,g.bore].find(present);
+  const size=reportedPipeNominalSize(c);
   details.push(...pipeInputGaps({size,odMm:g.odMm,wallThicknessMm:g.wallThicknessMm,schedule:a.SCHEDULE,pipingClass:a['PIPING-CLASS'],material:a['MATERIAL-GRADE']??a.MATERIAL}).map(x=>x[1]));
   if(q.catalogueProcurementMassKg===null)details.push('No sourced pipe stock mass');
  }

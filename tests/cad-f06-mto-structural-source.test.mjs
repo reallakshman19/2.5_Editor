@@ -11,7 +11,7 @@ const esc=x=>JSON.stringify(x).replaceAll('&','&amp;').replaceAll("'",'&apos;').
 const item=x=>"<Item data='"+esc(x)+"'/>";
 const row=(tag,x)=>"<"+tag+" data='"+esc(x)+"'/>";
 const table=(tag,xs)=>"<"+tag+">"+xs.map(item).join('')+"</"+tag+">";
-const xml=({schema='uxml-topology-v2.1',components,anchors,extra=[]})=>'<UXML schemaVersion="'+schema+'">'+row('Header',{projectId:'public-control'})+table('Components',components)+table('Anchors',anchors)+extra.join('')+'</UXML>';
+const xml=({schema='uxml-topology-v2.1',components,anchors,extra=[],header={projectId:'public-control'}})=>'<UXML schemaVersion="'+schema+'">'+row('Header',header)+table('Components',components)+table('Anchors',anchors)+extra.join('')+'</UXML>';
 function pair(id,p,q,attrs={},rest={}){return [{id,type:'STEEL-MEMBER',sectionRef:'UB 254x146x31',name:id,pipelineRef:'STEEL',anchorIds:[id+'a',id+'b'],rawAttributes:{'STEEL-SECTION':'UB 254x146x31',MATERIAL:'S355',...attrs},...rest},[{id:id+'a',componentId:id,role:'EP1',point:p},{id:id+'b',componentId:id,role:'EP2',point:q}]];}
 const pt=(x,y,z)=>({x,y,z});
 const section=table('SectionCatalog',[{sectionId:'UB 254x146x31',massKgPerM:31.1,D_mm:251.4,B_mm:146.1,tw_mm:6.1}]);
@@ -39,6 +39,35 @@ test('legacy native authored omitted zeros match native cut convention even when
   assert.ok(Math.abs(result.authoredMass-619.525)<1e-9);
   assert.equal(result.heldMembers,0);assert.equal(result.provisionalMass,0);
   assert.equal(parseUxmlToPlanDocument(text).Components.find(c=>c.id==='brace').physicalEnds.cutLengthMm,7500);
+});
+test('held cut evidence cannot add known length to the rolled steel subtotal',()=>{
+  for(const cutBasis of ['INVALID_AUTHORED_SETBACKS','MISSING_AUTHORED_SETBACKS']){
+    const [c,anchors]=pair('held',pt(0,0,0),pt(200,0,0),{},{
+      physicalEnds:{startSetbackMm:150,endSetbackMm:60,cutLengthMm:170,cutBasis},
+    });
+    const result=mto(xml({components:[c],anchors,extra:[section]}));
+    assert.equal(result.heldMembers,1);
+    assert.equal(result.rolledMass,0);
+    assert.equal(result.rows.find(r=>r.cat==='Rolled steel subtotal').lv,'0.000 m');
+  }
+});
+test('unrecognized structural archive indexes survive both native exports without blocking geometry',async()=>{
+  const [c,anchors]=pair('s',pt(0,0,0),pt(200,0,0));
+  for(const sections of ['older index',[null,{section:'SectionCatalog'}]]){
+    const evidence={sections};
+    const text=xml({components:[c],anchors,header:{projectId:'public-control',engineeringStructuralSource:evidence}});
+    const native=uxmlToCeg(text,{skipCatalogueEnrichment:true});
+    const model=hydrateEditableUxml(native).project.model;
+    const saved=serializeEngineeringUxml({model});
+    const streamed=serializeEngineeringUxmlFile({model});
+    assert.match(saved.warnings.join(' '),/incomplete section index/i);
+    assert.match(streamed.warnings.join(' '),/incomplete section index/i);
+    for(const exported of [saved.text,await streamed.blob.text()]){
+      const reopened=readNativeXmlText(exported);
+      assert.deepEqual(reopened.header.engineeringStructuralSource,evidence);
+      assert.ok(reopened.anchors.some(a=>a.point.x===200));
+    }
+  }
 });
 test('eight structural sections survive native reopen/re-export under source-only status, including after edit',async()=>{
   const [c,as]=pair('s',pt(0,0,0),pt(200,0,0),{'STEEL-CUT-START-MM':150,'STEEL-CUT-END-MM':49});

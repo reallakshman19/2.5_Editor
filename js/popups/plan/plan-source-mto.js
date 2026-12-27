@@ -77,7 +77,7 @@ export function computeSourceMto(state, source) {
       const e = endPoints(doc, m), wp = e ? Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y, e[1].z - e[0].z) : null;
       const raw = m.physicalEnds?.cutLengthMm, missing = raw == null || (typeof raw === 'string' && !raw.trim()), len = positive(raw);
       const basis = m.physicalEnds?.cutBasis || 'AUTHORED_CUT';
-      const status = basis === 'INVALID_AUTHORED_SETBACKS' ? 'INVALID_CUT' : missing ? 'MISSING_CUT' : len === null ? 'INVALID_CUT' : basis;
+      const status = basis === 'INVALID_AUTHORED_SETBACKS' ? 'INVALID_CUT' : missing || basis === 'MISSING_AUTHORED_SETBACKS' ? 'MISSING_CUT' : len === null ? 'INVALID_CUT' : basis;
       const g = group(groups, JSON.stringify([m.sectionRef || '', m.material || '', status]), () => ({ section: m.sectionRef, material: m.material, status, qty: 0, cut: 0, ids: [], kg: positive(sectionOf(doc, m).massKgPerM) }));
       g.qty++; g.ids.push(m.id); wpM += (positive(m.physicalEnds?.workPointLengthMm) ?? wp ?? 0) / 1000;
       if (len !== null) g.cut += len / 1000;
@@ -92,7 +92,8 @@ export function computeSourceMto(state, source) {
       const provisional = !g.status.startsWith('AUTHORED');
       if (provisional && !invalid) hold(`${label}: ${g.ids.join(', ')} (drawing estimate only)`);
       push('Rolled steel', scope, `${g.section || 'HOLD: no section'} (${g.material || 'HOLD: material not stated'})`, g.qty, 'pcs', invalid ? 'HOLD' : `${g.cut.toFixed(3)} m`, mass === null ? 'HOLD' : mass.toFixed(3), (g.kg === null ? 'Weight per metre not stated; ' : '') + label + ' [' + g.ids.join(', ') + ']', provisional || mass === null ? 'warn' : '');
-      rolledMass += mass || 0; rolledQty += g.qty; cutM += g.cut;
+      rolledMass += mass || 0; rolledQty += g.qty;
+      if (!invalid) cutM += g.cut;
       if (mass === null) heldMembers += g.qty; else if (!provisional) authoredMass += mass;
     }
   }

@@ -8,8 +8,12 @@ import {componentQuantities,QUANTITY_FIELDS} from '../core/engineering/engineeri
 import {reportedPhysicalInventoryGroup} from '../core/engineering/inventory-grouping.js';
 import {inventoryOccurrenceRows} from '../core/engineering/inventory-occurrences.js';
 import {declaredNominalBore} from '../core/engineering/quantity-input-evidence.js';
-import {serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
+import {serializeEngineeringExport,serializeEngineeringUxml} from '../formats/engineering/export-snapshot.js';
 import {streamRouteComponents} from '../core/engineering/inventory-projection.js';
+import {uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
+import {hydrateEditableUxml} from '../formats/uxml/editable-uxml-import.js';
+import {readNativeXmlText} from '../formats/uxml/native-xml-stream.js';
+import {isoPartMeta} from '../js/popups/iso/iso-scene-ingest.js';
 import {pipeCatalogueProperties} from '../core/engineering/catalogue-authoring.js';
 import {loadCatalogue} from './designer/catalogue.mjs';
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/cad-f04/ihnf-planar-oracles.json',import.meta.url),'utf8'));
@@ -33,6 +37,27 @@ for(const f of fixture)test('IHNF '+f.case+' planar source oracle: unknown diame
 });
 test('explicit valid nominal, no clamped diameter, missing/malformed nominal remains unknown',()=>{
  assert.equal(declaredNominalBore({}),null);assert.equal(declaredNominalBore({size:'INVALID 100'}),null);assert.equal(declaredNominalBore({size:'10'}),10);assert.equal(declaredNominalBore({size:'NPS4'}),100);
+});
+test('imported UXML bore and edited OD stay separate from the declared nominal size',async()=>{
+ const item=value=>"<Item data='"+JSON.stringify(value)+"'/>";
+ const source={id:'p1',type:'PIPE',bore:114.3,boreUnit:'MM',anchorIds:['a','b'],derived:{engineeringGeometry:{odMm:114.3}}};
+ const anchors=[{id:'a',componentId:'p1',role:'EP1',point:{x:0,y:0,z:0}},{id:'b',componentId:'p1',role:'EP2',point:{x:1200,y:0,z:0}}];
+ const xml="<UXML schemaVersion='uxml-topology-v1'><Components>"+item(source)+"</Components><Anchors>"+anchors.map(item).join('')+"</Anchors></UXML>";
+ const {project:{model}}=hydrateEditableUxml(uxmlToCeg(xml,{skipCatalogueEnrichment:true}));
+ const route=model.routes[0],pipe=route.segments[0];
+ for(const [od,size] of [[114.3,''],[168.3,''],[168.3,'150']]){
+  if(od!==114.3)pipe.properties.odMm=od;
+  if(size)pipe.properties.size=size;
+  const occurrence=invOf(model).result({includeOccurrences:true}).occurrenceRows[0];
+  assert.equal(occurrence.actualOdMm,od);
+  assert.equal(occurrence.size,size);
+  assert.equal(occurrence.warningText.includes('Nominal size unavailable'),!size);
+  const diagnostics=new EngineeringDiagnostics();diagnostics.updateRoute(route);
+  assert.equal(Boolean((await diagnostics.result()).counts.PIPE_SIZE_UNAVAILABLE),!size);
+  assert.equal(isoPartMeta([...streamRouteComponents(route)][0]).meta.NominalBore,size);
+  const exported=readNativeXmlText(serializeEngineeringUxml({model}).text);
+  assert.equal(exported.components.find(c=>c.type==='PIPE').bore,od);
+ }
 });
 test('pinned pipe stock stays separate from dry/operating mass; local override removes stale authority',async()=>{
  const {byId}=await loadCatalogue(),p=byId('PIPE|NPS4|SCH40'),e=createRouteEngine();

@@ -56,4 +56,13 @@ export function publishExchangeSummary(adapter){
  return {...withLines,diagnostics:[...kept,...springs]};
 }
 
-export const exchangeWarnings=adapter=>[...(adapter.diagnostics||[]).filter(d=>d?.code==='SPRING_WITHOUT_STIFFNESS').map(d=>d.message),...(adapter.header?.engineeringStructuralSource?.sections?.length ? ['Structural source-only evidence retained in Header (not active): '+adapter.header.engineeringStructuralSource.sections.map(s=>s.section).join(', ')+'. Requalify against current geometry before use.'] : [])];
+export function exchangeWarnings(adapter){
+ const warnings=(adapter.diagnostics||[]).filter(d=>d?.code==='SPRING_WITHOUT_STIFFNESS').map(d=>d.message);
+ const evidence=adapter.header?.engineeringStructuralSource;
+ if(evidence==null)return warnings;
+ const sections=evidence.sections;
+ const names=Array.isArray(sections)?sections.map(s=>s?.section).filter(name=>typeof name==='string'&&name.trim()):[];
+ if(names.length)warnings.push('Structural source-only evidence retained in Header (not active): '+names.join(', ')+'. Requalify against current geometry before use.');
+ if(!Array.isArray(sections)||names.length!==sections.length)warnings.push('Structural source-only evidence has an incomplete section index. The original metadata is retained in Header.');
+ return warnings;
+}

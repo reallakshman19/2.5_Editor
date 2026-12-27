@@ -1,6 +1,8 @@
 // Client-side ingestion for 3D DXF (BLOCK/INSERT polyfaces + MESH + LINE), DWF XML metadata lookup,
 // and direct Smart 2D / 3D Edit geometry selection snapshots.
 
+import {reportedPipeNominalSize} from '../../../core/engineering/quantity-input-evidence.js';
+
 export const DEFAULT_COMP_COLORS = {
   PIPE: [46, 125, 199], ELBOW: [46, 166, 115], TEE: [56, 140, 191],
   REDUCER: [56, 140, 191], OLET: [56, 140, 191], FLANGE: [89, 99, 115],
@@ -432,7 +434,7 @@ export function isoPartMeta(c, ent = {}) {
     OccurrenceId: c?.id || ownerId,
     Pipeline: line,
     Name: a.NAME || ownerId,
-    NominalBore: a.SIZE ?? g.bore ?? '',
+    NominalBore: rawType === 'PIPE' ? reportedPipeNominalSize(c) : a.SIZE ?? g.bore ?? '',
     BranchBore: a.BRANCH_BORE ?? g.branchBore ?? '',
     SCHEDULE: a.SCHEDULE ?? g.schedule ?? '',
     'PIPING-CLASS': a['PIPING-CLASS'] ?? a.CLASS ?? '',
