@@ -7,13 +7,13 @@ const COLORS={X:0xef4444,Y:0x22c55e,Z:0x60a5fa,XY:0xeab308,YZ:0x22d3ee,XZ:0xe879
 export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isActive,resolveSnap,getAnchor,getOperation,onRotation,onDragStart,onDragEnd,axisBasis=null,cadOnly=true,sizePx=96,getModes=null}){
   const T=renderer.getThree(),canvas=renderer._renderer.domElement;
   const axes=axisBasis?Object.fromEntries(Object.entries(axisBasis).map(([k,v])=>[k,new T.Vector3(v.x,v.y,v.z)])):{X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1)};
-  const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0;
+  const group=new T.Group(),ray=new T.Raycaster();let drag=null,attached=false,worldSize=0,renderedDocument=null,renderedRevision=null;
   group.name='AA3-style CAD translation gizmo';
   function disposeChildren(){for(const c of [...group.children]){group.remove(c);c.traverse(o=>{o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});}}
   function release(){const id=drag?.id;drag=null;delete group.userData.activeHandle;if(id!==undefined&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);}
-  function hide(){release();disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;renderer.invalidatePresentation();}}
+  function hide(){release();renderedDocument=null;renderedRevision=null;disposeChildren();group.scale.setScalar(1);if(attached){renderer.removeOverlayGroup(group);attached=false;renderer.invalidatePresentation();}}
   function refresh(){
-    hide();if(!isActive()||!session.hasDocument())return;
+    hide();const document=session.document;if(!isActive()||!session.hasDocument()||!document)return;
     const ids=new Set(session.selectionManager?.getIds()||[]);if(!ids.size)return;
     const picked=getAnchor?.(),box=new T.Box3(),pages=renderer._cadLinePages;
     // A supplied source anchor is authoritative; don't enumerate all meshes.
@@ -39,7 +39,7 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
       handle.traverse(o=>{o.userData.threeEditHandle=mode;if(o.material)o.material.depthTest=false;o.renderOrder=1000;});
       group.add(handle);
     }
-    renderer.addOverlayGroup(group,{cadOnly,quiet:true});attached=true;renderer.invalidatePresentation();
+    if(document!==session.document){disposeChildren();return;}renderedDocument=document;renderedRevision=document.revision;renderer.addOverlayGroup(group,{cadOnly,quiet:true});attached=true;renderer.invalidatePresentation();
   }
   function rescale(){if(!attached||drag)return;const c=renderer._camera,depth=group.position.clone().sub(c.position).dot(c.getWorldDirection(new T.Vector3()));const h=c.isOrthographicCamera?Math.abs(c.top-c.bottom)/c.zoom:2*Math.max(depth,1e-9)*Math.tan(c.getEffectiveFOV()*Math.PI/360),size=h*sizePx/Math.max(canvas.clientHeight,1);if(Number.isFinite(size)&&size>0&&Math.abs(size-worldSize)>Math.max(size,worldSize)*1e-10){worldSize=size;group.scale.setScalar(size);renderer.invalidatePresentation();}}
   renderer._controls.addEventListener('change',rescale);
@@ -56,7 +56,10 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
   }
   function mark(ev){ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();}
   function down(ev){
-    if(ev.target!==canvas||ev.button!==0||!attached||!isActive(ev)||!context(ev))return;
+    if(ev.target!==canvas||ev.button!==0||!attached)return;
+    const document=session.document;
+    if(!document||document!==renderedDocument||document.revision!==renderedRevision||!session.hasDocument()){hide();return;}
+    if(!isActive(ev)||!context(ev))return;
     group.updateMatrixWorld(true);ray.params.Line.threshold=Math.max(worldSize*.045,1e-9);
     const rect=canvas.getBoundingClientRect(),tips=[];for(const h of group.children){if(!h.cone)continue;const q=h.cone.getWorldPosition(new T.Vector3()),p=cadOnly?projectPreciseCadPoint(T,renderer._camera,q):q.project(renderer._camera);tips.push({mode:h.cone.userData.threeEditHandle,x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,z:p.z});}
     const rings=[];if(getOperation?.()==='rotate')for(const h of group.children){const mode=h.userData.threeEditHandle;if(!mode?.startsWith('R'))continue;const points=[];for(let i=0;i<=96;i++){const a=i*Math.PI/48,q=h.localToWorld(new T.Vector3(.83*Math.cos(a),.83*Math.sin(a),0)),p=cadOnly?projectPreciseCadPoint(T,renderer._camera,q):q.project(renderer._camera);points.push({x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2,z:p.z});}rings.push({mode,points});}
@@ -65,7 +68,8 @@ export function attachNativeGizmo({stage,renderer,session,onDelta,onCancel,isAct
     const mode=tip||hit.object.userData.threeEditHandle,plane=dragPlane(mode,group.position,renderer._camera);
     if(Math.abs(plane.normal.dot(ray.ray.direction))<1e-7)return;
     const start=ray.ray.intersectPlane(plane,new T.Vector3());if(!start)return;
-    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:session.document.revision,document:session.document,activeId:null,lastRotationVector:null,rotationRadians:0,moved:false};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
+    if(document!==session.document||document.revision!==renderedRevision){hide();return;}
+    mark(ev);drag={id:ev.pointerId,mode,plane,start,anchor:group.position.clone(),revision:document.revision,document,activeId:null,lastRotationVector:null,rotationRadians:0,moved:false};group.userData.activeHandle=mode;onDragStart?.();canvas.setPointerCapture?.(ev.pointerId);
   }
   function move(ev){
     if(!drag||drag.id!==ev.pointerId)return;mark(ev);if(drag.document!==session.document||drag.revision!==session.document?.revision){release();onCancel();return;}if(!context(ev))return;

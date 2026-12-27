@@ -113,3 +113,20 @@ dialog.engineering-dialog:not(:modal,.engineering-dialog--report,.engineering-di
 /* The short name of a command, after its name in the lists. */
 .hifi-find [data-short]::after,.three-edit-command-palette [data-short]::after{content:attr(data-short);order:-1;min-width:26px;color:var(--amber,#f59e0b);font:600 11.5px var(--font-inter)}
 .three-edit-command-palette{margin:12vh auto 0}.three-edit-command-palette [data-short]::after{margin-left:8px}.three-edit-command-palette p{margin:0 0 8px;color:var(--amber,#f59e0b);grid-column:1/-1}
+
+/* Model-first presentation, without mutating dock visibility preferences. */
+#hifi-shell.canvas-focus #hifi-left-palette,#hifi-shell.canvas-focus #hifi-inspector-shell{display:none}
+#hifi-shell.canvas-focus .three-edit-layout{grid-template-columns:0 minmax(0,1fr) 0}
+#hifi-shell.canvas-focus :is(.three-edit-tree,.three-edit-inspector){visibility:hidden;padding:0;border:0}
+#hifi-shell:fullscreen{width:100vw;height:100vh;background:var(--bg-0)}
+#hifi-shell.canvas-focus-fallback{position:fixed;inset:0;width:100vw;height:100vh;z-index:100}
+#hifi-btn-canvas-focus{display:inline-flex;align-items:center;justify-content:center;min-width:30px}
+
+/* On compact desktops, inspect without changing the camera's pixel aperture. */
+@media (min-width:761px) and (max-width:1600px) {
+  #hifi-viewer-workspace{position:relative}
+  #hifi-viewer-stage{margin-right:17px}
+  #hifi-inspector-shell{position:absolute;inset:0 0 0 auto;z-index:6;transition:none}
+  #hifi-inspector-shell:not(.collapsed){top:54px}
+  #hifi-shell.canvas-focus #hifi-viewer-stage{margin-right:0}
+}

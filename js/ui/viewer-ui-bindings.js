@@ -94,7 +94,7 @@ function updatePanelChrome(state) {
   const inspectorToggle = byId(VIEWER_UI_IDS.inspectorToggle);
 
   if (leftToggle) leftToggle.innerHTML = leftOpen ? '&lsaquo;' : '&rsaquo;';
-  if (inspectorToggle) inspectorToggle.innerHTML = inspectorOpen ? '&rsaquo;' : '&lsaquo;';
+  if (inspectorToggle) { inspectorToggle.innerHTML = inspectorOpen ? '&rsaquo;' : '&lsaquo;'; inspectorToggle.setAttribute('aria-expanded',String(inspectorOpen)); inspectorToggle.setAttribute('aria-controls','hifi-viewer-inspector'); inspectorToggle.setAttribute('aria-label',inspectorOpen?'Collapse inspector':'Open inspector'); }
 }
 
 function updateCanvasOverlays(state) {
@@ -160,6 +160,8 @@ function updateCanvasOverlays(state) {
   byId(VIEWER_UI_IDS.lockView)?.classList.toggle('active', Boolean(state.viewLocked));
 }
 
+import {attachCanvasFocus} from './canvas-focus.js';
+
 export function initViewerUiBindings(config) {
   const {
     store,
@@ -213,7 +215,7 @@ export function initViewerUiBindings(config) {
 
   if (!store) throw new Error('Viewer UI bindings require a store');
 
-  const unsubs = [];
+  const unsubs = [attachCanvasFocus(byId('hifi-btn-canvas-focus'),byId('hifi-shell'))];
 
   const pcfInput = byId(VIEWER_UI_IDS.pcfInput);
   const glbInput = byId(VIEWER_UI_IDS.glbInput);

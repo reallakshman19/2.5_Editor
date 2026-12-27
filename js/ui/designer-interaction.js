@@ -9,7 +9,7 @@ export function installDesignerInteractions(container,{canPick,pick,select,showI
  const close=()=>{menu?.remove();menu=null;};
  const blocked=ev=>!isViewportCanvasEvent(ev,getCanvas?.()??container.querySelector('canvas'));
  const click=ev=>{if(!canPick()||blocked(ev)||ev.button!==0)return;const hit=pick(ev);if(toggle&&(ev.shiftKey||ev.ctrlKey||ev.metaKey)){if(hit?.comp)toggle(hit.comp);return;}select(hit?.comp||null,hit?.mesh||null,'pick');};
- const double=ev=>{if(!canPick()||blocked(ev))return;const hit=pick(ev);if(!hit?.comp)return;const alone=()=>{select(hit.comp,hit.mesh,'double-click-properties');showInspector();};if(whole)whole(hit.comp,alone);else alone();};
+ const double=ev=>{if(!canPick()||blocked(ev))return;const hit=pick(ev);if(!hit?.comp)return;const alone=()=>select(hit.comp,hit.mesh,'double-click-properties');if(whole)whole(hit.comp,alone);else alone();showInspector();};
  const down=ev=>{if(!blocked(ev))close();right=ev.button===2&&canPick()&&!blocked(ev)?{x:ev.clientX,y:ev.clientY,id:ev.pointerId,dragged:false}:null;};
  const move=ev=>{right=advanceRightGesture(right,ev);};
  const up=ev=>{

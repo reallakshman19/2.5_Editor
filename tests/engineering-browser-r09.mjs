@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,join,extname,relative,isAbsolute} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 const root=process.cwd(),deps=process.env.ENGINEERING_TEST_DEPS;
 if(!deps)throw Error('ENGINEERING_TEST_DEPS required');
 const {chromium}=await import(pathToFileURL(join(deps,'node_modules','playwright','index.mjs')).href);
@@ -423,7 +424,7 @@ try{
    const ra=e.getRoutes().find(r=>r.id===a),rb=e.getRoutes().find(r=>r.id===b),pipe=e.getDerivedComponents().find(c=>c.attributes?.ROUTE_ID===a&&c.attributes?.SEGMENT_ID===ra.segments[0].id);
    shell.selectComponent(pipe,null,'browser-engineering-inspector');return {a,b,aEnd:ra.nodes.at(-1).id,bStart:rb.nodes[0].id};
   });
-  await full.getByText('Connections and component operations',{exact:true}).click();
+  await inspector(full);await full.getByText('Connections and component operations',{exact:true}).click();
   const network=full.getByText('Connected network',{exact:true}).locator('..');
   await network.getByLabel('Connection tolerance (mm)').fill('0');
   await network.getByLabel('Source pipe endpoint').selectOption(uiFixture.aEnd);

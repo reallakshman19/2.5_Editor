@@ -1,5 +1,6 @@
 // MTO computation, 3D dimension chains, topological splitting, and R0-R2 anti-clash annotation placement.
 import { FAB_TYPES, FITTING_TYPES, VALVE_CATS } from './iso-hlr-math.js';
+import { CORNER_WITHOUT_FITTING } from '../../../core/engineering/visual-route-corner.js';
 
 export function evalTemplate(tpl, props) {
   return String(tpl || '').replace(/\{([^}]+)\}/g, (_, k) => {
@@ -205,16 +206,18 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
   const idSet = includeIds ? new Set(includeIds) : null;
   const cats = st.mtoIncludeCats || { pipe: true, fittings: true, valvesFlanges: true, supports: true };
   const order = { PIPE: 1, ELBOW: 2, TEE: 3, REDUCER: 4, OLET: 5, FLANGE: 6, GASKET: 7, VALVE: 8, SUPPORT: 9 };
-  const map = new Map();
+  const map = new Map(),native=scene.sourceKind==='editor-selection',source=new Map((scene.occurrences||[]).map(row=>[row.occurrenceId,row])),drawn=new Set(),boltSets=new Set();
   for (const inst of scene.instances) {
     if (idSet && !idSet.has(inst.id)) continue;
     if (!idSet && lineVisible && !lineVisible[inst.line]) continue;
-    const m = inst.meta, tp = m.Type || inst.comp;
-    if (tp === 'LINE') continue; // a centreline is drawn, never billed
+    const m = inst.meta, tp = m.Type || inst.comp, record=source.get(m.OccurrenceId);
+    if (tp === 'LINE' || (native && (tp === CORNER_WITHOUT_FITTING || record?.type === CORNER_WITHOUT_FITTING))) continue;
     if (tp === 'PIPE' && !cats.pipe) continue;
     if (FITTING_TYPES.has(tp) && !cats.fittings) continue;
     if (VALVE_CATS.has(tp) && !cats.valvesFlanges) continue;
     if (tp === 'SUPPORT' && !cats.supports) continue;
+    if (m.OccurrenceId && drawn.has(m.OccurrenceId)) continue;
+    if (m.OccurrenceId) drawn.add(m.OccurrenceId);
     const nb = m.NominalBore || '', br = m.BranchBore || m.SmallBore || '';
     const mat = m.Material || m.MATERIAL || '', sch = m.SCHEDULE || '', pcls = m['PIPING-CLASS'] || '';
     const section = FAB_TYPES.has(tp) ? 'FAB' : 'ERECT', secOrd = (!st.mtoSplitFabErect || section === 'FAB') ? 0 : 1;
@@ -241,16 +244,38 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
       key = `${secOrd}|${order[tp] || 9}|${nb}|${desc}|${pcls}|${sch}|${mat}`;
     }
     let g = map.get(key);
-    if (!g) { g = { secOrd, section, ord: order[tp] || 9, nb: parseInt(nb || '0', 10), nbStr: nb ? `DN${nb}` : '-', desc, pcls: pcls || '-', sch: sch || '-', mat: mat || '-', qty: 0, unit: isPipe ? 'm' : 'EA', wt: 0, hasWt: isPipe, tags: [] }; map.set(key, g); }
-    if (isPipe) { g.qty += inst.pipe.lengthMm / 1000; g.wt += inst.pipe.weightKg; }
-    else { g.qty += 1; if (m.weightKg) { g.wt += parseFloat(m.weightKg) || 0; g.hasWt = true; } }
-    if (!(isPipe ? inst.pipe.weightKg > 0 : parseFloat(m.weightKg) > 0)) g.wtOpen = true;
+    if (!g) { g = { secOrd, section, ord: order[tp] || 9, nb: parseInt(nb || '0', 10), nbStr: nb ? `DN${nb}` : '-', desc, pcls: pcls || '-', sch: sch || '-', mat: mat || '-', qty: 0, unit: isPipe ? 'm' : 'EA', wt: 0, hasWt: false, tags: [] }; map.set(key, g); }
+    const mass=native?(isPipe?record?.catalogueProcurementMassKg:record?.dryMassKg):(isPipe?inst.pipe.weightKg:parseFloat(m.weightKg));
+    if (isPipe) g.qty += (record?.lengthMm??inst.pipe.lengthMm) / 1000;
+    else g.qty += 1;
+    if (Number.isFinite(mass) && (mass > 0 || (native && mass === 0))) {
+      g.wt += mass;
+      g.hasWt = true;
+    } else g.wtOpen = true;
+    // Each canonical bolt-set occurrence belongs to its exact gasket, never
+    // inferred from the rendered flange size or counted once per mesh.
+    const bolt=tp==='GASKET'&&cats.valvesFlanges?source.get(m.OccurrenceId+':BOLTS'):null;
+    if(bolt?.type==='BOLT'&&!boltSets.has(bolt.occurrenceId)){
+      boltSets.add(bolt.occurrenceId);
+      const {boltLengthMm: len, boltDiaMm: dia, boltsPerSet: qty, boltSizeUnc: unc} = bolt;
+      const size = unc ? unc + ' in UNC' : dia > 0 ? 'DIA ' + dia + ' mm' : 'DIA ?';
+      const desc = 'BOLTS ' + size + ' ' + (len > 0 ? 'L' + len : 'LENGTH ?');
+      const boltOrder = st.mtoSplitFabErect ? 1 : 0;
+      const k = JSON.stringify([boltOrder, 10, bolt.size, desc, bolt.rating, bolt.material, bolt.catalogueRecordId, bolt.catalogueRevision]);
+      let group=map.get(k);
+      if(!group){group={secOrd:boltOrder,section:'ERECT',ord:10,nb:Number(bolt.size)||0,nbStr:bolt.size?'DN'+bolt.size:'-',desc,pcls:bolt.rating||'-',sch:'-',mat:bolt.material||'-',qty:0,unit:'EA',wt:0,hasWt:false,wtOpen:false,qtyOpen:false,tags:[]};map.set(k,group);}
+      if(Number.isSafeInteger(qty)&&qty>0)group.qty+=qty;else group.qtyOpen=true;
+      if (Number.isFinite(bolt.dryMassKg) && bolt.dryMassKg >= 0) {
+        group.wt += bolt.dryMassKg;
+        group.hasWt = true;
+      } else group.wtOpen = true;
+    }
     if (tag && st.mtoGroupSupports && !g.tags.includes(tag)) g.tags.push(tag);
   }
   const items = Array.from(map.values()).sort((a, b) => a.secOrd - b.secOrd || a.ord - b.ord || b.nb - a.nb || a.desc.localeCompare(b.desc)).map((g, i) => ({
-    kind: 'item', pt: String(i + 1), cat: g.section, qty: g.unit === 'm' ? `${g.qty.toFixed(2)}m` : String(g.qty), size: g.nbStr,
+    kind: 'item', pt: String(i + 1), cat: g.section, qty: g.qtyOpen?(g.qty?String(g.qty)+' + ?':'?'):g.unit === 'm' ? `${g.qty.toFixed(2)}m` : String(g.qty), size: g.nbStr,
     desc: g.tags.length ? `${g.desc} [${g.tags.join(',')}]` : g.desc, class: g.pcls, sch: g.sch, mat: g.mat,
-    wt: (g.hasWt && g.wt > 0) ? g.wt.toFixed(1) : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen),
+    wt: g.hasWt ? g.wt.toFixed(1) : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen),
   }));
   if (!st.mtoSplitFabErect || !items.length) return items;
   const out = [];

@@ -17,8 +17,15 @@ export function buildBar(host,{open,remove,run}){
  }
  /** The view cube and the options of a tool sit in the top corners, forms on the right; the bar moves beside or below them. */
  function free(p,w,t,c){
-  const panels=[...host.querySelectorAll('#hifi-stage-top-left>*,#hifi-stage-top-right>*,.edit-to-model')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height),hits=q=>panels.find(r=>q.x<r.right+EDGE&&q.x+w>r.left-EDGE&&q.y<r.bottom+EDGE&&q.y+t>r.top-EDGE);
-  const r=hits(p);if(!r)return p;return [{x:r.left-w-EDGE*2,y:p.y},{x:p.x,y:r.bottom+EDGE*2},{x:r.right+EDGE*2,y:p.y}].find(q=>q.x>=c.left+EDGE&&q.x+w<=c.right-EDGE&&q.y+t<=c.bottom-EDGE&&!hits(q))||p;
+  const workspace=host.closest('#hifi-viewer-workspace')||host,selectors='#hifi-stage-top-left>*,#hifi-stage-top-right>*,.edit-to-model,#hifi-viewer-toolbar,#hifi-inspector-shell:not(.collapsed),.three-edit-views,.three-edit-pipe-draft';
+  const panels=[...workspace.querySelectorAll(selectors)].filter(n=>n.checkVisibility?.()!==false).map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.right>c.left&&r.left<c.right&&r.bottom>c.top&&r.top<c.bottom);
+  const hits=q=>panels.some(r=>q.x<r.right+EDGE&&q.x+w>r.left-EDGE&&q.y<r.bottom+EDGE&&q.y+t>r.top-EDGE);
+  if(!hits(p)&&p.x>=c.left+EDGE&&p.x+w<=c.right-EDGE&&p.y>=c.top+EDGE&&p.y+t<=c.bottom-EDGE)return p;
+  const xs=[p.x,c.left+EDGE,c.right-w-EDGE,...panels.flatMap(r=>[r.left-w-EDGE*2,r.right+EDGE*2])],ys=[p.y,c.top+EDGE,c.bottom-t-EDGE,...panels.flatMap(r=>[r.top-t-EDGE*2,r.bottom+EDGE*2])];
+  // The context bar belongs to the visible model, not to the toolbar's
+  // stacking order. Pick the nearest fit against every chrome rectangle.
+  const candidates=xs.flatMap(x=>ys.map(y=>({x,y}))).filter(q=>q.x>=c.left+EDGE&&q.x+w<=c.right-EDGE&&q.y>=c.top+EDGE&&q.y+t<=c.bottom-EDGE&&!hits(q));
+  return candidates.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]||p;
  }
  return {
   fill(subject,actions){

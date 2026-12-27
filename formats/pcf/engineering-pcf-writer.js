@@ -56,15 +56,26 @@ export function* engineeringPcfBlocks(graph,warnings=[],editableProject=null){
   if(originalType==='DERIVED-SOLID')warnings.push(c.id+': derived solid stored in application ENGINEERING-GEOMETRY extension; external PCF readers may not reconstruct mesh');
   if(originalType==='SHAPE'||originalType==='PLACED-OBJECT')warnings.push(c.id+': '+(originalType==='SHAPE'?'wall, slab or extrusion':'placed GLB object')+' stored in application ENGINEERING-GEOMETRY extension; external PCF readers will not show it'+(originalType==='SHAPE'?'':', and the GLB file itself stays in the project'));
   const entry=[type],add=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')entry.push('    '+k+' '+clean(v));};
+  // Native coordinate and bore/end role are independent: preserve unknown tokens,
+  // and preserve a missing/zero bore unless an explicit effective edit supplies one.
+  const endpoint=(p,role,value)=>{
+   const port=source?.portFields?.[role];
+   if(!port)return point(p)+(value!=null?' '+boreText(value):'');
+   const old=port.boreMm,baseline=port.effectiveBoreMm??null,actual=value===baseline||value==null?old:value;
+   const suffix=(port.suffix||[]).map(String).filter(t=>!/[\s\r\n]/.test(t));
+   if(port.unknown)warnings.push(c.id+': unrecognized PCF '+role+' bore/end token retained: '+suffix.join(' '));
+   const fields=actual==null?'':boreText(actual);
+   return point(p)+(fields?' '+fields:'')+(suffix.length?(port.attached&&fields?'':' ')+suffix.join(' '):'');
+  };
   // Preserve actual coordinates and never synthesize an absent endpoint.
-  if(a)add('END-POINT',point(a)+(runBore?' '+boreText(runBore):''));
+  if(a)add('END-POINT',endpoint(a,'EP1',runBore));
   if(attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'){if(b)add('ENGINEERING-BLIND-BACK-FACE',point(b));warnings.push(c.id+': single connected blind inlet; physical back face stored in application extension');}
-  else if(b)add('END-POINT',point(b)+(outletBore?' '+boreText(outletBore):''));
+  else if(b)add('END-POINT',endpoint(b,'EP2',outletBore));
   if(!a&&b)add('ENGINEERING-ENDPOINT-ROLES',JSON.stringify(['EP2']));
   if(center)add('CENTRE-POINT',point(center));
-  if(branch)add('BRANCH1-POINT',point(branch)+(branchBore?' '+boreText(branchBore):''));
+  if(branch)add('BRANCH1-POINT',endpoint(branch,'BRANCH_OUT',branchBore));
   const coordBore=runBore??source?.coordBore??null;
-  if(origin&&!a&&!b)add('CO-ORDS',point(origin)+(coordBore!==null?' '+boreText(coordBore):''));
+  if(origin&&!a&&!b)add('CO-ORDS',endpoint(origin,'ORIGIN',coordBore));
   for(const line of source?.extraLines||[])entry.push('    '+line);
   if(runBore)add('BORE',boreText(runBore));
   if(c.derived?.engineeringGeometry&&Object.keys(c.derived.engineeringGeometry).length)add('ENGINEERING-GEOMETRY',JSON.stringify(canonicalPcfValue(c.derived.engineeringGeometry)));

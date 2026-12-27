@@ -25,7 +25,7 @@ test('the short names of the plan mean what the plan says',()=>{
 });
 test('a word that is unclear or belongs to another mode says so',()=>{
  assert.deepEqual(findCommand('t','model').choices.map(c=>c.id),['tee','trim']);assert.equal(wordHelp(findCommand('T','model')),'TE (Tee) or TR (Trim)? Type one of them.');
- assert.equal(wordHelp(findCommand('P','draw')),'Pipe works in Smart 2D Model. Alt+2 goes there.');assert.equal(wordHelp(findCommand('CH','draw')),'Change works in Smart 2D Model and 3D Edit. Alt+2 goes there.');
+ assert.equal(wordHelp(findCommand('P','draw')),'Pipe works in Smart 2D Model and 3D Edit. Alt+2 goes there.');assert.equal(wordHelp(findCommand('CH','draw')),'Change works in Smart 2D Model and 3D Edit. Alt+2 goes there.');
  assert.equal(findCommand('NOTHING','draw'),null);assert.equal(findCommand('','draw'),null);
 });
 test('every command starts something that exists',()=>{

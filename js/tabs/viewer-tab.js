@@ -538,7 +538,7 @@ export function initViewerTab() {
   _offKeys?.();_offKeys=onKey(onNonCadKeyDown,{late:true});
   _viewerUiStore = createViewerUiStore({
     activeMode: VIEWER_UI_MODES.draft2d, lineDiagramEnabled: false,
-    panelVisibility: { leftPalette: true, rightViewbar: true, inspector: true, macro: false, hud: true },
+    panelVisibility: { leftPalette: true, rightViewbar: true, inspector: !window.matchMedia('(max-width: 1600px)').matches, macro: false, hud: true },
     inspectorSection: 'component', selectedComponentId: null,
   });
   _resizeObserver = new ResizeObserver(() => _sceneRenderer?.onResize());

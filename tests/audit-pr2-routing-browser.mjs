@@ -46,6 +46,7 @@ try{
     hud.showLineMode();require(hud.getState().draft.cornerMode==='manual','default changed');
     for(const text of ['0,0,0','3000,0,0','5000,0,0','5000,2000,0']){
       const result=await hud.submitTypedPoint(text);require(result?.ok&&!hud.getState().errors.length,JSON.stringify(hud.getState().errors));
+      if(text==='3000,0,0')require(hud.getState().pipeSpecWarnings?.some(w=>/physical dimensions not qualified/.test(w)),'missing catalogue advisory must remain visible, not a blocking error');
     }
     const r=engine.getRoutes()[0],rows=engine.getDerivedComponents(),e=rows.find(c=>c.type==='ELBOW');
     require(r.segments.length===2,'collinear append did not collapse');require(r.nodes.length===3,'extra intermediate node');

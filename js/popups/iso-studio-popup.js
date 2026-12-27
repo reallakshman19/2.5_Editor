@@ -5,15 +5,17 @@ import { ISO_STUDIO_CSS, buildIsoStudioBodyHtml } from './iso/iso-studio-templat
 import { mountIsoStudioApp } from './iso/iso-studio-app.js';
 import { openIsolatedStudioModal } from './shared/popup-dialog-host.js';
 
-export async function captureIsoSceneFromEditor({ getComponents, getSolidSnapshot, getSelectionIds, projectName }, selectedOnly = true) {
+export async function captureIsoSceneFromEditor({ getComponents, getSolidSnapshot, getSelectionIds, getModel, getOccurrenceSnapshot, projectName }, selectedOnly = true) {
   const ids = selectedOnly ? (getSelectionIds?.() || []).filter(Boolean) : [];
   const components = getComponents?.() || [];
   const title = String(projectName?.() || 'Smart 2D model').replace(/\.[a-z0-9]{2,6}$/i, '');
   if (!components.length) return finalizeIsoScene(title || 'Empty Scene', [], { sourceKind: 'empty' });
-  const snapshot = await getSolidSnapshot(() => true, null, ids.length ? ids : null, true, true);
+  const model=getModel?.();const current=()=>!getModel||getModel()===model;
+  const [snapshot,occurrences]=await Promise.all([getSolidSnapshot(current, null, ids.length ? ids : null, true, true),getOccurrenceSnapshot?.()]);
+  if(!current())throw Error("Model changed while preparing the drawing; sync again.");
   return captureEditorSelectionToIsoScene({
     components,
-    snapshot,
+    snapshot, occurrences,
     selectionIds: ids,
     title: ids.length ? `${title} (Selection ${ids.length})` : title,
   });

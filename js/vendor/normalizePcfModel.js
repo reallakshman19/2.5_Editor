@@ -9,10 +9,17 @@ import {boreToMm,coordToMm} from '../../formats/pcf/pcf-units.js';
 const GEOMETRY_KEYS = new Set(['END-POINT', 'CO-ORDS', 'CENTRE-POINT', 'BRANCH1-POINT']);
 
 function parsePoint(str, includeBore, units) {
-  const parts = String(str || '').trim().split(/\s+/).map(Number);
-  if (parts.length < 3 || !parts.slice(0, 3).every(Number.isFinite)) return null;
+  const tokens = String(str || '').trim().split(/\s+/), parts=tokens.slice(0,3).map(Number);
+  if (parts.length < 3 || !parts.every(Number.isFinite)) return null;
   const pt = { x: coordToMm(parts[0], units), y: coordToMm(parts[1], units), z: coordToMm(parts[2], units) };
-  if (includeBore) pt.bore = Number.isFinite(parts[3]) ? boreToMm(parts[3], units) : 0;
+  if (includeBore) {
+    const token=tokens[3], literal=token?.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)([A-Za-z][A-Za-z0-9_-]*)?$/);
+    const value=literal?Number(literal[1]):null;
+    const hasBore=Number.isFinite(value);
+    const suffix=[...(literal?.[2]?[literal[2]]:[]),...(!literal&&token?[token]:[]),...tokens.slice(4)];
+    pt.bore=hasBore?boreToMm(value,units):0;
+    pt.pcfPort={boreMm:hasBore?pt.bore:null,suffix,attached:Boolean(literal?.[2]),unknown:suffix.some(s=>!/^(?:BW|SW|FL|PL|SC|TH|CP)\d*$/i.test(s))||suffix.length>1||(!hasBore&&suffix.length>0)};
+  }
   return pt;
 }
 
@@ -88,7 +95,7 @@ function normalizeBlock(block, log, idx, units) {
 
     } else if (trimmed.startsWith('BRANCH1-POINT')) {
       const pt = parsePoint(trimmed.replace(/^BRANCH1-POINT\s*/, ''), true, units);
-      if (pt) comp.bp = { x: pt.x, y: pt.y, z: pt.z, bore: pt.bore || 0 };
+      if (pt) comp.bp = pt;
 
     } else {
       // Attribute line — support both plain keys and angle-bracket keys like <SUPPORT_NAME>
@@ -138,6 +145,14 @@ function normalizeBlock(block, log, idx, units) {
 
   // Endpoints define the component; a separate placement coordinate is still part of the source.
   if (comp.coOrds && (comp.ep1 || comp.ep2)) extraLines.push(...block.lines.slice(1).map(l => l.trim()).filter(l => /^CO-ORDS\s/.test(l)));
+  const ports=Object.fromEntries([['EP1',comp.ep1],['EP2',comp.ep2],['BRANCH_OUT',comp.bp],['ORIGIN',comp.coOrds]].filter(([,p])=>p?.pcfPort).map(([role,p])=>[role,p.pcfPort]));
+  // The run-bore projection can differ from an explicitly stated port.
+  // Record the import-time effective value only to distinguish later edits.
+  const run=comp.bore>0?comp.bore:null;
+  const baselines={EP1:run,EP2:comp.ep2?.bore>0?comp.ep2.bore:run,BRANCH_OUT:comp.bp?.bore>0?comp.bp.bore:null,ORIGIN:run??comp.coordBore??null};
+  for(const [role,port] of Object.entries(ports))port.effectiveBoreMm=baselines[role];
+  for(const [role,port] of Object.entries(ports))if(port.unknown)comp.warnings.push('Unrecognized PCF '+role+' bore/end token retained: '+port.suffix.join(' '));
+  comp.portFields=ports;
   comp.extraLines = extraLines;
   return comp;
 }
@@ -150,7 +165,7 @@ export function normalizePcfModel(parsed, log) {
     const comp = normalizeBlock(block, log, idx, parsed.document?.units);
     if (!comp)return;
     // Source order and header-inherited keys let the exporter rebuild the original document.
-    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'?{verbatim:block.lines}:{}),...(idx===0?{document:parsed.document}:{})};
+    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(Object.keys(comp.portFields).length?{portFields:comp.portFields}:{}),...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'?{verbatim:block.lines}:{}),...(idx===0?{document:parsed.document}:{})};
     const requested=String(comp.attributes['ENGINEERING-ID']||comp.id);
     let id=requested;
     if(['__proto__','constructor','prototype'].includes(id)||usedIds.has(id)){

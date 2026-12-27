@@ -1,6 +1,6 @@
 import {safeResolveLineDraftPreview, updateLineDraftField} from './hud-line-professional.js';
 import {addPolylineAbsolutePoint, finishPolylineDraftPayload, setPolylinePreviewPoint} from './hud-polyline-professional.js';
-import {commitPreparedPolyline, planPreparedPolyline} from './prepared-route-actions.js';
+import {commitPreparedPolyline, planQualifiedPolyline} from './prepared-route-actions.js';
 import {pipeOptions} from './hud-memory.js';
 
 export function createPipeDrawing({
@@ -68,14 +68,15 @@ export function createPipeDrawing({
       trace('POLYLINE_COMMIT', { points: payload.points.length, segments: payload.segments.length }, true);
     };
     try {
+      const values={...(engine?.getProjectDefaults?.()||{}),...Object.fromEntries(Object.entries(pipeOptions()).filter(([,v])=>v))};
       const start = pipeSnaps.startAt(payload.points[0]);
       const ends = [...(start ? [{at:'start', ref:start.ref}] : []), ...(target ? [{at:'end', ref:target.ref}] : [])];
       if (ends.length) return await pipeSnaps.preview({ends,current,
-        build: () => planPreparedPolyline(payload,pipeOptions()),
+        build: valid => planQualifiedPolyline(payload,values,shellApi,valid),
         canceled: () => {if (restore && current()) patchDraft(restore);},
         applied: receipt => {finish();shellApi.setViewerStatus?.('Pipe run connected · revision ' + receipt.revision, 'ok');},
       });
-      if(engine?.executePrepared){if(!await commitPreparedPolyline(engine,payload,current,pipeOptions()))return;}
+      if(engine?.executePrepared){if(!await commitPreparedPolyline(engine,payload,current,values,shellApi))return;}
       else engine.createPolyline(payload.points,{routeId:payload.routeId||undefined,pipelineRef:payload.pipelineRef||undefined},{source:'hud-polyline'});
       if(generation===getGeneration())finish();
     } catch (err) { if(current())store.patch({ errors: [err.message || String(err)] }); trace('POLYLINE_COMMIT_FAIL', { message: err.message || String(err) }, false); }

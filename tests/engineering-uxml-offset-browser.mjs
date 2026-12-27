@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
 export async function runUxmlOffsetBrowser(context,address){
@@ -8,7 +9,7 @@ export async function runUxmlOffsetBrowser(context,address){
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});await page.locator('#hifi-btn-piping').click();
   await page.locator('#hifi-input-pcf').setInputFiles({name:'offset.uxml',mimeType:'application/xml',buffer:Buffer.from(cegToUxmlXml(fixture))});await page.waitForFunction(()=>!!window.__viewerShell.getRouteEngine().getState().model.uxmlSource);
   const rid=await page.evaluate(()=>{const s=window.__viewerShell,e=s.getRouteEngine();s.selectComponent(e.getDerivedComponents().find(c=>c.id==='S1'),null,'uxml-offset-browser');return e.getRoutes()[0].id;});
-  const section=page.getByText('Connections and component operations',{exact:true});if(!await section.evaluate(n=>n.parentElement.open))await section.click();
+  await inspector(page);const section=page.getByText('Connections and component operations',{exact:true});if(!await section.evaluate(n=>n.parentElement.open))await section.click();
   await page.getByRole('combobox',{name:'Support host route',exact:true}).selectOption(rid);await page.getByRole('combobox',{name:'Support host span',exact:true}).selectOption('source');await page.getByRole('spinbutton',{name:'Support host station (mm)',exact:true}).fill('500');await page.getByRole('combobox',{name:'Support placement',exact:true}).selectOption('MOVE_WITH_OFFSET');
   for(const [axis,value] of [['X','0'],['Y','25'],['Z','-150']])await page.getByRole('spinbutton',{name:'Support offset '+axis+' (mm)',exact:true}).fill(value);
   await page.getByRole('button',{name:'Attach existing support',exact:true}).click();await page.waitForFunction(id=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===id)?.engineering?.some(e=>e.id==='S1'&&e.anchor.offsetMm?.z===-150),rid);steps.push('explicit offset authored in actual inspector');

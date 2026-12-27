@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import {inspector} from './inspector-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import {cegToUxmlXml} from '../formats/uxml/ceg-uxml-bridge.js';
 export async function runUxmlSupportBrowser(context,address){
  const page=await context.newPage(),steps=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  const fixture=JSON.parse(await readFile(new URL('./fixtures/phase08-editor-native-ceg.json',import.meta.url),'utf8'));
  const select=()=>page.evaluate(()=>{const s=window.__viewerShell;s.selectComponent(s.getRouteEngine().getDerivedComponents().find(c=>c.id==='S1'),null,'uxml-support-browser');});
- const controls=async()=>{const summary=page.getByText('Connections and component operations',{exact:true});if(!await summary.evaluate(n=>n.parentElement.open))await summary.click();};
+ const controls=async()=>{await inspector(page);const summary=page.getByText('Connections and component operations',{exact:true});if(!await summary.evaluate(n=>n.parentElement.open))await summary.click();};
  const station=async(rid,mm,button)=>{await controls();await page.getByRole('combobox',{name:'Support host route',exact:true}).selectOption(rid);await page.getByRole('combobox',{name:'Support host span',exact:true}).selectOption('source');await page.getByRole('spinbutton',{name:'Support host station (mm)',exact:true}).fill(String(mm));await page.getByRole('combobox',{name:'Support placement',exact:true}).selectOption('MOVE_TO_STATION');await page.getByRole('button',{name:button,exact:true}).click();};
  try{
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__viewerShell?.getRouteEngine?.(),{},{timeout:60000});await page.locator('#hifi-btn-piping').click();
