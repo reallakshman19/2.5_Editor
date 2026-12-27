@@ -287,6 +287,9 @@ async function run() {
   assert.ok(ruled.entryNames.some(n => n.endsWith('.w2d')));
   assert.equal(ruled.scene.upAxisAuto, 'Y');
   assert.ok(ruled.scene.instances.length > 0);
+  await dwf.getByText(/Structural source-only evidence retained/).waitFor();
+  const closeReport = dwf.getByRole('button', { name: 'Close', exact: true });
+  assert.equal(await closeReport.evaluate(button => button === document.activeElement), true);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 0);
   done('Main editor DWF export: solids, and shapes by a schema with sheet');
