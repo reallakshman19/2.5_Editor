@@ -1,3 +1,4 @@
+import {isVisualRouteCorner} from './visual-route-corner.js';
 import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
 import {fittingQuantities} from './fitting-quantities.js';
 import {radialJointQuantities} from './radial-joint-quantities.js';
@@ -18,6 +19,7 @@ const distance=(a,b)=>finite(a)&&finite(b)?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):n
 export const QUANTITY_FIELDS=['stockMetalVolumeM3','catalogueProcurementMassKg','metalVolumeM3','capacityM3','externalAreaM2','pipingLateralAreaM2','supportExposedAreaM2','supportTotalBoundaryAreaM2','supportExteriorAccessibleAreaM2','supportEnclosedCavityAreaM2','insulationVolumeM3','modeledMetalMassKg','dryMassKg','contentsMassKg','insulationMassKg','operatingMassKg'];
 export function componentQuantities(c,{solidAssembly}={}){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
+ if(isVisualRouteCorner(c)||c.type==='PCF_SOURCE_RECORD')return q;
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
  const explicitMass=nonnegative(a['DRY-MASS-KG']);let assembly=null;
  const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;

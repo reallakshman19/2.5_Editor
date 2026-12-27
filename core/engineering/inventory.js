@@ -1,3 +1,4 @@
+import {inventoryWarningDetails} from './quantity-input-evidence.js';
 import {inventoryIncludes,inventoryOccurrenceRows} from './inventory-occurrences.js';
 import {projectEquipmentJoints} from './equipment-joint-projection.js';
 import {supportSolidAssembly} from '../../geometry/support-solid-assembly.js';
@@ -21,7 +22,7 @@ function addComponent(buckets,c,solidAssembly){
  current.count++;
  for(const k of QUANTITY_FIELDS)if(q[k]!==null){current[k]+=q[k];current.known[k]++;}
  if(type==='PIPE'&&g.ep1&&g.ep2)current.lengthMm+=Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z);
- if(solidAssembly?.materialWarnings?.length||c.metadata?.warnings?.length||c.warnings?.length||a['ENGINEERING-WARNING']||(type==='PIPE'&&(!g.ep1||!g.ep2)))current.unresolved++;
+ if(inventoryWarningDetails(c,q,solidAssembly).length)current.unresolved++;
 }
 function contribution(components){const result=new Map();for(const c of components)addComponent(result,c);return result;}
 export class EngineeringInventory{

@@ -7,7 +7,7 @@ import { buildPresetDocument } from './plan-preset-document.js';
 import { escapeUxmlAttr, patchUxmlSource, readUxmlData, uxmlSection } from './uxml-source-text.js';
 
 const KNOWN = new Set(['header', 'units', 'adapter', 'gridsystem', 'sectioncatalog', 'pipelines', 'components', 'anchors', 'ports', 'segments', 'nodes', 'connectiontemplates', 'connections', 'supports', 'drawingcontract', 'holdledger', 'mtosnapshot']);
-const snapshot = mto => ({ grossSteelKg: +mto.mGross.toFixed(3), rolledSteelKg: +mto.rolledMass.toFixed(3), plateSteelKg: +mto.mPl.toFixed(3), structuralBolts: mto.totalBolts, declaredLinearWeldM: +mto.linearWeldM.toFixed(3) });
+const snapshot = mto => ({ grossSteelKg: +mto.mGross.toFixed(3), rolledSteelKg: +mto.rolledMass.toFixed(3), authoredRolledSteelKg: Number.isFinite(mto.authoredMass) ? +mto.authoredMass.toFixed(3) : null, provisionalRolledSteelKg: Number.isFinite(mto.provisionalMass) ? +mto.provisionalMass.toFixed(3) : null, heldMemberCount: mto.heldMembers ?? null, quantityAuthority:'DRAWING_ESTIMATE_NOT_FABRICATION_APPROVAL', plateSteelKg: +mto.mPl.toFixed(3), structuralBolts: mto.totalBolts, declaredLinearWeldM: +mto.linearWeldM.toFixed(3) });
 const usedStandardDetails = doc => [...new Set([...doc.Supports, ...doc.Connections].map(x => x.templateId))].filter(id => id && !doc.ConnectionTemplates[id] && DEFAULT_TEMPLATES[id]).map(id => DEFAULT_TEMPLATES[id]);
 
 function patchInPlace(state, source, mto) {

@@ -67,7 +67,7 @@ const xyz = a => {
 };
 const attribute = (c, k) => [c[k], c.rawAttributes?.[k], c.derived?.engineeringAttributes?.[k]].find(v => !blank(v));
 
-function normalizeComponent(c, anchors, sections, warnings) {
+function normalizeComponent(c, anchors, sections, warnings, rich, provisionalMembers) {
   const rawType = String(c.type || c.normalizedType || 'PIPE').toUpperCase().replace('CABLE_TRAY', 'CABLE-TRAY');
   const sectionRef = String(c.sectionRef || attribute(c, F.section) || '').trim();
   const tray = rawType === 'CABLE-TRAY' || (rawType === 'STEEL-MEMBER' && (/^TRAY\b/i.test(sectionRef) || /tray/i.test(String(attribute(c, F.catalogue) || ''))));
@@ -86,9 +86,25 @@ function normalizeComponent(c, anchors, sections, warnings) {
     ...localFrameVectors(a, b, roll), rollDeg: roll, insertionPoint: String(attribute(c, F.insertionPoint) || 'CENTROID'),
   };
   const rounded = length === null ? null : +length.toFixed(1);
-  const physicalEnds = c.physicalEnds || {
+  // Historic editor exports omit zero cutbacks even though native take-off uses zero.
+  // Identify that specific authored route contract, not arbitrary missing source data.
+  const editorAuthored = attribute(c, 'SOURCE') === 'route-engine' && !!attribute(c, 'ROUTE_ID') && attribute(c, 'SEGMENT_ID') === 'member' && !!attribute(c, F.catalogue);
+  const hasSetback = attribute(c, F.cutStartMm) !== undefined || attribute(c, F.cutEndMm) !== undefined;
+  const missingSetback = hasSetback && (cutStart === null || cutEnd === null) && !editorAuthored;
+  const badSetback = [F.cutStartMm, F.cutEndMm].some(k => attribute(c, k) !== undefined && (num(attribute(c, k)) === null || num(attribute(c, k)) < 0));
+  const authored = editorAuthored || (hasSetback && !missingSetback);
+  const expected = rounded === null ? null : +(length - (cutStart ?? 0) - (cutEnd ?? 0)).toFixed(1);
+  let legacyCutBasis = "AUTHORED_CUT";
+  if (c.physicalEnds && !c.physicalEnds.cutBasis) {
+    if (authored && expected !== null && num(c.physicalEnds.cutLengthMm) !== expected) {
+      legacyCutBasis = "PROVISIONAL_LEGACY_CONFLICT";
+      warnings.push(`${c.id}: historical drawing cut conflicts with native authored setbacks; retained as provisional drawing evidence`);
+    } else if (!authored && provisionalMembers.has(c.id)) legacyCutBasis = "PROVISIONAL_STANDARD_JOINT";
+  }
+  const physicalEnds = c.physicalEnds ? { ...c.physicalEnds, cutBasis: c.physicalEnds.cutBasis || legacyCutBasis } : {
     startSetbackMm: cutStart ?? 0, endSetbackMm: cutEnd ?? 0, workPointLengthMm: rounded,
-    cutLengthMm: rounded === null ? null : +Math.max(0, length - (cutStart ?? 0) - (cutEnd ?? 0)).toFixed(1), startCope: null, endCope: null,
+    cutLengthMm: rounded === null || badSetback || missingSetback || (rich && !authored) ? null : expected, startCope: null, endCope: null,
+    cutBasis: badSetback ? "INVALID_AUTHORED_SETBACKS" : missingSetback ? "MISSING_AUTHORED_SETBACKS" : authored ? "AUTHORED_SETBACKS" : "WORKPOINT_ESTIMATE",
   };
   const material = [c.material, attribute(c, 'MATERIAL-GRADE'), attribute(c, 'MATERIAL')].find(v => !blank(v));
   return {
@@ -127,10 +143,11 @@ export function parseUxmlToPlanDocument(xmlText, sourceFilename = 'model.uxml') 
   const SectionCatalog = Object.fromEntries(list('SectionCatalog').filter(s => s.sectionId).map(s => [s.sectionId, s]));
   // A file is changed in place when it already speaks version 2; a version-1 model is written out as version 2.1.
   const inPlace = detectedMajor === 'v2.1' || (detectedMajor === 'compat' && !!uxmlSection(scan, 'ConnectionTemplates'));
+  const provisionalMembers = new Set(list("Connections").filter(c => /PROVISIONAL/i.test(c.status || "")).map(c => c.supportedComponentId));
   const doc = indexPlanDocument({
     schemaVersion, detectedMajor, upgradedTo: 'uxml-topology-v2.1', profile: scan.attrs.profile || '', sourceFilename, source: { text, scan, raw, inPlace },
     Header: single('Header'), Units: single('Units'), Adapter: single('Adapter'), GridSystem: single('GridSystem'), SectionCatalog,
-    Pipelines: list('Pipelines'), Components: list('Components').map(c => normalizeComponent(c, Anchors, SectionCatalog, warnings)), Anchors,
+    Pipelines: list('Pipelines'), Components: list('Components').map(c => normalizeComponent(c, Anchors, SectionCatalog, warnings, inPlace, provisionalMembers)), Anchors,
     Ports: list('Ports'), Segments: list('Segments'), Nodes: list('Nodes'),
     ConnectionTemplates: Object.fromEntries(list('ConnectionTemplates').filter(t => t.templateId).map(t => [t.templateId, t])),
     Connections: list('Connections'), Supports: list('Supports'), DrawingContract: single('DrawingContract'), HoldLedger: list('HoldLedger'),

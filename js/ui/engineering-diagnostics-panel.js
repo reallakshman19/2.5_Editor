@@ -54,6 +54,7 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
     if (summary?.missingOD) exclusions.push(summary.missingOD + ' pipes lack envelope dimensions');
     if (summary?.excludedPipes) exclusions.push(summary.excludedPipes + ' invalid pipe spans excluded');
     if (summary?.legacyInlineCount) exclusions.push(summary.legacyInlineCount + ' inline objects outside the pipe envelope screen');
+    if (summary&&Object.keys(summary.counts).some(code=>/^PIPE_(SIZE|OD|WALL|SCHEDULE|CLASS|MATERIAL)_/.test(code))) exclusions.push('Input gaps counted here; occurrence MTO lists affected items and quantity basis.');
     v.exclusions.textContent = exclusions.join(' · ');
     v.pause.hidden = !['preparing','running'].includes(phase);
     v.resume.hidden = phase !== 'paused';

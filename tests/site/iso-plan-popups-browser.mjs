@@ -239,7 +239,18 @@ async function run() {
   await page.locator('#hifi-input-pcf').setInputFiles({ name: 'plan-v21.uxmlz', mimeType: 'application/zip', buffer: planUxmlZ.bytes });
   await page.waitForFunction(() => window.__viewerShell.getLastLoadMeta?.().sourceName === 'plan-v21.uxmlz');
   assert.match(await page.locator('#hifi-status-text').textContent(), /uxml-topology-v2\.1|AXES_SCHEMA_COMPAT|\[UXMLZ\]/);
-  done('Main editor UXML.GZ / UXMLZ export and v1/v2.1/compat import verified');
+  // CAD-F06: native export must not silently disappear or activate old drawing facts.
+  await openExportMenu();
+  const richReexport = await triggerDownload(page, page.locator('#hifi-btn-export-uxml'));
+  const archive = await page.evaluate(text => {
+    const d = new DOMParser().parseFromString(text, 'application/xml');
+    const header = JSON.parse(d.querySelector('Header').getAttribute('data'));
+    return { source: header.engineeringStructuralSource, activeMto: !!d.querySelector('MtoSnapshot'), activeConnections: !!d.querySelector('Connections') };
+  }, richReexport.text);
+  assert.equal(archive.source.status, 'SOURCE_ONLY_UNQUALIFIED');
+  assert.deepEqual(archive.source.sections.map(s => s.section).sort(), ['ConnectionTemplates','Connections','DrawingContract','GridSystem','HoldLedger','MtoSnapshot','Nodes','SectionCatalog'].sort());
+  assert.equal(archive.activeMto, false); assert.equal(archive.activeConnections, false);
+  done('Main editor UXML.GZ / UXMLZ export and v1/v2.1/compat import plus eight source-only structural sections verified');
 
   // 5. DWF of the imported model: the solids, and the shapes by a schema. More in dwf-export-browser.mjs.
   const { extractDwfArchive, parseW3dToScene } = await import('../../js/popups/iso/iso-dwf-reader.js');

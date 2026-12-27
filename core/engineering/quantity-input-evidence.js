@@ -1,0 +1,45 @@
+// One authority for missing pipe inputs, shared by diagnostics and MTO.
+// A bare number is the editor's explicit DN convention. No render fallback.
+import {nominalDn} from './nominal-size.js';
+import {isVisualRouteCorner} from './visual-route-corner.js';
+const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
+const positive=v=>present(v)&&Number.isFinite(Number(v))&&Number(v)>0;
+export function declaredNominalBore(spec={}){
+ const candidate=[spec.bore,spec.size,spec.nominalSize].find(present);
+ const value=nominalDn(candidate);
+ return positive(value)?Number(value):null;
+}
+export function pipeInputGaps({size,odMm,wallThicknessMm,schedule,pipingClass,material}={}){
+ const out=[];
+ if(!positive(nominalDn(size)))out.push(['PIPE_SIZE_UNAVAILABLE','Nominal size unavailable']);
+ if(!positive(odMm))out.push(['PIPE_OD_UNAVAILABLE','OD unavailable']);
+ if(!positive(wallThicknessMm)||(positive(odMm)&&Number(wallThicknessMm)>=Number(odMm)/2))out.push(['PIPE_WALL_UNAVAILABLE','Wall unavailable or incompatible']);
+ if(!present(schedule))out.push(['PIPE_SCHEDULE_UNASSIGNED','Schedule unassigned']);
+ if(!present(pipingClass))out.push(['PIPE_CLASS_UNASSIGNED','Piping class unassigned']);
+ if(!present(material))out.push(['PIPE_MATERIAL_UNASSIGNED','Material unassigned']);
+ return out;
+}
+export function componentQuantityEvidence(c,q){
+ const a=c.attributes||{},g=c.geometry||{},isPipe=c.type==='PIPE',support=c.type==='SUPPORT',details=[];
+ if(isVisualRouteCorner(c))return {dryMassBasis:'NOT_EVALUATED',quantityInputsMissing:'Visual corner only; physical fitting and quantities unavailable',details:['Visual corner only; physical fitting and quantities unavailable']};
+ if(c.type==='PCF_SOURCE_RECORD')return {dryMassBasis:'NOT_EVALUATED',quantityInputsMissing:'Source-only record; physical quantities not evaluated',details:['Source-only record; physical quantities not evaluated']};
+ if(isPipe){
+  const size=[a.SIZE,a.BORE,g.bore].find(present);
+  details.push(...pipeInputGaps({size,odMm:g.odMm,wallThicknessMm:g.wallThicknessMm,schedule:a.SCHEDULE,pipingClass:a['PIPING-CLASS'],material:a['MATERIAL-GRADE']??a.MATERIAL}).map(x=>x[1]));
+  if(q.catalogueProcurementMassKg===null)details.push('No sourced pipe stock mass');
+ }
+ if(support&&q.metalVolumeM3===null)details.push('Support hardware volume unavailable');
+ if(c.type==='BOLT'){
+  if(!positive(a['BOLT-QUANTITY']))details.push('Bolt quantity unavailable');
+  if(!positive(a['BOLT-LENGTH']))details.push('Bolt length unavailable');
+ }
+ if(q.dryMassKg===null)details.push('Dry mass unavailable');
+ if(q.operatingMassKg===null&&!support&&c.type!=='BOLT')details.push('Operating mass inputs incomplete');
+ const dryMassBasis=q.dryMassKg===null?'UNKNOWN':a['DRY-MASS-KG']!=null?
+  (a['CATALOGUE-RECORD-ID']&&a['CATALOGUE-FIELD-SOURCES']?'Declared mass · see catalogue field trace':'Authored dry mass'):
+  'Modeled mass';
+ return {dryMassBasis,quantityInputsMissing:details.join(' · '),details};
+}
+export function inventoryWarningDetails(c,q,solidAssembly,evidence=componentQuantityEvidence(c,q)){
+ return [...new Set([...(c.metadata?.warnings||[]),...(c.warnings||[]),...(solidAssembly?.materialWarnings||[]),...(c.attributes?.['ENGINEERING-WARNING']?[c.attributes['ENGINEERING-WARNING']]:[]),...evidence.details,...(c.type==='PIPE'&&(!c.geometry?.ep1||!c.geometry?.ep2)?['Pipe endpoint unavailable']:[])])];
+}

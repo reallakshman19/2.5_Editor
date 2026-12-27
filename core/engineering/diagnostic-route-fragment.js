@@ -1,3 +1,5 @@
+import {declaredNominalBore,pipeInputGaps} from './quantity-input-evidence.js';
+import {physicalGeometryFields} from './physical-dimensions.js';
 import {STEEL_MEMBER} from './steel-member.js';
 import {routeDependencies, routeSegment} from './route-dependencies.js';
 import {attachmentPortSize, physicalAttachmentPorts} from './route-attachment-ports.js';
@@ -67,6 +69,10 @@ export function diagnosticRouteFragment(route, includePipes, maxRows) {
     pipeCount++;
     const radius = radiusOf(route, segment);
     if (radius === null) missingOD++;
+    const values=authoredPipeSpecificationValues(route.spec,segment.properties),physical=physicalGeometryFields(values);
+    // Count specification gaps without exhausting the bounded topology finding rows;
+    // the occurrence MTO provides the full per-segment warning detail.
+    for(const [code] of pipeInputGaps({size:declaredNominalBore(values),odMm:physical.odMm,wallThicknessMm:physical.wallThicknessMm,schedule:values.schedule,pipingClass:values.pipingClass,material:values.materialGrade??values.material}))report.count(code);
     if (includePipes) {
       const rad = radius ?? 0;
       const bounds = axes.map(k => [Math.min(a.point[k], b.point[k]) - rad, Math.max(a.point[k], b.point[k]) + rad]);

@@ -103,7 +103,7 @@ export function mountProductionTeePreview({host,resolver,close,preview:prepare,a
       plan=prepared;
       const c=plan.change;
       draw(c);mark(c.center);strip.fields([]);
-      strip.say([c.catalogue.id+' · Takeout '+c.trims.map(mm).join(' / ')+' · '+c.anchors.length+' hosted attachments retained · '+
+      strip.say([c.catalogue.id+' · Takeout '+c.takeouts.map(mm).join(' / ')+' (run 1 / run 2 / branch) · Remaining/new straight pipe cuts '+c.pipeCutLengths.map(mm).join(' / ')+' · '+c.anchors.length+' hosted attachments retained · '+
         c.lines.map(item=>item.line).join(', ')+' · '+c.fit.length+' matching weld ends.',...plan.warnings].join(' '));
       strip.ways([{label:'Apply tee and branch',run:()=>void apply()},{label:'Cancel preview',run:()=>{
         if(!busy){plan=null;clear();show();}

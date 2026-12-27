@@ -56,4 +56,4 @@ export function publishExchangeSummary(adapter){
  return {...withLines,diagnostics:[...kept,...springs]};
 }
 
-export const exchangeWarnings=adapter=>(adapter.diagnostics||[]).filter(d=>d?.code==='SPRING_WITHOUT_STIFFNESS').map(d=>d.message);
+export const exchangeWarnings=adapter=>[...(adapter.diagnostics||[]).filter(d=>d?.code==='SPRING_WITHOUT_STIFFNESS').map(d=>d.message),...(adapter.header?.engineeringStructuralSource?.sections?.length ? ['Structural source-only evidence retained in Header (not active): '+adapter.header.engineeringStructuralSource.sections.map(s=>s.section).join(', ')+'. Requalify against current geometry before use.'] : [])];

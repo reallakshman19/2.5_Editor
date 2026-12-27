@@ -112,8 +112,10 @@ function teeFlip(model,scope,route,fitting,legs){
    spokes.push([a,b,odMm/2]);affected.push({routeId:r.id,id:s.id});
   }
  }
- const originalPorts=fitting.ports,ports={...originalPorts,runIn:originalPorts.runOut,runOut:originalPorts.runIn};
- const routes=rotated.routes.map(r=>r.id!==route.id?r:{...r,engineering:r.engineering.map(e=>e.id!==fitting.id?e:{...e,ports})});
+ // Branch roll is about the fixed run axis, not an end-for-end reversal.
+ // Port identities and per-face source attributes therefore stay on their original welds.
+ const ports={...fitting.ports};
+ const routes=rotated.routes;
  const next=scope.originals.map(r=>routes.find(t=>t.id===r.id)||r);
  const after=teeCatalogueFit(next,scope.localConnections,{routeId:route.id,id:fitting.id,fields});
  if(!after.ok)throw Error(teeFitMessage(after));
@@ -139,4 +141,61 @@ export function captureFittingFlip(model,scope){
  }
  return {...out,kind:'network',connections:scope.connections,flip:{fittingId:fitting.id,ports:out.ports,
   affected:out.affected,clearance:out.clearance},warnings:['Pipe envelopes screened. Review clearance to fittings, equipment and supports.']};
+}
+
+// Bounded exact station editing: automatic split tee on a straight run and
+// a single isolated branch. The run endpoints and all port identities stay
+// fixed; translating the free branch endpoint requires explicit user intent.
+export function captureTeeStationMove(model,scope){
+ const {command,originals,localConnections}=scope,route=originals.find(r=>r.id===command.routeId);
+ const tee=route?.engineering?.find(e=>e.id===command.fittingId),p=tee?.payload;
+ if(tee?.type!=='TEE'||p?.productionTee?.mode!=='INTERIOR'||!p.catalogueRecordId||p.revision!==PCD_REVISION||held(tee)||held(route))
+  throw Error('Station relocation requires a movable pinned automatic split tee');
+ const [a,b,c]=attachedLegs(originals,localConnections,route,tee,['runIn','runOut','branch']);
+ const fit=teeCatalogueFit(originals,localConnections,{routeId:route.id,id:tee.id,fields:p});
+ if(!fit.ok)throw Error(teeFitMessage(fit));
+ if(a.route!==route||b.route!==route||c.route===route||held(c.route)||c.route.nodes.length!==2||c.route.segments.length!==1||c.route.engineering?.length||
+  componentRecords(model.components).bound.has(c.route.id)||owns(model,c.route,c.far.id))
+  throw Error('The connected branch is not a free isolated straight pipe; preserve its endpoints and reroute explicitly');
+ const branchLinks=localConnections.filter(l=>[l.a,l.b].some(r=>r.routeId===c.route.id));
+ if(branchLinks.length!==1||!branchLinks.some(l=>[l.a,l.b].some(r=>r.routeId===route.id&&r.nodeId===tee.ports.branch)))
+  throw Error('Branch weld ownership is not isolated; reroute explicitly');
+ for(const leg of [a,b,c]){
+  const d=routeDependencies(leg.route);
+  if(held(leg.span)||held(leg.near)||held(leg.far)||d.bySegment.has(leg.span.id))
+   throw Error('A locked pipe, fixed endpoint or hosted attachment prevents station relocation; relocate or reroute explicitly');
+ }
+ const axis=vector(a.far,b.far),span=dist(a.far,b.far),run=p.length/2;
+ const runUnit=axis.map(v=>v/span),center=Object.fromEntries(['x','y','z'].map(k=>[k,(a.near[k]+b.near[k])/2]));
+ if(!(span>p.length)||!eq(dist(a.near,b.near),p.length)||!eq(dot(vector(a.far,a.near),runUnit),dist(a.far,a.near))||
+  !eq(dot(vector(b.near,b.far),runUnit),dist(b.near,b.far))||!eq(Math.abs(dot(vector(center,c.near),runUnit)),0)||
+  !eq(Math.abs(dot(vector(c.near,c.far),runUnit)),0)||!eq(dist(center,c.near),p.branchCenterToEnd)||
+  !eq(dot(vector(center,c.near),vector(c.near,c.far)),dist(center,c.near)*dist(c.near,c.far)))
+  throw Error('Run and branch must match the exact straight/perpendicular catalogue geometry');
+ const prior=dist(a.far,center),station=command.stationMm;
+ if(typeof station!=='number'||!Number.isFinite(station)||station<=run+eps||station>=span-run-eps||eq(station,prior))
+  throw Error('Enter a different valid centre station between '+run+' and '+(span-run)+' mm from run 1 outer endpoint');
+ if(command.branchIntent!=='TRANSLATE_FREE_BRANCH')throw Error('Moving the tee would move its branch endpoint. Explicitly permit translating the free branch, or reroute to preserve its endpoint.');
+ const delta=runUnit.map(v=>v*(station-prior)),move=n=>({...n,x:n.x+delta[0],y:n.y+delta[1],z:n.z+delta[2]});
+ const runPorts=new Set(Object.values(tee.ports));
+ if([...runPorts].some(id=>{const n=routeNode(route,id);return !physical(n)||held(n)||inlinePortOccupied(componentRecords(model.components).bound.get(route.id)||[],route.id,id);}))
+  throw Error('A tee port holds an additional owner or unresolved elevation');
+ const runLinks=localConnections.filter(l=>[l.a,l.b].some(r=>r.routeId===route.id&&runPorts.has(r.nodeId)));
+ if(runLinks.length!==1||runLinks[0]!==branchLinks[0])throw Error('Tee port has additional links; reroute explicitly');
+ const next={...route,nodes:route.nodes.map(n=>runPorts.has(n.id)?move(n):n),engineering:route.engineering.map(e=>e===tee?{...e,lastPoint:move(center)}:e)};
+ const branch={...c.route,nodes:c.route.nodes.map(move)};
+ const updated=[next,branch],all=originals.map(r=>updated.find(u=>u.id===r.id)||r);
+ const after=teeCatalogueFit(all,localConnections,{routeId:route.id,id:tee.id,fields:p});
+ if(!after.ok)throw Error(teeFitMessage(after));
+ const ignored=new Set([a,b,c].map(l=>placementSpanKey(l.route.id,l.span.id)));
+ const pieces=[[routeNode(next,a.span.from),routeNode(next,a.span.to),p.odMm/2],
+  [routeNode(next,b.span.from),routeNode(next,b.span.to),p.odMm/2],
+  [routeNode(branch,c.span.from),routeNode(branch,c.span.to),p.branchOdMm/2],
+  [routeNode(next,tee.ports.runIn),routeNode(next,tee.ports.runOut),p.odMm/2],
+  [move(center),routeNode(next,tee.ports.branch),p.branchOdMm/2]];
+ const clearance=screenPlacementPipeEnvelopes(model,pieces,ignored);
+ return {kind:'network',routes:updated,components:[],connections:scope.connections,
+  stationMove:{fittingId:tee.id,fromStationMm:prior,stationMm:station,centre:move(center),branchEndBefore:c.far,
+   branchEndAfter:move(c.far),cuts:[station-run,span-station-run,dist(c.near,c.far)],clearance},
+  warnings:['Free branch endpoint translates as explicitly selected; review clearance to fittings, equipment and supports.']};
 }

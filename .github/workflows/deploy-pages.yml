@@ -127,6 +127,8 @@ jobs:
         run: |
           node --test tests/designer-corrections.test.mjs tests/commands.test.mjs
           node tests/site/designer-corrections-browser.mjs --site _site --shots reports/designer-corrections
+          node tests/site/cad-f04-quantity-browser.mjs --site _site --shots reports/cad-f04
+          node tests/site/iso-plan-popups-browser.mjs --site _site
           node tests/site/commands-browser.mjs --site _site
       - name: Compare the packed site with its source, offline visit and update
         run: node tests/site/packed-site-browser.mjs --source _stage --site _site && node tests/site/everyday-use-browser.mjs --site _site && node tests/site/one-switch-browser.mjs --site _site && node tests/site/selection-bar-browser.mjs --site _site && node tests/site/workspaces-browser.mjs --site _site && node tests/site/room-browser.mjs --site _site && node tests/site/plant-export-browser.mjs --site _site

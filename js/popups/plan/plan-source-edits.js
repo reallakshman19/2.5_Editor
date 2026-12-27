@@ -80,7 +80,7 @@ export function applyPlanChoices(state, source, { header: withHeader = false } =
         if (!depth) continue;
         const key = top ? 'endSetbackMm' : 'startSetbackMm', ends0 = column.physicalEnds || {};
         const cut = Number(ends0.cutLengthMm ?? Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y, ends[1].z - ends[0].z));
-        change('Components', doc.ComponentsById[column.id], { physicalEnds: { [key]: Number(ends0[key] || 0) - depth / 2, cutLengthMm: +(cut + depth / 2).toFixed(1) } }, touched);
+        change('Components', doc.ComponentsById[column.id], { physicalEnds: { [key]: Number(ends0[key] || 0) - depth / 2, cutLengthMm: +(cut + depth / 2).toFixed(1), cutBasis: "PROVISIONAL_USER_DRAWING_EDIT" } }, touched);
       }
     } else if (choice('H1') === 'SHIFT_BEAMS_TO_4500_TOS') {
       for (const beam of source.beams) {

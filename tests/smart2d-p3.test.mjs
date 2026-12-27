@@ -39,6 +39,8 @@ test('P3 interior tee preserves stations, exact source and a single history rece
  header.engineering.push({id:'shoe',type:'SUPPORT',payload:{subtype:'REST'},anchor:{segmentId:'run',fraction:.25}});
  const e=await use(t,model(header)),base=e.getState(),plan=await e.previewProductionTee(interior(sourceRow));
  assert.deepEqual(plan.change.trims,[105,105,0]);
+ assert.deepEqual(plan.change.takeouts,[105,105,105]);
+ assert.deepEqual(plan.change.pipeCutLengths,[1395,1395,850]);
  assert.deepEqual(plan.change.fit.map(({status,odMm,wallMm})=>[status,odMm,wallMm]),Array.from({length:3},()=>['MATCH',114.3,6.02]));
  assert.deepEqual(plan.change.anchors,['shoe']);
  assert.strictEqual(e.getState().model,base.model);
@@ -76,10 +78,49 @@ test('P3 production corner requires explicit opposed legs and flips the checked 
  assert.equal(e.getState().model.connections.length,2);
  const command={type:'flipWeldedFitting',routeId:'west',fittingId:receipt.change.teeId};
  const flip=await e.previewNetwork(command);
- assert.equal(flip.flip.ports.runIn,receipt.change.links[0].a.nodeId);
+ const original=e.getState().model.routes[0].engineering.find(a=>a.id===receipt.change.teeId);
+ assert.deepEqual(flip.flip.ports,original.ports);
+ assert.equal(flip.flip.ports.runOut,receipt.change.links[0].a.nodeId);
  assert.ok(flip.routes.find(r=>r.id==='north').nodes.some(n=>Math.abs(n.y+1200)<1e-6));
+ const connected=e.getState().model.connections;
  assert.equal((await e.executeNetwork(command)).applied,true);
+ const flipped=e.getState().model.routes[0].engineering.find(a=>a.id===original.id);
+ assert.deepEqual(flipped.payload,original.payload); // distinct ordered west/east source spans
+ assert.deepEqual(e.getState().model.connections,connected); // EP1/EP2 source roles retain link identity
  assert.equal(e.getState().model.connections.length,2);
+});
+
+test('CAD-F05 reducing tee preview and free-branch relocation preserve catalogue welds, intent and undo',async t=>{
+ const {finder}=await records(),want={size:'100',branchSize:'50',schedule:'40',branchSchedule:'40',endType:'BW',subtype:'REDUCING'};
+ const teeRow=finder.mate(finder.find('TEE',want).row,want),branchRow=finder.exactPipeRows('50','40')[0];
+ const header=route('header',[point('a',0,0),point('b',6000,0)]),e=await use(t,model(header));
+ const plan=await e.previewProductionTee(interior({teeRow,branchRow},{host:{routeId:'header',segmentId:'run',stationMm:2500},newPipe:{direction:{x:0,y:1,z:0},lengthMm:1511,lineNumber:'50 mm branch'}}));
+ assert.deepEqual(plan.change.takeouts,[105,105,89]);
+ assert.deepEqual(plan.change.pipeCutLengths,[2395,3395,1511]);
+ const inserted=await e.applyBranchConnection(plan),base=e.getState().model;
+ const tee=base.routes[0].engineering.find(r=>r.id===inserted.change.teeId);
+ const command={type:'moveTeeStation',routeId:'header',fittingId:tee.id,stationMm:3000,branchIntent:'TRANSLATE_FREE_BRANCH'};
+ await assert.rejects(e.previewNetwork({...command,branchIntent:'PRESERVE_ENDPOINT'}),/Explicitly permit/);
+ await assert.rejects(e.previewNetwork({...command,stationMm:105}),/valid centre station/);
+ assert.strictEqual(e.getState().model,base);
+ const preview=await e.previewNetwork(command);
+ assert.deepEqual(preview.stationMove.cuts,[2895,2895,1511]);
+ assert.deepEqual([preview.stationMove.branchEndAfter.x,preview.stationMove.branchEndAfter.y],[3000,1600]);
+ assert.strictEqual(e.getState().model,base);
+ assert.equal((await e.executeNetwork(command)).applied,true);
+ const moved=e.getState().model;
+ assert.deepEqual(moved.connections,base.connections);
+ assert.deepEqual(moved.routes[0].engineering.find(r=>r.id===tee.id).ports,tee.ports);
+ assert.deepEqual(moved.routes[0].nodes.filter(n=>['a','b'].includes(n.id)),base.routes[0].nodes.filter(n=>['a','b'].includes(n.id)));
+ assert.deepEqual(moved.routes[1].nodes[1],preview.stationMove.branchEndAfter);
+ await e.undoAsync();assert.deepEqual(e.getState().model,base);
+ await e.redoAsync();assert.deepEqual(e.getState().model,moved);
+ const fixed=structuredClone(base);fixed.routes[1].nodes[1].fixed=true;
+ e.replaceProject({model:fixed});
+ await assert.rejects(e.previewNetwork(command),/locked pipe, fixed endpoint/);
+ const occupied=structuredClone(base);occupied.routes[0].engineering.push({id:'shoe',type:'SUPPORT',payload:{},anchor:{segmentId:base.routes[0].segments[0].id,fraction:.25}});
+ e.replaceProject({model:occupied});
+ await assert.rejects(e.previewNetwork(command),/hosted attachment/);
 });
 
 test('P3 clearance, short takeout and swallowed supports prevent any tee write',async t=>{

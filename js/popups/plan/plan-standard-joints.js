@@ -67,18 +67,22 @@ export function inferStandardJoints(doc) {
   const forces = { basis: 'GENERAL_NOTE_DEFAULT', showOnGaPlan: false };
   for (const beam of doc.beams) {
     const e = beamEnds.get(beam.id); if (!e) continue;
-    const ends = { ...beam.physicalEnds }, stated = statedCutBacks(beam);
+    const ends = { ...beam.physicalEnds }, stated = statedCutBacks(beam), authored = /AUTHORED/.test(ends.cutBasis || "");
+    let inferredGap = false;
     e.forEach((point, i) => {
       const supportedEnd = `EP${i + 1}`, key = i ? 'endSetbackMm' : 'startSetbackMm', column = columnAt(point), host = column || beamAt(point, beam.id);
       if (!host) return;
       const s = sectionOf(doc, host), entryFace = column ? columnFace(beam, column) || 'COLUMN_FLANGE_MAJOR' : 'BEAM_WEB_COPED', flange = entryFace === 'COLUMN_FLANGE_MAJOR';
       const half = column ? (flange ? s.D_mm : s.B_mm) : s.tw_mm, gap = Number.isFinite(half) ? half / 2 + CLEARANCE : null;
-      if (!stated[i] && gap !== null) ends[key] = gap;
-      const cope = column ? null : COPE; if (cope) ends[i ? 'endCope' : 'startCope'] = cope;
+      if (!authored && !stated[i] && gap !== null) { ends[key] = gap; inferredGap = true; }
+      const cope = column ? null : COPE; if (cope && !authored) ends[i ? 'endCope' : 'startCope'] = cope;
       const [templateId, detailRef] = !column ? ['TPL-COPED-FIN-3M20', 'D3'] : flange ? ['TPL-FIN-MAJOR-3M20', 'D2A'] : ['TPL-EXTFIN-MINOR-3M20', 'D2B'];
       connections.push({ id: `conn:${beam.id}:${supportedEnd}`, templateId, detailRef, supportingComponentId: host.id, supportedComponentId: beam.id, supportedEnd, entryFace, status: PROVISIONAL, resolvedGeometry: { setbackMm: ends[key], cope }, designForces: forces });
     });
-    ends.cutLengthMm = +Math.max(0, Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y, e[1].z - e[0].z) - (ends.startSetbackMm || 0) - (ends.endSetbackMm || 0)).toFixed(1);
+    if (!authored && inferredGap) {
+      ends.cutLengthMm = +(Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y, e[1].z - e[0].z) - (ends.startSetbackMm || 0) - (ends.endSetbackMm || 0)).toFixed(1);
+      ends.cutBasis = "PROVISIONAL_STANDARD_JOINT";
+    }
     cut.set(beam.id, { ...beam, physicalEnds: ends });
   }
   for (const tray of doc.trays) beamsUnderTray(doc, tray).forEach((beam, i) => connections.push({ id: `conn:${tray.id}:clip${i + 1}`, templateId: 'TPL-TRAY-CLIP-M10', detailRef: 'D4', supportingComponentId: beam.id, supportedComponentId: tray.id, entryFace: 'TOP_FLANGE_SEATING', status: PROVISIONAL, resolvedGeometry: { setbackMm: 14.3, cope: null }, designForces: forces }));
