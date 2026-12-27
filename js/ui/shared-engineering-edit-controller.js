@@ -7,7 +7,7 @@ import {openGuideMoveEditor} from './engineering-guide-move-editor.js';
 import {captureGeometrySource} from '../../editor/catalogue-source-custody.js';
 import {createIndependentEngineeringEditor} from './three-edit-engineering-editor.js';
 import {openThreeEditScopeEditor} from './three-edit-scope-editor.js';
-import {appendEngineeringAttachmentEditor} from './engineering-attachment-editor.js';
+import {appendEngineeringAttachmentEditor} from './engineering-attachment-lazy.js';
 import {openThreeEditCatalogueInsertion} from './three-edit-catalogue-insert.js';
 import {openTopoFix} from './three-edit-topofix.js';
 import {openThreeEditReplacement} from './three-edit-replacement-preview.js';

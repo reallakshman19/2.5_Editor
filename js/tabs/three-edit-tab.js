@@ -32,7 +32,7 @@ import {ownWorkspaceDialog} from '../ui/workspace-overlay-lifecycle.js';
 import {attachThreeEditPanelResize} from '../ui/three-edit-panel-resize.js';
 import {captureGeometrySource,engineeringDraftRevision} from '../../editor/catalogue-source-custody.js';
 import {createIndependentEngineeringEditor} from '../ui/three-edit-engineering-editor.js';
-import {appendEngineeringAttachmentEditor} from '../ui/engineering-attachment-editor.js';
+import {appendEngineeringAttachmentEditor} from '../ui/engineering-attachment-lazy.js';
 import {appendThreeEditProfileEditor} from '../ui/three-edit-profile-editor.js';
 import {openThreeEditReplacement} from '../ui/three-edit-replacement-preview.js';
 import {openThreeEditCatalogueInsertion} from '../ui/three-edit-catalogue-insert.js';
