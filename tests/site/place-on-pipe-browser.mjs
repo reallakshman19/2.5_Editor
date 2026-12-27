@@ -134,15 +134,30 @@ async function remember(){
 async function orbit(){
  const t=await start(),{page,me}=t;await t.prepare([['L-1',[[0,0,0],[6000,0,0],[6000,4000,0],[6000,4000,3000]],SPEC]]);await page.waitForTimeout(300);const before=await t.model();
  const look=three=>page.evaluate(three=>{const r=three?window.__threeEdit.renderer:window.__viewerShell.renderer,d=r._camera.position.clone().sub(r._controls.target).normalize();return [d.x,d.y,d.z];},three),turned=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))>.2;
+ const stations=[[3000,0,0],[4500,0,0],[5500,0,0],[6000,1000,0],[6000,2000,0],[6000,3200,0],[6000,4000,1000],[6000,4000,2300]];
+ // Orbit can move the original pick point outside the viewport.
+ async function visiblePipePoint(three){
+  for(const xyz of stations){
+   const point=await me.at(xyz,three);
+   const available=await page.evaluate(({point,three})=>{
+    const canvas=document.querySelector((three?'#hifi-three-edit-canvas':'#hifi-viewer-canvas')+' canvas');
+    return Boolean(canvas)&&[-3,3].every(dx=>[-3,3].every(dy=>document.elementFromPoint(point.x+dx,point.y+dy)===canvas));
+   },{point,three});
+   if(available)return point;
+  }
+  throw Error('No pipe point is visible in the turned view');
+ }
  for(const three of [false,true]){
   const where=three?'3D Edit':'Smart 2D',at=p=>me.at(p,three);if(three){await page.locator('#hifi-tab-three-edit').click();await page.waitForFunction(()=>window.__threeEdit?.renderer?._camera);await page.waitForTimeout(500);}
   const button=three?page.locator('.three-edit-views').getByRole('button',{name:'Orbit',exact:true}):page.locator('#hifi-btn-orbit'),was=await look(three);await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
-  await me.until(()=>me.picked(),ids=>!ids.length,where+': nothing picked at the start');const p=await at([3000,0,0]);await me.drag(p,{x:p.x+90,y:p.y-110});await page.waitForTimeout(300);assert.ok(turned(was,await look(three)),where+': the view turned');assert.deepEqual(await me.picked(),[],where+': the drag picked nothing');assert.equal(await t.model(),before,where+': and moved nothing');
-  await me.click(await at([3000,0,0]));await me.until(()=>page.evaluate(three=>three?document.querySelector('.three-edit-properties,.three-edit-inspector dl')?.textContent||'':JSON.stringify(window.__viewerShell.getSharedSelection()),three),v=>/seg:|PIPE/.test(v),where+': a click still picks');
-  await page.keyboard.press('Escape');assert.equal(await button.getAttribute('aria-pressed'),'false',where+': Esc ends it');await page.keyboard.press('Escape');if(!three)await me.until(()=>me.picked(),ids=>!ids.length,'the next Esc lets go of the pipe');
+  await me.until(()=>me.picked(),ids=>!ids.length,where+': nothing picked at the start');const p=await at([3000,0,0]);await me.drag(p,{x:p.x+60,y:p.y-50});await page.waitForTimeout(300);assert.ok(turned(was,await look(three)),where+': the view turned');assert.deepEqual(await me.picked(),[],where+': the drag picked nothing');assert.equal(await t.model(),before,where+': and moved nothing');
+  await me.click(await visiblePipePoint(three));
+  await me.until(()=>me.picked(),ids=>ids.length===1&&ids[0].startsWith('route:L-1:seg:'),where+': a click still picks');
+  await page.locator('.edit-bar:visible').first().waitFor();
+  await page.keyboard.press('Escape');assert.equal(await button.getAttribute('aria-pressed'),'false',where+': Esc ends it');await page.keyboard.press('Escape');await me.until(()=>me.picked(),ids=>!ids.length,where+': the next Esc lets go of the pipe');
  }
  await page.locator('#hifi-btn-piping').click();await page.waitForTimeout(300);await t.view('plan');await t.tool('VA','Valve');await page.locator('#hifi-btn-orbit').click();
- const was=await look(false);await me.drag({x:650,y:500},{x:720,y:420});await page.waitForTimeout(300);assert.ok(turned(was,await look(false)));assert.equal(await t.model(),before,'a drag places no valve');await me.move(await me.at([3000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the pipe in the turned view');await page.mouse.down();await page.mouse.up();await parts(t,5);
+ const was=await look(false);await me.drag({x:650,y:500},{x:720,y:420});await page.waitForTimeout(300);assert.ok(turned(was,await look(false)));assert.equal(await t.model(),before,'a drag places no valve');await me.move(await visiblePipePoint(false));await me.until(()=>t.tip(),x=>x.length===3,'the pipe in the turned view');await page.mouse.down();await page.mouse.up();await parts(t,5);
  await page.keyboard.press('Escape');assert.equal(await t.strip.count(),1,'the first Esc ends only Orbit');await page.keyboard.press('Escape');await t.strip.waitFor({state:'detached'});
  await page.locator('#hifi-btn-orbit').click();await page.locator('#hifi-mode-switch button').first().click();await page.waitForFunction(()=>document.getElementById('hifi-shell').dataset.mode==='draw');assert.equal(await page.evaluate(()=>Boolean(window.__viewerShell.renderer._orbitTool)),false,'2D Draw stays flat');
  done('Orbit turns the view with the left button in Smart 2D and 3D Edit; clicks still pick and place');assert.deepEqual(t.errors,[]);await t.context.close();
