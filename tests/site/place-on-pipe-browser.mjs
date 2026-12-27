@@ -87,11 +87,20 @@ async function views(){
  const t=await start(),{page,me}=t;await t.prepare([['LOW',[[0,0,0],[6000,0,0]],SPEC],['HIGH',[[0,0,2500],[6000,0,2500]],SPEC],['UP',[[7000,1500,0],[7000,1500,3000]],SPEC]]);await page.waitForTimeout(300);await t.tool('VA','Valve');
  // Seen from above, the higher one covers the lower one. Tab goes to the next.
  await me.move(await me.at([2000,0,0]));await me.until(()=>t.hint(),h=>/^HIGH.*Tab: next pipe/.test(h),'the front pipe first');await page.keyboard.press('Tab');await me.until(()=>t.hint(),h=>/^LOW/.test(h),'the one behind');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[0].parts.length===5&&!l[1].parts.length,'the valve in the lower pipe');await undo(t);
+ // With separate projected elevations, type before pointing and acquire the intended host.
+ await t.view('front');if(!await t.strip.count())await t.tool('VA','Valve');
+ for(const [i,z] of [[0,0],[1,2500]]){
+  await t.field('Distance').fill('1200');const p=await me.at([2000,0,z]);await me.move({x:p.x,y:p.y+8});
+  await me.until(()=>t.hint(),h=>new RegExp('^(?:[0-9]+ placed[.] )?'+(i?'HIGH':'LOW')+' pipe').test(h),'typed-first elevation '+z);
+  await page.mouse.down();await page.mouse.up();const placed=await parts(t,5);assert.equal(placed[i].parts.length,5);assert.equal(placed[1-i].parts.length,0);near(placed[i].pipes[0]+VALVE/2,1200,.01,'typed-first station '+z);await undo(t);
+ }
+ await t.view('plan');if(!await t.strip.count())await t.tool('VA','Valve');
+ done('Typed-first acquires the intended pipe at both projected elevations');
  // A pipe that points at you has no place under the pointer; the distance is typed.
  await me.move(await me.at([7000,1500,0]));await me.until(()=>t.tip(),x=>/end-on/.test(x[1]),'end-on');await page.keyboard.type('1000');await page.keyboard.press('Enter');const up=(await me.until(()=>t.lines(),l=>l[2].parts.length===5,'the valve in the riser'))[2];near(Math.min(...up.pipes)+VALVE/2,1000,.01,'1000 from its end');await undo(t);
  for(const [view,mode] of [['front',null],['iso-ne',null],['iso-ne','hifi-btn-mode-3d']]){
   if(mode){await page.locator('#hifi-menu-display-button').click();await page.locator('#'+mode).click();await page.keyboard.press('Escape');await page.waitForTimeout(600);if(!await t.strip.count())await t.tool('VA','Valve');}
-  await t.view(view);if(!await t.strip.count())await t.tool('VA','Valve');const p=await me.at([7000,1500,1800]);await me.move(p);await me.until(()=>t.hint(),h=>/^UP/.test(h),view+': the riser');await t.shot(view+(mode?'-3d':''));const [,left]=await t.tip();near(parseFloat(left),1800,90,view+': its height');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[2].parts.length===5,view+': placed');await undo(t);
+  await t.view(view);if(!await t.strip.count())await t.tool('VA','Valve');const p=await me.at([7000,1500,1800]);await me.move(p);await me.until(()=>t.hint(),h=>/^(?:[0-9]+ placed[.] )?UP pipe/.test(h),view+': the riser');await t.shot(view+(mode?'-3d':''));const [,left]=await t.tip();near(parseFloat(left),1800,90,view+': its height');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[2].parts.length===5,view+': placed');await undo(t);
  }
  done('Seen from above, from the front, in the isometric view and in solid 3D the pointer finds the same pipe');assert.deepEqual(t.errors,[]);await t.context.close();
 }
