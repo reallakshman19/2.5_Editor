@@ -70,6 +70,7 @@ async function three(){
  await page.keyboard.type('p');await page.keyboard.press('Enter');await page.getByRole('region',{name:'3D Pipe routing'}).waitFor();assert.equal(await list.evaluate(d=>d.open),false,'P opens the direct routing draft');await me.key('Escape');await me.until(()=>page.locator('.three-edit-pipe-draft').count(),n=>n===0,'cancel route draft');
  const before=JSON.stringify(await me.model());await me.type('E');await me.until(()=>me.model(),m=>assert.notEqual(JSON.stringify(m),before),'deleted');await me.key('Control+z');await me.until(()=>me.model(),m=>assert.equal(JSON.stringify(m),before),'one step back');
  await me.key('Control+k');await me.until(()=>list.evaluate(d=>d.open),o=>o,'Ctrl+K');await me.key('Control+k');await me.until(()=>list.evaluate(d=>d.open),o=>o===false,'and closed');
+ assert.equal(await list.evaluate(d=>d.contains(document.activeElement)),false,'The closed command list releases keyboard focus');
  await me.key('Alt+2');await me.until(()=>seen(page),s=>assert.equal(s.mode,'model'),'back');await me.key('Alt+1');await me.until(()=>seen(page),s=>assert.equal(s.mode,'draw'),'2D Draw');
  assert.deepEqual(errors,[]);await context.close();done('3D Edit: a word of another mode says so, E deletes, Alt+1 to 3 change the mode');
 }
