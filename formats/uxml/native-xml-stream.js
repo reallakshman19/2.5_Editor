@@ -11,6 +11,7 @@ const encoded=Object.freeze({'&':'&amp;','"':'&quot;',"'":'&apos;','<':'&lt;','>
 const decoded=Object.freeze({amp:'&',quot:'"',apos:"'",lt:'<',gt:'>'});
 const escapeXml=value=>String(value??'').replace(/[&"'<>]/g,c=>encoded[c]);
 const unescapeXml=value=>String(value??'').replace(/&(amp|quot|apos|lt|gt);/g,(_,key)=>decoded[key]);
+const structuralSections=new Set(['connectiontemplates','connections','drawingcontract','gridsystem','holdledger','mtosnapshot','nodes','sectioncatalog']);
 const objectTags=new Map([['header','header'],['units','units'],['adapter','adapter']]);
 const data=value=>escapeXml(JSON.stringify(value));
 function* rows(graph){
@@ -57,7 +58,8 @@ const coordinate=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()?Number(v
 const content=(a,tag,compatWarnings,native)=>{if(Object.hasOwn(a,'data')){const r=safeJson(a.data,tag,compatWarnings,native);return r.ok?r.value:{};}return Object.fromEntries(Object.entries(a));};
 function reader(options){
  let root=null,native=false,section=null,ended=false,headers={},sections=Object.fromEntries(ARRAY_SECTION_KEYS.map(k=>[k,[]])),legacy=[];
- const skipStack=[],compatWarnings=[],skippedTags=new Set();
+ const skipStack=[],compatWarnings=[],skippedTags=new Set(), retained=[];
+ let capture=null;
  const warnOnce=(key,msg)=>{if(!skippedTags.has(key)){skippedTags.add(key);compatWarnings.push(msg);}};
  return {
   accept(token){
@@ -74,8 +76,10 @@ function reader(options){
    }
    if(ended){warnOnce('trailing','Ignored content after the closing UXML element');return;}
    if(skipStack.length){
+    if(capture)capture.tokens.push(token);
     if(close){const idx=skipStack.lastIndexOf(tag);if(idx>=0)skipStack.length=idx;}
     else if(!self)skipStack.push(tag);
+    if(!skipStack.length)capture=null;
     return;
    }
    if(close){
@@ -111,10 +115,17 @@ function reader(options){
    }
    if(fields.has(tag)){if(!self)section=tag;return;}
    if(tag==='component'){legacy.push(...fromUxmlXml('<UXML>'+token+(self?'':'</Component>')+'</UXML>').components);if(!self)skipStack.push(tag);return;}
+   if(structuralSections.has(tag)){
+    const record={section:raw,tokens:[token]};
+    retained.push(record);
+    warnOnce('retained:'+tag,`Retained <${raw}> as source-only structural evidence; not applied to live geometry or fabrication`);
+    if(!self){capture=record;skipStack.push(tag);}
+    return;
+   }
    warnOnce('elem:'+raw,`Skipped non-v1 UXML section <${raw}> in compatibility mode`);
    if(!self)skipStack.push(tag);
   },
-  warnText(){warnOnce('text','Ignored unexpected character data inside UXML document');},
+  warnText(){if(capture)capture.characterDataOmitted=true;warnOnce('text','Ignored unexpected character data inside UXML document');},
   finish(){
    if(!root)throw Error('UXML root element not found');
    // The rest of a cut-off file is unknown, so opening what is left would quietly lose parts.
@@ -122,6 +133,7 @@ function reader(options){
    if(!sections.components.length)sections.components=legacy;
    for(const a of sections.anchors)if(!a.point){const [x,y,z]=[a.x,a.y,a.z].map(coordinate);if(![x,y,z].every(Number.isFinite))continue;a.point={x,y,z};warnOnce('anchor-xyz','Normalized flat anchor x/y/z coordinates');}
    const header=headers.header??{projectId:'',modelId:'',createdBy:'piping-adapter',createdAt:options.now||'1970-01-01T00:00:00.000Z',purpose:'cross-repo-piping-exchange',notes:''};
+   if(retained.length)header.engineeringStructuralSource={version:1,status:'SOURCE_ONLY_UNQUALIFIED',sourceSchemaVersion:root.schemaVersion||'unspecified',encoding:'XML_MARKUP_TOKENS_NOT_ORIGINAL_BYTES',sections:retained,...(header.engineeringStructuralSource ? {previousEvidence:header.engineeringStructuralSource}:{}),notice:'Source-only records, not live analysis, drawing, connection or MTO authority; requalify against current geometry before use.'};
    const graph=namespaceImportedIds(createAdapterGraph({now:options.now,schemaVersion:root.schemaVersion||'uxml-topology-v1',profile:root.profile||'UXML-TOPOLOGY-FULL',header,units:headers.units,adapter:headers.adapter,...sections}),options.idNamespace||'');
    if(compatWarnings.length)Object.defineProperty(graph,'_uxmlCompatWarnings',{value:compatWarnings,enumerable:false});
    return graph;

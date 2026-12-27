@@ -226,7 +226,8 @@ async function insertTee(page,witness,{fromSnap=false}={}){
   }
   await station.fill(String(witness.station));
  }
- await tool.getByRole('textbox',{name:'New pipe length from weld face (mm)'}).fill('1000');
+ await tool.getByRole('textbox',{name:'New pipe length from weld face (mm)'}).fill(String(witness.lengthMm??1000));
+ if(witness.branchSize)await tool.getByRole('textbox',{name:'Branch DN'}).fill(witness.branchSize);
  await tool.getByRole('textbox',{name:'New line number'}).fill(witness.line);
  await tool.getByRole('combobox',{name:'Branch direction'}).selectOption(witness.blockedDirection??witness.direction);
  const start=performance.now();
@@ -241,6 +242,9 @@ async function insertTee(page,witness,{fromSnap=false}={}){
  await apply.waitFor();
  const text=await tool.getByRole('status').textContent();
  assert.match(text,/3 matching weld ends/);
+ const takes=text.match(/Takeout ([\d.]+) mm \/ ([\d.]+) mm \/ ([\d.]+) mm \(run 1 \/ run 2 \/ branch\)/);
+ assert.ok(takes);
+ assert.match(text,/Remaining\/new straight pipe cuts/);
  const checkedMs=performance.now()-start,oldRevision=await revision(page);
  assert.equal(oldRevision,baseRevision);
  assert.deepEqual(await current(page),before);
@@ -251,6 +255,8 @@ async function insertTee(page,witness,{fromSnap=false}={}){
  assert.equal(after.spans,before.spans+2);
  assert.equal(after.connections,before.connections+1);
  assert.equal(tee.sourceSpans[0].segmentId,witness.segmentId);
+ const dimensions=await page.evaluate(({id,routeId})=>{const t=window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id===routeId).engineering.find(e=>e.id===id);return [t.payload.length/2,t.payload.length/2,t.payload.branchCenterToEnd];},tee);
+ assert.deepEqual(takes.slice(1).map(Number),dimensions.map(n=>Number(n.toFixed(2))));
  if(handoff) {
   assert.equal(tee.routeId,handoff.routeId);
   const undoRev=await revision(page);
@@ -267,7 +273,7 @@ async function insertTee(page,witness,{fromSnap=false}={}){
   const r=window.__viewerShell.getRouteEngine().getRoutes().find(row=>row.spec.pipeline===line);
   return {routeId:r.id,segmentId:r.segments[0].id,size:r.spec.size,schedule:r.spec.schedule,nodes:r.nodes};
  },witness.line);
- assert.equal(Math.round(Math.hypot(...['x','y','z'].map(k=>branch.nodes[1][k]-branch.nodes[0][k]))),1000);
+ assert.equal(Math.round(Math.hypot(...['x','y','z'].map(k=>branch.nodes[1][k]-branch.nodes[0][k]))),witness.lengthMm??1000);
  return {tee,branch,text,checkedMs,blockedCollision:witness.blockedDirection!==undefined,...(handoff?{handoff}:{})};
 }
 async function classAndBatch(page,result,peer){
@@ -326,7 +332,7 @@ async function flipTee(page,result,blocked){
  await action.click();
  await page.waitForFunction(prior=>window.__viewerShell.getRouteEngine().getModelRevision()===prior+1,before);
  const next=(await current(page)).tees.find(record=>record.id===result.tee.id);
- assert.equal(next.ports.runIn,result.tee.ports.runOut);
+ assert.deepEqual(next.ports,result.tee.ports);
  return {blocked:false,flipped:true};
 }
 async function clearance(page,{expected,pause=false,shortLeg=false}){
@@ -498,7 +504,49 @@ async function runBareSpanScale(){
   console.log('ok - '+count+' spans · explicit stacked run owner, staged tee, undo/redo and native reopen');
  }finally{await context.close();}
 }
+async function runF05Station(){
+ const model={routes:[{id:'header',spec:{pipeline:'header',size:'100',schedule:'40',odMm:114.3,wallThicknessMm:6.02,endType:'BW'},
+  nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:6000,y:0,z:0}],segments:[{id:'run',from:'a',to:'b',kind:'PIPE'}],engineering:[]}],components:[],connections:[],guides:[]};
+ const file=path.join(output,'F05-source-witness.solidplan');await writeFile(file,serializeProject(createProject({model,selection:{ids:[]}},'F05 witness')));
+ const {page,context,errors,outside}=await editor();
+ try{
+  await openFile(page,file,1);
+  const result=await insertTee(page,{point:{x:2500,y:0,z:0},segmentId:'run',station:2500,direction:'0',
+   lengthMm:1511,branchSize:'50',line:'F05-branch'});
+  assert.match(result.text,/Takeout 105 mm \/ 105 mm \/ 89 mm/);
+  assert.match(result.text,/Remaining\/new straight pipe cuts 2395 mm \/ 3395 mm \/ 1511 mm/);
+  await selectPart(page,{routeId:result.tee.routeId,attachmentId:result.tee.id});
+  const inspector=page.locator('#hifi-viewer-inspector');
+  await inspector.locator('summary').filter({hasText:/^Connections and component operations$/}).evaluate(node=>{node.parentElement.open=true;});
+  const form=inspector.getByRole('group',{name:'Relocate tee along run'}),station=form.getByRole('spinbutton',{name:'Tee centre station (mm)'});
+  assert.equal(await station.inputValue(),'2500');await station.fill('3000');
+  const rev=await revision(page);
+  await form.getByRole('button',{name:'Preview tee station'}).click();
+  await inspector.getByText(/Explicitly permit translating the free branch/).waitFor();
+  assert.equal(await revision(page),rev);
+  await form.getByRole('checkbox').check();await form.getByRole('button',{name:'Preview tee station'}).click();
+  await inspector.getByText(/Straight cuts 2895 \/ 2895 \/ 1511 mm/).waitFor();
+  assert.equal(await revision(page),rev);
+  await page.screenshot({path:path.join(output,'F05-station-preview.png')});
+  await form.getByRole('button',{name:'Apply tee station'}).click();
+  await page.waitForFunction(prior=>window.__viewerShell.getRouteEngine().getModelRevision()===prior+1,rev);
+  const read=()=>page.evaluate(()=>{const engine=window.__viewerShell.getRouteEngine();return engine.getState().model;});
+  const moved=await read(),r=moved.routes.find(r=>r.id==='header'),branch=moved.routes.find(r=>r.spec.pipeline==='F05-branch');
+  assert.deepEqual(r.engineering[0].ports,result.tee.ports);
+  assert.equal(branch.nodes[1].x,3000);assert.equal(r.nodes.find(n=>n.id==='a').x,0);assert.equal(r.nodes.find(n=>n.id==='b').x,6000);
+  await clickId(page,'hifi-btn-undo');await page.waitForFunction(prior=>window.__viewerShell.getRouteEngine().getModelRevision()>prior,rev+1);
+  assert.equal((await read()).routes.find(r=>r.spec.pipeline==='F05-branch').nodes[1].x,2500);
+  await clickId(page,'hifi-btn-redo');await page.waitForFunction(prior=>window.__viewerShell.getRouteEngine().getModelRevision()>prior,rev+2);
+  assert.deepEqual(await read(),moved);
+  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+  await page.screenshot({path:path.join(output,'F05-station-applied.png')});
+  receipt.results.F05={result,relocated:true,undoRedo:true,blockedWithoutIntent:true,errors,outside};
+  await writeFile(path.join(output,'smart2d-p3-browser-receipt.json'),JSON.stringify(receipt,null,2));
+  console.log('ok - CAD-F05 source tee preview, explicit branch movement, station apply/undo/redo');
+ }finally{await context.close();}
+}
 try{
+ if(only==='F05')await runF05Station();
  for(const item of cases)if(item.file&&(!only||only===item.name))await run(item);
  if(bareSpan&&(!only||only==='Scale'))await runBareSpanScale();
  else if(!only||only==='Scale'){

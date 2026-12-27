@@ -70,21 +70,31 @@ export function computeSourceMto(state, source) {
   const intent = explicitChoice(state, 'H6') === 'INTENT_ONLY_FABRICATOR';
 
   // Members, one row per use, section and material.
-  let rolledMass = 0, rolledQty = 0, cutM = 0, wpM = 0;
+  let rolledMass = 0, rolledQty = 0, cutM = 0, wpM = 0, authoredMass = 0, heldMembers = 0;
   for (const [scope, list] of [['Columns', doc.columns], ['Beams', doc.beams]]) {
     const groups = new Map();
     for (const m of list) {
-      const e = endPoints(doc, m), wp = e ? Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y, e[1].z - e[0].z) : null, len = positive(m.physicalEnds?.cutLengthMm) ?? wp;
-      const g = group(groups, `${m.sectionRef || ''}|${m.material || ''}`, () => ({ section: m.sectionRef, material: m.material, qty: 0, cut: 0, unknown: 0, kg: positive(sectionOf(doc, m).massKgPerM) }));
-      g.qty++; if (len === null) g.unknown++; else { g.cut += len / 1000; wpM += (positive(m.physicalEnds?.workPointLengthMm) ?? wp ?? len) / 1000; }
+      const e = endPoints(doc, m), wp = e ? Math.hypot(e[1].x - e[0].x, e[1].y - e[0].y, e[1].z - e[0].z) : null;
+      const raw = m.physicalEnds?.cutLengthMm, missing = raw == null || (typeof raw === 'string' && !raw.trim()), len = positive(raw);
+      const basis = m.physicalEnds?.cutBasis || 'AUTHORED_CUT';
+      const status = basis === 'INVALID_AUTHORED_SETBACKS' ? 'INVALID_CUT' : missing || basis === 'MISSING_AUTHORED_SETBACKS' ? 'MISSING_CUT' : len === null ? 'INVALID_CUT' : basis;
+      const g = group(groups, JSON.stringify([m.sectionRef || '', m.material || '', status]), () => ({ section: m.sectionRef, material: m.material, status, qty: 0, cut: 0, ids: [], kg: positive(sectionOf(doc, m).massKgPerM) }));
+      g.qty++; g.ids.push(m.id); wpM += (positive(m.physicalEnds?.workPointLengthMm) ?? wp ?? 0) / 1000;
+      if (len !== null) g.cut += len / 1000;
     }
     for (const g of groups.values()) {
-      const mass = g.kg === null ? null : g.cut * g.kg;
+      const invalid = g.status === 'INVALID_CUT' || g.status === 'MISSING_CUT';
+      const mass = g.kg === null || invalid ? null : g.cut * g.kg;
+      const label = ({INVALID_CUT:'HOLD: non-positive or invalid cut; excluded', MISSING_CUT:'HOLD: cut length missing; excluded', WORKPOINT_ESTIMATE:'PROVISIONAL workpoint length x section kg/m; not cut length', PROVISIONAL_STANDARD_JOINT:'PROVISIONAL standard-joint assumed cut x section kg/m', AUTHORED_SETBACKS:'Authored setbacks derived cut x section kg/m', AUTHORED_CUT:'Authored cut length x section kg/m'})[g.status] || 'PROVISIONAL/other cut basis: ' + g.status;
       if (g.kg === null) hold(`Section ${g.section ? `"${g.section}"` : '(none)'}: weight not stated, ${plural(g.qty, 'member')} left out of the steel weight`);
-      if (g.unknown) hold(`${plural(g.unknown, 'member')} of section "${g.section || '(none)'}" has no length`);
+      if (invalid) hold(`${label}: ${g.ids.join(', ')}`);
       if (!g.material) hold(`Material not stated for ${plural(g.qty, 'member')} of section "${g.section || '(none)'}"`);
-      push('Rolled steel', scope, `${g.section || 'HOLD: no section'} (${g.material || 'HOLD: material not stated'})`, g.qty, 'pcs', `${g.cut.toFixed(3)} m`, mass === null ? 'HOLD' : mass.toFixed(3), mass === null ? 'Weight per metre not stated' : 'Gross cut length x section kg/m', mass === null ? 'warn' : '');
-      rolledMass += mass || 0; rolledQty += g.qty; cutM += g.cut;
+      const provisional = !g.status.startsWith('AUTHORED');
+      if (provisional && !invalid) hold(`${label}: ${g.ids.join(', ')} (drawing estimate only)`);
+      push('Rolled steel', scope, `${g.section || 'HOLD: no section'} (${g.material || 'HOLD: material not stated'})`, g.qty, 'pcs', invalid ? 'HOLD' : `${g.cut.toFixed(3)} m`, mass === null ? 'HOLD' : mass.toFixed(3), (g.kg === null ? 'Weight per metre not stated; ' : '') + label + ' [' + g.ids.join(', ') + ']', provisional || mass === null ? 'warn' : '');
+      rolledMass += mass || 0; rolledQty += g.qty;
+      if (!invalid) cutM += g.cut;
+      if (mass === null) heldMembers += g.qty; else if (!provisional) authoredMass += mass;
     }
   }
 
@@ -106,7 +116,7 @@ export function computeSourceMto(state, source) {
     push('Rolled steel', 'Tray channel (H2 allowance)', '41x41 channel', places, 'pcs', `${m.toFixed(3)} m`, (m * UNISTRUT.kgPerM).toFixed(3), `Allowance: ${UNISTRUT.lengthM} m at each tray crossing; not modelled`, 'warn');
     rolledMass += m * UNISTRUT.kgPerM; rolledQty += places; cutM += m; wpM += m;
   }
-  push('Rolled steel subtotal', plural(rolledQty, 'member'), '', rolledQty, 'pcs', `${cutM.toFixed(3)} m`, rolledMass.toFixed(3), `Workpoint length ${wpM.toFixed(3)} m`, 'sub');
+  push('Rolled steel subtotal', plural(rolledQty, 'member'), '', rolledQty, 'pcs', `${cutM.toFixed(3)} m`, rolledMass.toFixed(3), `Mixed drawing estimate: authored ${authoredMass.toFixed(3)} kg; provisional/allowances ${(rolledMass-authoredMass).toFixed(3)} kg; held ${heldMembers}; workpoint ${wpM.toFixed(3)} m`, 'sub');
 
   // Details: count how often each is used, then take off every part, bolt group and weld of it.
   const used = new Map();
@@ -168,9 +178,9 @@ export function computeSourceMto(state, source) {
   if (explicitChoice(state, 'H6') === 'MOMENT_FRAME_X_AND_Y') hold('H6: member cut lengths are still those of the previous details');
   for (const c of doc.Connections) if (c.reviewRequired) { hold('H5: some connections now meet the other face of a column and need checking'); break; }
   const open = rows.some(r => r.mass === 'HOLD');
-  rows.splice(grossAt, 0, { cat: 'Gross steel subtotal', scope: 'Rolled members + plates', size: '', qty: rolledQty + plQty, unit: 'pcs', lv: '', mass: mGross.toFixed(3), basis: open ? 'Known weights only; see the items on hold' : doc.inferredJoints ? 'Members from the file, details provisional' : 'From the file', cls: 'total' });
+  rows.splice(grossAt, 0, { cat: 'Gross steel subtotal', scope: 'Rolled members + plates', size: '', qty: rolledQty + plQty, unit: 'pcs', lv: '', mass: mGross.toFixed(3), basis: open ? 'Known quantities only; see held and provisional rows' : doc.inferredJoints || rolledMass-authoredMass > 1e-8 ? 'Drawing estimate; provisional details/quantities identified above' : 'From the file; not fabrication approval', cls: 'total' });
   const byRef = ref => doc.Connections.filter(c => c.detailRef === ref).length;
-  return { rows, rolledMass, mPl, mGross, totalBolts, linearWeldM, holds, d1Qty: bound.filter(b => b.use === 'base' && b.id !== INTENT_ONLY).length, d2aQty: byRef('D2A'), d2bQty: byRef('D2B'), d3Qty: byRef('D3'), d4Qty: clips.length };
+  return { rows, rolledMass, authoredMass, provisionalMass: rolledMass-authoredMass, heldMembers, mPl, mGross, totalBolts, linearWeldM, holds, d1Qty: bound.filter(b => b.use === 'base' && b.id !== INTENT_ONLY).length, d2aQty: byRef('D2A'), d2bQty: byRef('D2B'), d3Qty: byRef('D3'), d4Qty: clips.length };
 }
 
 /** One list of what is open and what is settled: the file's own ledger, the gaps found, and the user's choices. */

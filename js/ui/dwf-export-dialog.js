@@ -144,6 +144,7 @@ export function openDwfExport({getComponents,getSolidSnapshot,getSelectionIds,ge
   // Something is missing or simplified: say what, before the window goes.
   for(const c of controls())c.disabled=false;refresh();summary.textContent=wrote+'.';lead([...r.warnings.map(w=>w[0].toUpperCase()+w.slice(1)+'.'),...(sheet.checked&&r.sheet===false?['The 2D sheet is left out: the model is too large for it.']:[]),...(r.left.length?['Left out: '+some(r.left)+'.']:[])]);
   report={file:name+'.dwf',parts:r.parts,leftOut:r.left,notes:r.warnings,...(r.details?{details:r.details}:{})};save.hidden=false;go.textContent='Export again';cancel.textContent='Close';
+  if(!d.contains(document.activeElement))cancel.focus({preventScroll:true});
  }
  save.onclick=()=>report&&download(new Blob([JSON.stringify(report,null,1)],{type:'application/json'}),name+' DWF report.json');
  form.onsubmit=e=>{e.preventDefault();run().catch(error=>{if(closed)return;for(const c of controls())c.disabled=false;refresh();summary.textContent='DWF export failed: '+error.message;status('DWF export failed: '+error.message,'error');});};

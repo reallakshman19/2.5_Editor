@@ -23,6 +23,8 @@ export const uid = (prefix) => globalThis.crypto?.randomUUID?.() || `${prefix}-$
 export const clone = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 export {npsToDn,nominalSizeToDn} from '../core/engineering/nominal-size.js';
 import {nominalDn,nominalSizeToDn,nominalOutsideDiameterMm} from '../core/engineering/nominal-size.js';
+import {declaredNominalBore} from '../core/engineering/quantity-input-evidence.js';
+// Legacy display/sizing helper; engineering projections use declaredNominalBore.
 export function parseBore(spec = {}) {
   const candidate = spec.bore ?? spec.size ?? spec.nominalSize ?? 100;
   const nominal = nominalSizeToDn(candidate);
@@ -237,7 +239,7 @@ export function normalizeInlineComponent(payload = {}, state) {
       ep2: payload.ep2 ? normalizePoint(payload.ep2) : null,
       cp: payload.cp ? normalizePoint(payload.cp) : null,
       bp: payload.bp ? normalizePoint(payload.bp) : null,
-      bore: parseBore(payload),...physicalGeometryFields({...route?.spec,...payload,custom:{...route?.spec?.custom,...payload.custom}}),
+      bore: declaredNominalBore(payload),...physicalGeometryFields({...route?.spec,...payload,custom:{...route?.spec?.custom,...payload.custom}}),
       size: null,
     },
     attributes: {...normalizeInlineAttributes(payload, routeId, route?.spec),...engineeringAttributes({},payload)},
@@ -247,12 +249,26 @@ export function normalizeInlineComponent(payload = {}, state) {
 export function segmentSpecificationProjection(spec,properties){
  const values=authoredPipeSpecificationValues(spec,properties),attributes=engineeringAttributes(spec,properties);
  if(values.odMm===null)for(const key of ['odMm','OD_MM','OUTSIDE-DIAMETER'])delete attributes[key];
- return {bore:parseBore(values),physical:physicalGeometryFields(values),attributes};
+ return {bore:declaredNominalBore(values),physical:physicalGeometryFields(values),attributes};
 }
 export function routeSegmentToComponent(route, segment, nodeIndex,immutable=null) {
-  const ep1 = immutable?.point(nodeIndex[segment.from])||clonePoint(nodeIndex[segment.from]), ep2 = immutable?.point(nodeIndex[segment.to])||clonePoint(nodeIndex[segment.to]), projected=immutable?.specification?.(route.spec,segment.properties)||segmentSpecificationProjection(route.spec,segment.properties),{bore:projectedBore,physical,attributes}=projected,currentSize=segment.properties?.size??route.spec?.size??null,sourceSizeChanged=segment.uxmlSourceSize!==undefined&&(currentSize!==segment.uxmlSourceSize||(physical.odMm??null)!==segment.uxmlSourceOdMm),steel=segment.kind===STEEL_MEMBER?steelProjection(attributes):null,bore=steel?null:segment.uxmlImported?(sourceSizeChanged?physical.odMm??null:segment.properties?.bore??null):projectedBore;
+  const ep1=immutable?.point(nodeIndex[segment.from])||clonePoint(nodeIndex[segment.from]);
+  const ep2=immutable?.point(nodeIndex[segment.to])||clonePoint(nodeIndex[segment.to]);
+  const projected=immutable?.specification?.(route.spec,segment.properties)||segmentSpecificationProjection(route.spec,segment.properties);
+  const {bore:projectedBore,physical,attributes}=projected;
+  const currentSize=segment.properties?.size??route.spec?.size??null;
+  const sourceSizeChanged=segment.uxmlSourceSize!==undefined&&(currentSize!==segment.uxmlSourceSize||(physical.odMm??null)!==segment.uxmlSourceOdMm);
+  const steel=segment.kind===STEEL_MEMBER?steelProjection(attributes):null;
+  let bore=projectedBore;
+  if(steel)bore=null;
+  else if(segment.uxmlImported)bore=sourceSizeChanged?physical.odMm??null:segment.properties?.bore??null;
+  // The UXML exchange bore is a physical value. Keep it for native re-export
+  // and give quantity consumers the separately declared nominal evidence.
+  const nominalEvidence=segment.uxmlImported&&(!segment.kind||segment.kind==='PIPE')?{
+    nominalBore:declaredNominalBore({size:attributes.SIZE,nominalSize:segment.properties?.nominalSize??route.spec?.nominalSize}),
+  }:null;
   const outlets=hostOutletProjection(route,segment),joints=outlets.map(x=>x.joint),penetration=joints.length?{equipmentJoints:joints}:{};
-  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...physical,...penetration,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, ...steel?.attributes, ...(elevationSummary(nodeIndex[segment.from],nodeIndex[segment.to])?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id,...(segment.nativeSource?{nativeSource:segment.nativeSource}:{}) }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: steel?.warnings.length?steel.warnings:immutable?.warnings||[] } };
+  return { id: `route:${route.id}:seg:${segment.id}`, type: segment.kind || 'PIPE', label: `${segment.kind || 'PIPE'} ${segment.id}`, geometry: { origin: midpoint(ep1, ep2), ep1, ep2, cp: null, bp: null, bore, ...nominalEvidence,...physical,...penetration,...(physical.reducerAxis?{reducerAxis:{...physical.reducerAxis}}:{}),...(physical.fittingRadialReference?{fittingRadialReference:{...physical.fittingRadialReference}}:{}),...(physical.supportPlateNormal?{supportPlateNormal:{...physical.supportPlateNormal}}:{}),...(physical.supportPlateLengthDirection?{supportPlateLengthDirection:{...physical.supportPlateLengthDirection}}:{}),size: null }, attributes: { ...attributes, ...steel?.attributes, ...(elevationSummary(nodeIndex[segment.from],nodeIndex[segment.to])?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, SEGMENT_ID: segment.id, ORIENTATION: segment.orientation || classifySegmentOrientation(ep1, ep2), 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, segmentId: segment.id,...(segment.nativeSource?{nativeSource:segment.nativeSource}:{}) }, squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: steel?.warnings.length?steel.warnings:immutable?.warnings||[] } };
 }
 // Physical export only when radius is explicitly authored and every trim is
 // compatible with current spans. The renderer's 250 mm preview is not data.
@@ -291,14 +307,14 @@ export function routeCornerToElbow(route, prevSeg, nextSeg, nodeIndex, {withSect
   const angleDeg=authoredBend?.angle??calculateBendAngle(prevNode,cornerNode,nextNode),half=Math.tan(angleDeg*Math.PI/360),trim=Math.hypot(elbow.ep1.x-cornerNode.x,elbow.ep1.y-cornerNode.y,elbow.ep1.z-cornerNode.z);
   // WT-01 SP-04: the elbow takes the size of the spans around it (the smaller if they differ),
   // not the route size, which after a reducer is the large end.
-  const spans=[segmentSpecificationProjection(route.spec,prevSeg.properties),segmentSpecificationProjection(route.spec,nextSeg.properties)],local=spans[1].bore<spans[0].bore?spans[1]:spans[0],sizeWarnings=spans[0].bore!==spans[1].bore?['Elbow between different sizes ('+spans[0].bore+' / '+spans[1].bore+')']:[];
+  const spans=[segmentSpecificationProjection(route.spec,prevSeg.properties),segmentSpecificationProjection(route.spec,nextSeg.properties)],local=spans[0].bore===null?spans[0]:spans[1].bore===null?spans[1]:spans[1].bore<spans[0].bore?spans[1]:spans[0],sizeWarnings=spans[0].bore===null||spans[1].bore===null?['Elbow nominal size unavailable from adjacent spans']:spans[0].bore!==spans[1].bore?['Elbow between different sizes ('+spans[0].bore+' / '+spans[1].bore+')']:[];
   const {physical,attributes:spanAttributes}=local,bendRadiusMm=authoredBend?.radiusMm??(half>0&&angleDeg<180?Math.round(trim/half*1000)/1000:null);
   return { id: `route:${route.id}:elbow:${prevSeg.id}:${nextSeg.id}`, type: 'ELBOW', label: `ELBOW ${route.id}`, geometry: { origin: clonePoint(cornerNode), ep1: elbow.ep1, ep2: elbow.ep2, cp: elbow.cp, bp: null, bore: local.bore, ...(withSection&&physical.odMm>0?{odMm:physical.odMm}:{}), ...(withSection&&physical.wallThicknessMm>0?{wallThicknessMm:physical.wallThicknessMm}:{}), ...(bendRadiusMm?{bendRadiusMm}:{}), size: null }, attributes: { ...engineeringAttributes(route.spec), ...(spanAttributes?.SIZE?{SIZE:spanAttributes.SIZE}:{}), ...(angleDeg>0?{ANGLE:String(Math.round(angleDeg*1000)/1000)}:{}), ...(bendRadiusMm?{'BEND-RADIUS-MM':String(bendRadiusMm)}:{}),'ENGINEERING-BEND-BASIS':withSection?'EXPLICIT_ROUTE_RADIUS':'VISUAL_CORNER_ONLY', ...([nodeIndex[prevSeg.from],nodeIndex[prevSeg.to],nodeIndex[nextSeg.to]].some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{}), SOURCE: 'route-engine', ROUTE_ID: route.id, PREV_SEGMENT_ID: prevSeg.id, NEXT_SEGMENT_ID: nextSeg.id, 'PIPELINE-REFERENCE': route.spec?.pipeline || route.spec?.pipelineRef || 'ROUTE-AUTHORED' }, metadata: { source: { routeId: route.id, nodeId: prevSeg.to, ...(Number(route.spec?.bendRadiusMm)>0?{bendRadiusMm:Number(route.spec.bendRadiusMm)}:{}) }, ...(withSection?{ports:{runIn:prevSeg.to,runOut:nextSeg.from},cornerOf:{routeId:route.id,nodeId:prevSeg.to,prev:prevSeg.id,next:nextSeg.id}}:{}), squareText: null, squarePos: null, circleText: null, circleCoord: null, warnings: sizeWarnings } };
 }
 function teeRunSpec(route,record){
   if(!/TEE/.test(record?.type)||record.payload?.size||record.properties?.size)return null;
   const ports=record.ports||{},host=(route.segments||[]).find(s=>s.to===ports.runIn)||(route.segments||[]).find(s=>s.from===ports.runOut);
-  if(!host?.properties?.size||parseBore({...route.spec,...host.properties})===parseBore(route.spec))return null;
+  if(!host?.properties?.size||declaredNominalBore({...route.spec,...host.properties})===declaredNominalBore(route.spec))return null;
   return {...route.spec,...host.properties,custom:{...route.spec?.custom,...host.properties?.custom}};
 }
 // WT-01 SP-03: a tee with a branch size but no catalogue record still has a known branch

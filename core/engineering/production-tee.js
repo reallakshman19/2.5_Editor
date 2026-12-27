@@ -117,7 +117,9 @@ export function productionTeePlacement(model, command) {
   const sizes = command.host ? [g.affected[0].values.size,g.affected[0].values.size,command.branchRow?.size] : g.affected.map(leg => leg.values.size);
   if (sizes.some((size,i) => nominalDn(size) !== nominalDn(i===2?p.branchSize:p.size))) throw Error('Pipe nominal sizes do not match the selected tee faces');
   const {center,faces,branchEnd,direction,anchors,trims} = g;
-  const geometry={center,faces,branchEnd,direction,anchors,trims,endFormsUnknown:g.affected.some(leg => !leg.endKnown)};
+  const takeouts=faces.map(face=>length(center,face));
+  const pipeCutLengths=command.host?[command.host.stationMm-takeouts[0],g.affected[0].length-command.host.stationMm-takeouts[1],length(faces[2],branchEnd)]:g.affected.map((leg,i)=>leg.length-takeouts[i]);
+  const geometry={center,faces,branchEnd,direction,anchors,trims,takeouts,pipeCutLengths,endFormsUnknown:g.affected.some(leg => !leg.endKnown)};
   const pieces=productionTeePaths(geometry).map(([a,b],i)=>[a,b,(i===0?p.odMm:p.branchOdMm)/2]);
   const ignore=new Set(g.affected.map(leg=>key(leg.route.id,leg.segment.id)));
   return {geometry,pieces,ignore};
@@ -130,7 +132,7 @@ export function captureProductionTee(model, command) {
 
 export function prepareProductionTee({command, originals, teeGeometry, projectDefaults, connections}) {
   const {id,host,corner,newPipe,branchRow} = command, p = dimensions(command);
-  const {center,faces,branchEnd,direction,anchors,trims,clearance,endFormsUnknown} = teeGeometry;
+  const {center,faces,branchEnd,direction,anchors,trims,takeouts,pipeCutLengths,clearance,endFormsUnknown} = teeGeometry;
   const routes = new Map(originals.map(route => [route.id,structuredClone(route)]));
   const owner = routes.get(host?.routeId ?? corner[0].routeId), links = [];
   let tee, branchRoute = null;
@@ -188,7 +190,7 @@ export function prepareProductionTee({command, originals, teeGeometry, projectDe
   const qualification=validateClassOccurrence(classQualificationContext(owner),'TEE',fittingClassValues(owner,tee));
   if(qualification.status==='FAIL')throw Error('Piping class blocks insertion. '+qualification.checks.filter(c=>c.status==='FAIL').map(c=>c.reason).join(' · '));
   const change = {kind:'tee',teeId:id,routeId:owner.id,newRouteId:branchRoute?.id||null,center,faces,branchEnd,
-    catalogue:{id:p.catalogueRecordId,revision:p.revision,source:p.catalogueSource},trims,anchors,clearance,
+    catalogue:{id:p.catalogueRecordId,revision:p.revision,source:p.catalogueSource},trims,takeouts,pipeCutLengths,anchors,clearance,
     lines:after.map(route => ({routeId:route.id,line:routeLineNumber(route)||route.id})),
     links, qualification, fit:fit.rows.map(row => ({face:row.face,status:row.status,odMm:row.catalogueOdMm,wallMm:row.catalogueWallMm}))};
   if (command.expectedBranch && JSON.stringify(command.expectedBranch) !== JSON.stringify(change)) throw Error('Tee preview changed. Review the current fit before applying.');

@@ -239,7 +239,27 @@ async function run() {
   await page.locator('#hifi-input-pcf').setInputFiles({ name: 'plan-v21.uxmlz', mimeType: 'application/zip', buffer: planUxmlZ.bytes });
   await page.waitForFunction(() => window.__viewerShell.getLastLoadMeta?.().sourceName === 'plan-v21.uxmlz');
   assert.match(await page.locator('#hifi-status-text').textContent(), /uxml-topology-v2\.1|AXES_SCHEMA_COMPAT|\[UXMLZ\]/);
-  done('Main editor UXML.GZ / UXMLZ export and v1/v2.1/compat import verified');
+  // CAD-F06: native export must not silently disappear or activate old drawing facts.
+  await openExportMenu();
+  const richReexport = await triggerDownload(page, page.locator('#hifi-btn-export-uxml'));
+  const archive = await page.evaluate(text => {
+    const d = new DOMParser().parseFromString(text, 'application/xml');
+    const header = JSON.parse(d.querySelector('Header').getAttribute('data'));
+    return { source: header.engineeringStructuralSource, activeMto: !!d.querySelector('MtoSnapshot'), activeConnections: !!d.querySelector('Connections') };
+  }, richReexport.text);
+  assert.equal(archive.source.status, 'SOURCE_ONLY_UNQUALIFIED');
+  assert.deepEqual(archive.source.sections.map(s => s.section).sort(), ['ConnectionTemplates','Connections','DrawingContract','GridSystem','HoldLedger','MtoSnapshot','Nodes','SectionCatalog'].sort());
+  assert.equal(archive.activeMto, false); assert.equal(archive.activeConnections, false);
+  done('Main editor UXML.GZ / UXMLZ export and v1/v2.1/compat import plus eight source-only structural sections verified');
+
+  // F06 qualification is the drawing/MTO and structural UXML contract above.
+  // The ordinary (unfiltered) suite continues through the independent DWF lifecycle.
+  if (process.argv.includes('--only=F06')) {
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+    await context.close();
+    return;
+  }
 
   // 5. DWF of the imported model: the solids, and the shapes by a schema. More in dwf-export-browser.mjs.
   const { extractDwfArchive, parseW3dToScene } = await import('../../js/popups/iso/iso-dwf-reader.js');
@@ -267,6 +287,9 @@ async function run() {
   assert.ok(ruled.entryNames.some(n => n.endsWith('.w2d')));
   assert.equal(ruled.scene.upAxisAuto, 'Y');
   assert.ok(ruled.scene.instances.length > 0);
+  await dwf.getByText(/Structural source-only evidence retained/).waitFor();
+  const closeReport = dwf.getByRole('button', { name: 'Close', exact: true });
+  assert.equal(await closeReport.evaluate(button => button === document.activeElement), true);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 0);
   done('Main editor DWF export: solids, and shapes by a schema with sheet');

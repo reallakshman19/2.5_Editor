@@ -9,6 +9,7 @@ import {appendEngineeringNetworkEditor} from './engineering-network-editor.js';
 import {appendFittingReplacement} from './engineering-fitting-replacement.js';
 import {appendRestraintEditor} from './engineering-restraint-editor.js';
 import {appendFittingFlip} from './fitting-flip-action.js';
+import {appendTeeStationMove} from './tee-station-action.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 function input(label,type='number',value=''){
  const wrap=el('label',label+' '),control=el('input');control.type=type;control.value=String(value??'');control.style.width='100%';wrap.append(control);return {wrap,control};
@@ -37,6 +38,8 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
  if(!inline&&!record.payload?.assemblyId)captureReplacement=appendFittingReplacement(root,record,run,initialIntent?.replacement);
  appendFittingFlip(root,{engine,model:openedModel,routeId,record,current:()=>!running&&root.isConnected&&isCurrent()&&engine.getState().model===openedModel,
   onPreview,onChange,publish});
+ appendTeeStationMove(root,{engine,model:openedModel,routeId,record,current:()=>!running&&root.isConnected&&isCurrent()&&engine.getState().model===openedModel,
+  onPreview,onChange,publish});
  if(record.payload?.assemblyId){root.append(el('div','Catalogue assembly · '+record.payload.assemblyKind),el('p','Select a member and open Component catalogue to replace the whole assembly at its centre or terminal back face.'),button('Remove entire assembly; retain pipe ends',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:false})),button('Remove entire assembly and heal pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));}
  else if(record.ports)root.append(button('Remove fitting and heal straight pipe',()=>run(CommandTypes.DELETE_PIPE_ATTACHMENT,{heal:true,removeOnHealFailure:true})));
  if(record.type==='SUPPORT'&&!record.payload?.assemblyId&&!record.ports){
@@ -48,6 +51,13 @@ export function appendEngineeringAttachmentEditor(container,component,engine,{on
   const offsetFields=['X','Y','Z'].map((axis)=>{const f=input('Support offset '+axis+' (mm)');f.control.step='any';f.control.setAttribute('aria-label','Support offset '+axis+' (mm)');return f;});const offsetBox=el('div');offsetBox.hidden=true;offsetFields.forEach(f=>offsetBox.append(f.wrap));placement.onchange=()=>{offsetBox.hidden=placement.value!=='MOVE_WITH_OFFSET';};
   if(record.anchor?.offsetMm){const d=record.anchor.offsetMm;root.append(el('div','Current offset XYZ (mm): '+[d.x,d.y,d.z].join(', ')));}
   const extent=el('p','Choose a host span to inspect its station range');extent.setAttribute('aria-live','polite');const updateExtent=()=>{const r=routes.find(r=>r.id===routeSelect.value),frame=r&&segmentFrame(r,spanSelect.value);extent.textContent=frame?'Host station range: 0 to '+frame.length+' mm; measured from source start XYZ '+[frame.a.x,frame.a.y,frame.a.z].join(', '):'Choose a host span to inspect its station range';if(frame){station.control.min='0';station.control.max=String(frame.length);}else{station.control.removeAttribute('max');}};const refresh=()=>{const r=routes.find(r=>r.id===routeSelect.value);spanSelect.replaceChildren(choice('','Choose host span'),...(r?.segments||[]).filter(s=>['PIPE','LINE'].includes(s.kind||'PIPE')).map(s=>choice(s.id,hostSpanLabel(r,s))));updateExtent();};routeSelect.onchange=refresh;spanSelect.onchange=updateExtent;refresh();
+  if(!inline&&record.anchor?.segmentId&&Number.isFinite(record.anchor.fraction)&&record.anchor.fraction>=0&&record.anchor.fraction<=1){
+   routeSelect.value=routeId;refresh();spanSelect.value=record.anchor.segmentId;updateExtent();
+   const r=routes.find(r=>r.id===routeSelect.value),frame=r&&segmentFrame(r,spanSelect.value);
+   if(frame){station.control.value=String(frame.length*record.anchor.fraction);const offset=record.anchor.offsetMm;
+    if(offset&&[offset.x,offset.y,offset.z].every(Number.isFinite)){offsetFields.forEach((f,i)=>f.control.value=String(offset[['x','y','z'][i]]));}
+   }
+  }
   const read=()=>readSupportPlacement({routeId:routeSelect.value,segmentId:spanSelect.value,station:station.control.value,placement:placement.value,offsets:offsetFields.map(f=>f.control.value)});
   let previewed=false;const clear=()=>{previewed=false;onPreview?.(openedModel,{routes:[],components:[]},routeId);};for(const control of [routeSelect,spanSelect,station.control,placement,...offsetFields.map(f=>f.control)]){control.addEventListener('input',clear);control.addEventListener('change',clear);}
   const preview=()=>{try{if(engine.getState().model!==openedModel||!root.isConnected||!isCurrent())throw Error('Model changed; reopen attachment editor');const intent=read(),result=prepareSupportPlacementPreview(openedModel,component,inline,intent);const warnings=onPreview?.(openedModel,result,result.routeId)||[];previewed=true;publish('notice',['Support placement preview XYZ '+[result.point.x,result.point.y,result.point.z].join(', ')+' mm — source unchanged',...warnings].join('; '));}catch(e){clear();publish('warning',e.message);}};

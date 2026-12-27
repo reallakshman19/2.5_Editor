@@ -19,7 +19,7 @@ import { focusClearancePair } from '../ui/three-edit-view-tools.js';
 import { renderPanel, clearPanel } from '../ui/component-panel.js';
 import { appendEngineeringPropertyEditor } from '../ui/engineering-property-editor.js';
 import {catalogueModelActions} from './catalogue-model-actions.js';
-import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-editor.js';
+import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-lazy.js';
 import { uxmlToCegWithCatalogue, looksLikeUxml, exportModelToUXML, prepareModelUXML, cegToUxmlXml, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
 import {hydrateEditableUxml} from '../../formats/uxml/editable-uxml-import.js'; import {readEditablePcfProject,pcfSourceHoldWarnings} from '../../formats/pcf/editable-pcf-project.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
