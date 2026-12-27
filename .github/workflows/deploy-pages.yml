@@ -125,9 +125,10 @@ jobs:
         env:
           DESIGNER_CATALOGUE_SNAPSHOT: ${{ github.workspace }}/_site/data/catalogue/snapshot
         run: |
-          node --test tests/designer-corrections.test.mjs tests/commands.test.mjs
+          node --test tests/designer-corrections.test.mjs tests/commands.test.mjs tests/engineering-attachment-lazy.test.mjs
           node tests/site/designer-corrections-browser.mjs --site _site --shots reports/designer-corrections
           node tests/site/cad-f04-quantity-browser.mjs --site _site --shots reports/cad-f04
+          node tests/site/smart2d-p3-browser.mjs --site _site --only=F05
           node tests/site/iso-plan-popups-browser.mjs --site _site --only=F06
           node tests/site/commands-browser.mjs --site _site
       - name: Compare the packed site with its source, offline visit and update
