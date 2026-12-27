@@ -41,7 +41,7 @@ function normalizeBlock(block, log, idx, units) {
   // Clean geometry keys from attributes
   GEOMETRY_KEYS.forEach(k => delete comp.attributes[k]);
 
-  const endPoints = [];
+  const endPoints = [], centreRows = [];
   // Source lines the two-port component model cannot hold; the exporter writes them back.
   const extraLines = [], lineOf = new Map();
   const setAttribute = (key, value, line) => {
@@ -90,8 +90,9 @@ function normalizeBlock(block, log, idx, units) {
       }
 
     } else if (trimmed.startsWith('CENTRE-POINT')) {
-      const pt = parsePoint(trimmed.replace(/^CENTRE-POINT\s*/, ''), false, units);
-      if (pt) comp.cp = { x: pt.x, y: pt.y, z: pt.z };
+      const pt = parsePoint(trimmed.replace(/^CENTRE-POINT\s*/, ''), block.type==='OLET', units);
+      centreRows.push(trimmed);
+      if (pt) comp.cp = pt;
 
     } else if (trimmed.startsWith('BRANCH1-POINT')) {
       const pt = parsePoint(trimmed.replace(/^BRANCH1-POINT\s*/, ''), true, units);
@@ -128,7 +129,7 @@ function normalizeBlock(block, log, idx, units) {
     comp.bore = boreToMm(parseFloat(comp.attributes['BORE']), units);
     if (units && units.bore !== 'MM') comp.attributes['BORE'] = String(comp.bore);
   } else {
-    comp.bore = (comp.ep1 && Number.isFinite(comp.ep1.bore)) ? comp.ep1.bore : 0;
+    comp.bore = (comp.ep1 && Number.isFinite(comp.ep1.bore)) ? comp.ep1.bore : (block.type==='OLET'&&comp.cp?.bore>0?comp.cp.bore:0);
   }
 
   // MESSAGE-CIRCLE: circleCoord from CO-ORDS, text from TEXT attribute
@@ -145,15 +146,21 @@ function normalizeBlock(block, log, idx, units) {
 
   // Endpoints define the component; a separate placement coordinate is still part of the source.
   if (comp.coOrds && (comp.ep1 || comp.ep2)) extraLines.push(...block.lines.slice(1).map(l => l.trim()).filter(l => /^CO-ORDS\s/.test(l)));
-  const ports=Object.fromEntries([['EP1',comp.ep1],['EP2',comp.ep2],['BRANCH_OUT',comp.bp],['ORIGIN',comp.coOrds]].filter(([,p])=>p?.pcfPort).map(([role,p])=>[role,p.pcfPort]));
+  const ports=Object.fromEntries([['EP1',comp.ep1],['EP2',comp.ep2],['BRANCH_OUT',comp.bp],['CP',comp.cp],['ORIGIN',comp.coOrds]].filter(([,p])=>p?.pcfPort).map(([role,p])=>[role,p.pcfPort]));
   // The run-bore projection can differ from an explicitly stated port.
   // Record the import-time effective value only to distinguish later edits.
   const run=comp.bore>0?comp.bore:null;
-  const baselines={EP1:run,EP2:comp.ep2?.bore>0?comp.ep2.bore:run,BRANCH_OUT:comp.bp?.bore>0?comp.bp.bore:null,ORIGIN:run??comp.coordBore??null};
+  const baselines={EP1:run,EP2:comp.ep2?.bore>0?comp.ep2.bore:run,BRANCH_OUT:comp.bp?.bore>0?comp.bp.bore:null,CP:block.type==='OLET'?run:null,ORIGIN:run??comp.coordBore??null};
   for(const [role,port] of Object.entries(ports))port.effectiveBoreMm=baselines[role];
   for(const [role,port] of Object.entries(ports))if(port.unknown)comp.warnings.push('Unrecognized PCF '+role+' bore/end token retained: '+port.suffix.join(' '));
   comp.portFields=ports;
   comp.extraLines = extraLines;
+  // Unsupported geometries are source-only records, not plausible but false physical objects.
+  if (block.sourceOnly||block.type==='TEE-SET-ON'||centreRows.length>1) {
+    const reason=block.type+' retained as ordered PCF source; physical geometry, connectivity and quantities are not evaluated';
+    Object.assign(comp,{type:'PCF_SOURCE_RECORD',ep1:null,ep2:null,cp:null,bp:null,coOrds:null,bore:null,portFields:{},extraLines:[],attributes:{'ENGINEERING-WARNING':reason},heldSource:true});
+    comp.warnings.push(reason);
+  }
   return comp;
 }
 
@@ -165,7 +172,7 @@ export function normalizePcfModel(parsed, log) {
     const comp = normalizeBlock(block, log, idx, parsed.document?.units);
     if (!comp)return;
     // Source order and header-inherited keys let the exporter rebuild the original document.
-    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(Object.keys(comp.portFields).length?{portFields:comp.portFields}:{}),...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'?{verbatim:block.lines}:{}),...(idx===0?{document:parsed.document}:{})};
+    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(Object.keys(comp.portFields).length?{portFields:comp.portFields}:{}),...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'||comp.heldSource?{verbatim:block.lines}:{}),...(comp.heldSource?{sourceOnly:true,sourceType:block.type}:{}),...(idx===0?{document:parsed.document}:{})};
     const requested=String(comp.attributes['ENGINEERING-ID']||comp.id);
     let id=requested;
     if(['__proto__','constructor','prototype'].includes(id)||usedIds.has(id)){
@@ -173,6 +180,7 @@ export function normalizePcfModel(parsed, log) {
       comp.warnings.push('Duplicate or reserved engineering ID retained as source attribute: '+requested);
     }
     usedIds.add(id);comp.id=id;components.push(comp);
+    for(const warning of comp.warnings)log?.warn?.('PCF_COMPONENT',{componentId:id,message:warning});
   });
 
   // Post-process MESSAGE-SQUARE: assign squarePos from the next real component's ep1

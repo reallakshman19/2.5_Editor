@@ -7,7 +7,7 @@ import {pcfUnits} from '../../formats/pcf/pcf-units.js';
 
 export const PCF_BLOCK_TYPES = new Set([
   // Core pipe components
-  'PIPE', 'BEND', 'ELBOW', 'TEE', 'OLET', 'VALVE', 'FLANGE',
+  'PIPE', 'BEND', 'ELBOW', 'TEE', 'TEE-SET-ON', 'OLET', 'VALVE', 'FLANGE',
   'REDUCER', 'REDUCER-CONCENTRIC', 'REDUCER-ECCENTRIC',
   'COUPLING', 'CROSS',
   // Fittings / hardware
@@ -56,14 +56,21 @@ export function splitPcfDocument(text, log) {
     nested = false;
   };
 
-  for (const line of lines) {
+  for (let lineIndex=0;lineIndex<lines.length;lineIndex++) {
+    const line=lines[lineIndex];
     const trimmed = line.trim(), token = trimmed.split(/\s+/)[0], alone = token === trimmed, indent = indentOf(line);
     // The saved editor project is read separately and is never source content to write back.
     if (token === PCF_EDITABLE_PROJECT) continue;
 
-    if (state === 'materials' ? PCF_BLOCK_TYPES.has(token) && alone && indent <= scopeIndent : PCF_BLOCK_TYPES.has(token)) {
+    // An unrecognized keyword with indented geometric records is a source-only
+    // component, even before the first known block. Do not inherit its SKEY or
+    // other component fields into the next unrelated pipe.
+    const sourceOnly=!PCF_BLOCK_TYPES.has(token)&&state!=='materials'&&alone&&KEYWORD.test(token)
+      &&(state==='header'||indent<=scopeIndent)&&!SECTION.test(token)&&token!=='ISOGEN-FILES'
+      &&(()=>{for(let j=lineIndex+1;j<lines.length&&indentOf(lines[j])>indent;j++)if(/^\s*(?:END-POINT|CENTRE-POINT|BRANCH1-POINT)(?:\s|$)/.test(lines[j]))return true;return false;})();
+    if (sourceOnly||(state === 'materials' ? PCF_BLOCK_TYPES.has(token) && alone && indent <= scopeIndent : PCF_BLOCK_TYPES.has(token))) {
       const inherited = inheritable(pipelineAttrs);
-      scope = { type: token, lines: [line], rawAttrs: { ...inherited }, inherited };
+      scope = { type: token, lines: [line], rawAttrs: { ...inherited }, inherited, ...(sourceOnly?{sourceOnly:true}:{}) };
       blocks.push(scope);
       state = 'block'; scopeIndent = indent; nested = false;
       continue;

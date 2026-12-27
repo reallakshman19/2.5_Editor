@@ -39,10 +39,18 @@ async function valve(){
  const [name,left,right]=await t.tip(),a=parseFloat(left),b=parseFloat(right);assert.match(name,/^Gate valve DN 150$/);near(a+b,6000,.2,'both distances together');near(a,2000,60,'the place of the pointer');
  await page.mouse.down();await page.mouse.up();let [line]=await parts(t,5);assert.deepEqual(line.parts,['FLANGE','GASKET','VALVE','GASKET','FLANGE']);assert.equal(line.pipes.length,2);near(line.pipes[0]+VALVE/2,a,.1,'the valve sits where the preview was');near(line.pipes[0]+line.pipes[1]+VALVE,6000,.1,'nothing is lost');
  await undo(t);assert.equal(await t.model(),start0,'one Ctrl+Z makes the pipe whole again');done('A valve breaks the pipe under the pointer and brings its flanges and gaskets; one undo takes it back');
+ // Typing before pointing must not lock a null host; use the normal screen-space reach.
+ await t.field('Distance').fill('1200');
+ const typedFirst=await me.at([2000,0,0]);await me.move({x:typedFirst.x,y:typedFirst.y+8});
+ await me.until(()=>t.tip(),x=>x.length===3&&/^1200 mm from/.test(x[1]),'typed-first visible host');
+ await page.mouse.down();await page.mouse.up();[line]=await parts(t,5);
+ near(line.pipes[0]+VALVE/2,1200,.01,'typed-first valve distance');
+ await undo(t);assert.equal(await t.model(),start0,'typed-first placement undo exact');
+ done('Typed-first distance acquires and locks a visible pipe host');
  // The typed distance counts from the nearer end.
  await me.move(await me.at([5000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the distances');await page.keyboard.type('1500');await me.until(()=>t.tip(),x=>/^1500 mm to/.test(x[2]),'the typed distance');await page.keyboard.press('Enter');
  [line]=await parts(t,5);near(line.pipes[1]+VALVE/2,1500,.01,'1500 from the end');assert.equal(await t.shown('Distance'),'','the next one starts without a distance');
- await me.move(await me.at([1000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the next pipe');await page.keyboard.type('99999');await me.until(()=>t.hint(),h=>/not possible here/.test(h),'a distance beyond the pipe');await page.keyboard.press('Enter');await page.waitForTimeout(200);assert.equal((await t.lines())[0].parts.length,5);
+ await me.move(await me.at([1000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the next pipe');const beforeRefusal=await t.model();await page.keyboard.type('99999');await me.until(()=>t.hint(),h=>/99999 mm is outside the [\d.]+ mm to [\d.]+ mm range/.test(h),'a distance beyond the pipe');await page.keyboard.press('Enter');await page.waitForTimeout(200);assert.equal(await t.model(),beforeRefusal,'refused placement leaves entire route model unchanged');assert.equal((await t.lines())[0].parts.length,5);
  done('A typed distance is exact, and one beyond the pipe is refused with the possible range');
  // Esc in the field ends the tool.
  await page.keyboard.press('Escape');await t.strip.waitFor({state:'detached'});assert.deepEqual(t.errors,[]);await t.context.close();
