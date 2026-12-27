@@ -33,6 +33,7 @@ export function* engineeringPcfBlocks(graph,warnings=[],editableProject=null){
   const source=c.derived?.pcfSource||null;
   if(source)yield* pendingRecords(document,position,source.index);
   if(source?.verbatim){
+   if(source.sourceOnly){warnings.push(c.id+': '+source.sourceType+' preserved as ordered PCF source; no physical geometry or quantities evaluated');yield source.verbatim.join('\n')+'\n';written++;continue;}
    // Annotation text stays as read. An ID line is added only when its place in the file no longer implies it.
    const identified=c.id==='comp_'+written||source.verbatim.some(l=>/^\s*ENGINEERING-ID\s/.test(l));
    yield [...source.verbatim,...(identified?[]:['    ENGINEERING-ID '+c.id])].join('\n')+'\n';written++;continue;
@@ -72,7 +73,7 @@ export function* engineeringPcfBlocks(graph,warnings=[],editableProject=null){
   if(attrs['ENGINEERING-CLOSURE']==='BLIND_INLET'){if(b)add('ENGINEERING-BLIND-BACK-FACE',point(b));warnings.push(c.id+': single connected blind inlet; physical back face stored in application extension');}
   else if(b)add('END-POINT',endpoint(b,'EP2',outletBore));
   if(!a&&b)add('ENGINEERING-ENDPOINT-ROLES',JSON.stringify(['EP2']));
-  if(center)add('CENTRE-POINT',point(center));
+  if(center)add('CENTRE-POINT',type==='OLET'?endpoint(center,'CP',runBore):point(center));
   if(branch)add('BRANCH1-POINT',endpoint(branch,'BRANCH_OUT',branchBore));
   const coordBore=runBore??source?.coordBore??null;
   if(origin&&!a&&!b)add('CO-ORDS',endpoint(origin,'ORIGIN',coordBore));

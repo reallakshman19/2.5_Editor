@@ -39,10 +39,18 @@ async function valve(){
  const [name,left,right]=await t.tip(),a=parseFloat(left),b=parseFloat(right);assert.match(name,/^Gate valve DN 150$/);near(a+b,6000,.2,'both distances together');near(a,2000,60,'the place of the pointer');
  await page.mouse.down();await page.mouse.up();let [line]=await parts(t,5);assert.deepEqual(line.parts,['FLANGE','GASKET','VALVE','GASKET','FLANGE']);assert.equal(line.pipes.length,2);near(line.pipes[0]+VALVE/2,a,.1,'the valve sits where the preview was');near(line.pipes[0]+line.pipes[1]+VALVE,6000,.1,'nothing is lost');
  await undo(t);assert.equal(await t.model(),start0,'one Ctrl+Z makes the pipe whole again');done('A valve breaks the pipe under the pointer and brings its flanges and gaskets; one undo takes it back');
+ // Typing before pointing must not lock a null host; use the normal screen-space reach.
+ await t.field('Distance').fill('1200');
+ const typedFirst=await me.at([2000,0,0]);await me.move({x:typedFirst.x,y:typedFirst.y+8});
+ await me.until(()=>t.tip(),x=>x.length===3&&/^1200 mm from/.test(x[1]),'typed-first visible host');
+ await page.mouse.down();await page.mouse.up();[line]=await parts(t,5);
+ near(line.pipes[0]+VALVE/2,1200,.01,'typed-first valve distance');
+ await undo(t);assert.equal(await t.model(),start0,'typed-first placement undo exact');
+ done('Typed-first distance acquires and locks a visible pipe host');
  // The typed distance counts from the nearer end.
  await me.move(await me.at([5000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the distances');await page.keyboard.type('1500');await me.until(()=>t.tip(),x=>/^1500 mm to/.test(x[2]),'the typed distance');await page.keyboard.press('Enter');
  [line]=await parts(t,5);near(line.pipes[1]+VALVE/2,1500,.01,'1500 from the end');assert.equal(await t.shown('Distance'),'','the next one starts without a distance');
- await me.move(await me.at([1000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the next pipe');await page.keyboard.type('99999');await me.until(()=>t.hint(),h=>/not possible here/.test(h),'a distance beyond the pipe');await page.keyboard.press('Enter');await page.waitForTimeout(200);assert.equal((await t.lines())[0].parts.length,5);
+ await me.move(await me.at([1000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the next pipe');const beforeRefusal=await t.model();await page.keyboard.type('99999');await me.until(()=>t.hint(),h=>/99999 mm is outside the [\d.]+ mm to [\d.]+ mm range/.test(h),'a distance beyond the pipe');await page.keyboard.press('Enter');await page.waitForTimeout(200);assert.equal(await t.model(),beforeRefusal,'refused placement leaves entire route model unchanged');assert.equal((await t.lines())[0].parts.length,5);
  done('A typed distance is exact, and one beyond the pipe is refused with the possible range');
  // Esc in the field ends the tool.
  await page.keyboard.press('Escape');await t.strip.waitFor({state:'detached'});assert.deepEqual(t.errors,[]);await t.context.close();
@@ -79,11 +87,20 @@ async function views(){
  const t=await start(),{page,me}=t;await t.prepare([['LOW',[[0,0,0],[6000,0,0]],SPEC],['HIGH',[[0,0,2500],[6000,0,2500]],SPEC],['UP',[[7000,1500,0],[7000,1500,3000]],SPEC]]);await page.waitForTimeout(300);await t.tool('VA','Valve');
  // Seen from above, the higher one covers the lower one. Tab goes to the next.
  await me.move(await me.at([2000,0,0]));await me.until(()=>t.hint(),h=>/^HIGH.*Tab: next pipe/.test(h),'the front pipe first');await page.keyboard.press('Tab');await me.until(()=>t.hint(),h=>/^LOW/.test(h),'the one behind');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[0].parts.length===5&&!l[1].parts.length,'the valve in the lower pipe');await undo(t);
+ // With separate projected elevations, type before pointing and acquire the intended host.
+ await t.view('front');if(!await t.strip.count())await t.tool('VA','Valve');
+ for(const [i,z] of [[0,0],[1,2500]]){
+  await t.field('Distance').fill('1200');const p=await me.at([2000,0,z]);await me.move({x:p.x,y:p.y+8});
+  await me.until(()=>t.hint(),h=>new RegExp('^(?:[0-9]+ placed[.] )?'+(i?'HIGH':'LOW')+' pipe').test(h),'typed-first elevation '+z);
+  await page.mouse.down();await page.mouse.up();const placed=await parts(t,5);assert.equal(placed[i].parts.length,5);assert.equal(placed[1-i].parts.length,0);near(placed[i].pipes[0]+VALVE/2,1200,.01,'typed-first station '+z);await undo(t);
+ }
+ await t.view('plan');if(!await t.strip.count())await t.tool('VA','Valve');
+ done('Typed-first acquires the intended pipe at both projected elevations');
  // A pipe that points at you has no place under the pointer; the distance is typed.
  await me.move(await me.at([7000,1500,0]));await me.until(()=>t.tip(),x=>/end-on/.test(x[1]),'end-on');await page.keyboard.type('1000');await page.keyboard.press('Enter');const up=(await me.until(()=>t.lines(),l=>l[2].parts.length===5,'the valve in the riser'))[2];near(Math.min(...up.pipes)+VALVE/2,1000,.01,'1000 from its end');await undo(t);
  for(const [view,mode] of [['front',null],['iso-ne',null],['iso-ne','hifi-btn-mode-3d']]){
   if(mode){await page.locator('#hifi-menu-display-button').click();await page.locator('#'+mode).click();await page.keyboard.press('Escape');await page.waitForTimeout(600);if(!await t.strip.count())await t.tool('VA','Valve');}
-  await t.view(view);if(!await t.strip.count())await t.tool('VA','Valve');const p=await me.at([7000,1500,1800]);await me.move(p);await me.until(()=>t.hint(),h=>/^UP/.test(h),view+': the riser');await t.shot(view+(mode?'-3d':''));const [,left]=await t.tip();near(parseFloat(left),1800,90,view+': its height');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[2].parts.length===5,view+': placed');await undo(t);
+  await t.view(view);if(!await t.strip.count())await t.tool('VA','Valve');const p=await me.at([7000,1500,1800]);await me.move(p);await me.until(()=>t.hint(),h=>/^(?:[0-9]+ placed[.] )?UP pipe/.test(h),view+': the riser');await t.shot(view+(mode?'-3d':''));const [,left]=await t.tip();near(parseFloat(left),1800,90,view+': its height');await page.mouse.down();await page.mouse.up();await me.until(()=>t.lines(),l=>l[2].parts.length===5,view+': placed');await undo(t);
  }
  done('Seen from above, from the front, in the isometric view and in solid 3D the pointer finds the same pipe');assert.deepEqual(t.errors,[]);await t.context.close();
 }
@@ -117,15 +134,30 @@ async function remember(){
 async function orbit(){
  const t=await start(),{page,me}=t;await t.prepare([['L-1',[[0,0,0],[6000,0,0],[6000,4000,0],[6000,4000,3000]],SPEC]]);await page.waitForTimeout(300);const before=await t.model();
  const look=three=>page.evaluate(three=>{const r=three?window.__threeEdit.renderer:window.__viewerShell.renderer,d=r._camera.position.clone().sub(r._controls.target).normalize();return [d.x,d.y,d.z];},three),turned=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))>.2;
+ const stations=[[3000,0,0],[4500,0,0],[5500,0,0],[6000,1000,0],[6000,2000,0],[6000,3200,0],[6000,4000,1000],[6000,4000,2300]];
+ // Orbit can move the original pick point outside the viewport.
+ async function visiblePipePoint(three){
+  for(const xyz of stations){
+   const point=await me.at(xyz,three);
+   const available=await page.evaluate(({point,three})=>{
+    const canvas=document.querySelector((three?'#hifi-three-edit-canvas':'#hifi-viewer-canvas')+' canvas');
+    return Boolean(canvas)&&[-3,3].every(dx=>[-3,3].every(dy=>document.elementFromPoint(point.x+dx,point.y+dy)===canvas));
+   },{point,three});
+   if(available)return point;
+  }
+  throw Error('No pipe point is visible in the turned view');
+ }
  for(const three of [false,true]){
   const where=three?'3D Edit':'Smart 2D',at=p=>me.at(p,three);if(three){await page.locator('#hifi-tab-three-edit').click();await page.waitForFunction(()=>window.__threeEdit?.renderer?._camera);await page.waitForTimeout(500);}
   const button=three?page.locator('.three-edit-views').getByRole('button',{name:'Orbit',exact:true}):page.locator('#hifi-btn-orbit'),was=await look(three);await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
-  await me.until(()=>me.picked(),ids=>!ids.length,where+': nothing picked at the start');const p=await at([3000,0,0]);await me.drag(p,{x:p.x+90,y:p.y-110});await page.waitForTimeout(300);assert.ok(turned(was,await look(three)),where+': the view turned');assert.deepEqual(await me.picked(),[],where+': the drag picked nothing');assert.equal(await t.model(),before,where+': and moved nothing');
-  await me.click(await at([3000,0,0]));await me.until(()=>page.evaluate(three=>three?document.querySelector('.three-edit-properties,.three-edit-inspector dl')?.textContent||'':JSON.stringify(window.__viewerShell.getSharedSelection()),three),v=>/seg:|PIPE/.test(v),where+': a click still picks');
-  await page.keyboard.press('Escape');assert.equal(await button.getAttribute('aria-pressed'),'false',where+': Esc ends it');await page.keyboard.press('Escape');if(!three)await me.until(()=>me.picked(),ids=>!ids.length,'the next Esc lets go of the pipe');
+  await me.until(()=>me.picked(),ids=>!ids.length,where+': nothing picked at the start');const p=await at([3000,0,0]);await me.drag(p,{x:p.x+60,y:p.y-50});await page.waitForTimeout(300);assert.ok(turned(was,await look(three)),where+': the view turned');assert.deepEqual(await me.picked(),[],where+': the drag picked nothing');assert.equal(await t.model(),before,where+': and moved nothing');
+  await me.click(await visiblePipePoint(three));
+  await me.until(()=>me.picked(),ids=>ids.length===1&&ids[0].startsWith('route:L-1:seg:'),where+': a click still picks');
+  await page.locator('.edit-bar:visible').first().waitFor();
+  await page.keyboard.press('Escape');assert.equal(await button.getAttribute('aria-pressed'),'false',where+': Esc ends it');await page.keyboard.press('Escape');await me.until(()=>me.picked(),ids=>!ids.length,where+': the next Esc lets go of the pipe');
  }
  await page.locator('#hifi-btn-piping').click();await page.waitForTimeout(300);await t.view('plan');await t.tool('VA','Valve');await page.locator('#hifi-btn-orbit').click();
- const was=await look(false);await me.drag({x:650,y:500},{x:720,y:420});await page.waitForTimeout(300);assert.ok(turned(was,await look(false)));assert.equal(await t.model(),before,'a drag places no valve');await me.move(await me.at([3000,0,0]));await me.until(()=>t.tip(),x=>x.length===3,'the pipe in the turned view');await page.mouse.down();await page.mouse.up();await parts(t,5);
+ const was=await look(false);await me.drag({x:650,y:500},{x:720,y:420});await page.waitForTimeout(300);assert.ok(turned(was,await look(false)));assert.equal(await t.model(),before,'a drag places no valve');await me.move(await visiblePipePoint(false));await me.until(()=>t.tip(),x=>x.length===3,'the pipe in the turned view');await page.mouse.down();await page.mouse.up();await parts(t,5);
  await page.keyboard.press('Escape');assert.equal(await t.strip.count(),1,'the first Esc ends only Orbit');await page.keyboard.press('Escape');await t.strip.waitFor({state:'detached'});
  await page.locator('#hifi-btn-orbit').click();await page.locator('#hifi-mode-switch button').first().click();await page.waitForFunction(()=>document.getElementById('hifi-shell').dataset.mode==='draw');assert.equal(await page.evaluate(()=>Boolean(window.__viewerShell.renderer._orbitTool)),false,'2D Draw stays flat');
  done('Orbit turns the view with the left button in Smart 2D and 3D Edit; clicks still pick and place');assert.deepEqual(t.errors,[]);await t.context.close();

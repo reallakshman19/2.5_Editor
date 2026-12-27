@@ -137,13 +137,14 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
    if(pointer&&Math.hypot(pointer.clientX-p.ev.clientX,pointer.clientY-p.ev.clientY)>6)turn=0;pointer={clientX:p.ev.clientX,clientY:p.ev.clientY};if(!finder&&kind!=='ELBOW')return p.point;
    if(free()){const q=drawnPoint(renderer,p,Number(last.level)||0);failure='';const c=choices(null);if(q&&c.fitting){const f=freeFitting(c.fitting,q,last.along,'preview').payload;ghost.line(f.ep1?[f.ep1,f.ep2]:[q,{...q,z:q.z+1}]);}return q||p.point;}
    // While a distance is typed, the pipe stays the one that was pointed at.
-   if(!typed){const next=find(p.ev);if(next||failure)failure='';target=next;}show();return target?.point||p.point;
+   if(!typed||!target){const next=find(p.ev);if(next||failure)failure='';target=next;}show();return target?.point||p.point;
   },
   update(){},
   async commit(list,isCurrent){
    if(free())return placeFree(list[0],isCurrent);let t=target;
    // A typed point: the pipe that runs there.
-   if(pointer===null||!t){load();const near=kind==='ELBOW'?null:pipeNear(frames,list[0]);if(near&&(pointer===null||near.mm<1))t={...near,exact:true,partId:'route:'+near.frame.route.id+':seg:'+near.frame.segment.id};}
+   if(!t&&pointer!==null)t=find(pointer);
+   if(pointer===null&&!t){load();const near=kind==='ELBOW'?null:pipeNear(frames,list[0]);if(near)t={...near,exact:true,partId:'route:'+near.frame.route.id+':seg:'+near.frame.segment.id};}
    return place(t,isCurrent);
   },
   closed(){closed=true;off?.();offKeys?.();ghost.clear();strip.destroy();keepOptions('place.'+kind.toLowerCase());},

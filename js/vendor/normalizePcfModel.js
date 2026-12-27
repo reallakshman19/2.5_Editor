@@ -6,7 +6,7 @@
 
 import {boreToMm,coordToMm} from '../../formats/pcf/pcf-units.js';
 
-const GEOMETRY_KEYS = new Set(['END-POINT', 'CO-ORDS', 'CENTRE-POINT', 'BRANCH1-POINT']);
+const GEOMETRY_KEYS = new Set(['END-POINT', 'CO-ORDS', 'CENTRE-POINT', 'BRANCH1-POINT', 'BRANCH2-POINT']);
 
 function parsePoint(str, includeBore, units) {
   const tokens = String(str || '').trim().split(/\s+/), parts=tokens.slice(0,3).map(Number);
@@ -23,6 +23,26 @@ function parsePoint(str, includeBore, units) {
   return pt;
 }
 
+// Source evidence is not an editable/connected anchor. Keep the ordered typed
+// coordinates/bore/end tokens of unsupported multi-branch fittings separately
+// from canonical physical geometry; the raw block remains the PCF writer basis.
+const additionalBranch=/^BRANCH(?:[2-9]|[1-9][0-9]+)-POINT(?:\s|$)/;
+function heldBranchPortRows(block,units){
+  const rows=[];let ep=0;
+  for(const [index,line] of block.lines.entries()){
+    const match=line.trim().match(/^(END-POINT|BRANCH([1-9][0-9]*)-POINT)(?:\s+(.*))?$/);
+    if(!match)continue;
+    const values=match[1]==='END-POINT'?(match[3]||'').split(' TO '):[match[3]||''];
+    for(const [part,value] of values.entries()){
+      const role=match[1]==='END-POINT'?'EP'+(++ep):'BRANCH'+match[2];
+      const pt=parsePoint(value,true,units),port=pt?.pcfPort;
+      rows.push({role,lineIndex:index,partIndex:part,pointMm:pt?{x:pt.x,y:pt.y,z:pt.z}:null,
+        nominalBoreMm:port?.boreMm??null,endTokens:port?.suffix??[],attached:port?.attached??false,
+        status:pt&&port?.boreMm>0&&!port.unknown?'PARSED':'UNRESOLVED',rawLine:line});
+    }
+  }
+  return rows;
+}
 function normalizeBlock(block, log, idx, units) {
   const comp = {
     id: `comp_${idx}`,
@@ -41,7 +61,7 @@ function normalizeBlock(block, log, idx, units) {
   // Clean geometry keys from attributes
   GEOMETRY_KEYS.forEach(k => delete comp.attributes[k]);
 
-  const endPoints = [];
+  const endPoints = [], centreRows = [];
   // Source lines the two-port component model cannot hold; the exporter writes them back.
   const extraLines = [], lineOf = new Map();
   const setAttribute = (key, value, line) => {
@@ -90,8 +110,9 @@ function normalizeBlock(block, log, idx, units) {
       }
 
     } else if (trimmed.startsWith('CENTRE-POINT')) {
-      const pt = parsePoint(trimmed.replace(/^CENTRE-POINT\s*/, ''), false, units);
-      if (pt) comp.cp = { x: pt.x, y: pt.y, z: pt.z };
+      const pt = parsePoint(trimmed.replace(/^CENTRE-POINT\s*/, ''), block.type==='OLET', units);
+      centreRows.push(trimmed);
+      if (pt) comp.cp = pt;
 
     } else if (trimmed.startsWith('BRANCH1-POINT')) {
       const pt = parsePoint(trimmed.replace(/^BRANCH1-POINT\s*/, ''), true, units);
@@ -128,7 +149,7 @@ function normalizeBlock(block, log, idx, units) {
     comp.bore = boreToMm(parseFloat(comp.attributes['BORE']), units);
     if (units && units.bore !== 'MM') comp.attributes['BORE'] = String(comp.bore);
   } else {
-    comp.bore = (comp.ep1 && Number.isFinite(comp.ep1.bore)) ? comp.ep1.bore : 0;
+    comp.bore = (comp.ep1 && Number.isFinite(comp.ep1.bore)) ? comp.ep1.bore : (block.type==='OLET'&&comp.cp?.bore>0?comp.cp.bore:0);
   }
 
   // MESSAGE-CIRCLE: circleCoord from CO-ORDS, text from TEXT attribute
@@ -145,15 +166,33 @@ function normalizeBlock(block, log, idx, units) {
 
   // Endpoints define the component; a separate placement coordinate is still part of the source.
   if (comp.coOrds && (comp.ep1 || comp.ep2)) extraLines.push(...block.lines.slice(1).map(l => l.trim()).filter(l => /^CO-ORDS\s/.test(l)));
-  const ports=Object.fromEntries([['EP1',comp.ep1],['EP2',comp.ep2],['BRANCH_OUT',comp.bp],['ORIGIN',comp.coOrds]].filter(([,p])=>p?.pcfPort).map(([role,p])=>[role,p.pcfPort]));
+  const ports=Object.fromEntries([['EP1',comp.ep1],['EP2',comp.ep2],['BRANCH_OUT',comp.bp],['CP',comp.cp],['ORIGIN',comp.coOrds]].filter(([,p])=>p?.pcfPort).map(([role,p])=>[role,p.pcfPort]));
   // The run-bore projection can differ from an explicitly stated port.
   // Record the import-time effective value only to distinguish later edits.
   const run=comp.bore>0?comp.bore:null;
-  const baselines={EP1:run,EP2:comp.ep2?.bore>0?comp.ep2.bore:run,BRANCH_OUT:comp.bp?.bore>0?comp.bp.bore:null,ORIGIN:run??comp.coordBore??null};
+  const baselines={EP1:run,EP2:comp.ep2?.bore>0?comp.ep2.bore:run,BRANCH_OUT:comp.bp?.bore>0?comp.bp.bore:null,CP:block.type==='OLET'?run:null,ORIGIN:run??comp.coordBore??null};
   for(const [role,port] of Object.entries(ports))port.effectiveBoreMm=baselines[role];
   for(const [role,port] of Object.entries(ports))if(port.unknown)comp.warnings.push('Unrecognized PCF '+role+' bore/end token retained: '+port.suffix.join(' '));
   comp.portFields=ports;
   comp.extraLines = extraLines;
+  // Unsupported geometries are source-only records, not plausible but false physical objects.
+  const multiBranch=block.type==='CROSS'||block.lines.slice(1).some(line=>additionalBranch.test(line.trim()));
+  if (block.sourceOnly||block.type==='TEE-SET-ON'||centreRows.length>1||multiBranch) {
+    const reason=block.type+' retained as ordered PCF source; physical geometry, connectivity and quantities are not evaluated'+(multiBranch?' (four-port or multi-branch physical topology is unsupported)':'');
+    if(multiBranch){
+      comp.sourcePortRows=heldBranchPortRows(block,units);
+      const counts=new Map();
+      for(const row of comp.sourcePortRows){counts.set(row.role,(counts.get(row.role)||0)+1);if(row.status==='UNRESOLVED')comp.warnings.push(block.type+' unresolved '+row.role+' source port; original row retained');}
+      for(const [role,count] of counts)if(count>1)comp.warnings.push(block.type+' duplicate '+role+' source rows retained; physical interpretation held');
+      if(block.type==='CROSS')for(const role of ['EP1','EP2','BRANCH1','BRANCH2'])if(!counts.has(role))comp.warnings.push('CROSS missing '+role+' source port; physical interpretation held');
+    }
+    const attributes={'ENGINEERING-WARNING':reason};
+    for(const key of ['ENGINEERING-ID','PIPELINE-REFERENCE']){
+      if(Object.hasOwn(comp.attributes,key))attributes[key]=comp.attributes[key];
+    }
+    Object.assign(comp,{type:'PCF_SOURCE_RECORD',ep1:null,ep2:null,cp:null,bp:null,coOrds:null,bore:null,portFields:{},extraLines:[],attributes,heldSource:true});
+    comp.warnings.push(reason);
+  }
   return comp;
 }
 
@@ -165,7 +204,7 @@ export function normalizePcfModel(parsed, log) {
     const comp = normalizeBlock(block, log, idx, parsed.document?.units);
     if (!comp)return;
     // Source order and header-inherited keys let the exporter rebuild the original document.
-    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(Object.keys(comp.portFields).length?{portFields:comp.portFields}:{}),...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'?{verbatim:block.lines}:{}),...(idx===0?{document:parsed.document}:{})};
+    if(parsed.document)comp.pcf={index:idx,inherited:block.inherited||{},...(Object.keys(comp.portFields).length?{portFields:comp.portFields}:{}),...(comp.extraLines.length?{extraLines:comp.extraLines}:{}),...(comp.coordBore!==undefined?{coordBore:comp.coordBore}:{}),...(comp.type==='MESSAGE-SQUARE'||comp.heldSource?{verbatim:block.lines}:{}),...(comp.heldSource?{sourceOnly:true,sourceType:block.type}:{}),...(comp.sourcePortRows?{sourcePortRows:comp.sourcePortRows}:{}),...(idx===0?{document:parsed.document}:{})};
     const requested=String(comp.attributes['ENGINEERING-ID']||comp.id);
     let id=requested;
     if(['__proto__','constructor','prototype'].includes(id)||usedIds.has(id)){
@@ -173,6 +212,7 @@ export function normalizePcfModel(parsed, log) {
       comp.warnings.push('Duplicate or reserved engineering ID retained as source attribute: '+requested);
     }
     usedIds.add(id);comp.id=id;components.push(comp);
+    for(const warning of comp.warnings)log?.warn?.('PCF_COMPONENT',{componentId:id,message:warning});
   });
 
   // Post-process MESSAGE-SQUARE: assign squarePos from the next real component's ep1

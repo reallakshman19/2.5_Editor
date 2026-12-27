@@ -6,6 +6,7 @@
  */
 
 const CAPABILITY_MATRIX = {
+  PCF_SOURCE_RECORD: {canMove:false,canDelete:false,canStretch:false,canExtend:false,canExportDXF:false,canExportGLB:false},
   LINE: {
     canMove: true, canDelete: true, canStretch: true, canExtend: true,
     canExportDXF: true, canExportGLB: true

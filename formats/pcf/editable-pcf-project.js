@@ -83,3 +83,9 @@ export function readEditablePcfProject(text,graph,sourceName='PCF Import'){
   return {project,warnings};
  }catch(error){return {project:null,warnings:[error.message+'; native PCF remains a read-only reference.']};}
 }
+
+// Report preserved-but-unmodelled source consistently on initial import and native restore.
+export function pcfSourceHoldWarnings(components=[],warnings=[]){
+ const held=components.filter(c=>c.metadata?.pcf?.sourceOnly).length;
+ return [...warnings,...(held?[held+' PCF source-only record(s) retained; geometry, connectivity and quantities not evaluated. See Check / Diagnostics.']:[])];
+}

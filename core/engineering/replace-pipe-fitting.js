@@ -8,7 +8,8 @@ import {closeFittingInlet} from './blind-closure.js';
 import {uid} from '../../editor/route-engine-utils.js';
 const types=new Set(['VALVE','FLANGE','TEE','REDUCER']);
 const dimensional=new Set([...PHYSICAL_DIMENSION_FIELDS,'odMm','OD_MM','OUTSIDE-DIAMETER','length','branchLength','branchCenterToEnd','branchSize','reducerAxis','eccentricFacing','eccentricDirection','smallSchedule','catalogueFieldSources','fittingRadialReference','flangeBoltClockDeg','flangeMatingFace','valveProfile','valveSections','valveTrimSections','valveSectionClockDeg','dryMassKg','subtype','facing','endType','matchKey','provenance','catalogueRecordId','catalogueSource','datasetVersion','revision','rating','schedule','size','weight','angle','standard','centerToEnd','tangentLength','runCenterToEnd','runSize','radiusType','boreType','catalogueNominalNps','catalogueNominalDn','catalogueOverrides']);
-const clear=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!dimensional.has(k)&&k!=='custom'));
+const staleCatalogueKey=k=>/^CATALOGUE-/.test(k)||k==='ENGINEERING-ORIGINAL-CATALOGUE-ID'||k==='catalogueWeightKgPerM';
+const clear=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>!dimensional.has(k)&&!staleCatalogueKey(k)&&k!=='custom'));
 /** A record without the sizes and dimensions of its old catalogue part. */
 export const withoutDimensions=o=>cleaned(o);
 const cleaned=o=>({...clear(o),...(o?.custom?{custom:clear(o.custom)}:{})});
