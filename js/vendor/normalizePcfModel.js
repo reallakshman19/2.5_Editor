@@ -186,7 +186,11 @@ function normalizeBlock(block, log, idx, units) {
       for(const [role,count] of counts)if(count>1)comp.warnings.push(block.type+' duplicate '+role+' source rows retained; physical interpretation held');
       if(block.type==='CROSS')for(const role of ['EP1','EP2','BRANCH1','BRANCH2'])if(!counts.has(role))comp.warnings.push('CROSS missing '+role+' source port; physical interpretation held');
     }
-    Object.assign(comp,{type:'PCF_SOURCE_RECORD',ep1:null,ep2:null,cp:null,bp:null,coOrds:null,bore:null,portFields:{},extraLines:[],attributes:{'ENGINEERING-WARNING':reason},heldSource:true});
+    const attributes={'ENGINEERING-WARNING':reason};
+    for(const key of ['ENGINEERING-ID','PIPELINE-REFERENCE']){
+      if(Object.hasOwn(comp.attributes,key))attributes[key]=comp.attributes[key];
+    }
+    Object.assign(comp,{type:'PCF_SOURCE_RECORD',ep1:null,ep2:null,cp:null,bp:null,coOrds:null,bore:null,portFields:{},extraLines:[],attributes,heldSource:true});
     comp.warnings.push(reason);
   }
   return comp;

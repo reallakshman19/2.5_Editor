@@ -8,6 +8,7 @@ const header='ISOGEN-FILES\nUNITS-BORE MM\nUNITS-CO-ORDS MM\nUNITS-WEIGHT KGS\nP
 const tee='TEE-SET-ON\n    CENTRE-POINT 500 0 0 100\n    BRANCH1-POINT 500 500 0 50 BW\n    SKEY TESO\n';
 const pipe='PIPE\n    END-POINT 0 0 0 100\n    END-POINT 1000 0 0 100\n';
 const bend='BEND\n    END-POINT -500 0 0 100\n    END-POINT 0 500 500 100\n    CENTRE-POINT 0 0 0\n    CENTRE-POINT 0 500 0\n    SKEY BMFL\n';
+const placement='FUTURE-SUPPORT\n    CO-ORDS 1 2 3 100\n    SKEY HELD\n    ENGINEERING-ID held-placement\n';
 const cross=(branch2='0 -100 0 80 BW')=>'CROSS\n    END-POINT -150 0 0 100 BW\n    END-POINT 150 0 0 100 BW\n    CENTRE-POINT 0 0 0\n    BRANCH1-POINT 0 100 0 80 BW\n'+(branch2===null?'':'    BRANCH2-POINT '+branch2+'\n')+'    SKEY CRBW\n';
 const crossCases=[
  ['cross-only',cross(),cross(),header,{pointMm:{x:0,y:-100,z:0},nominalBoreMm:80,endTokens:['BW']}],
@@ -28,11 +29,12 @@ async function download(page,menu,button){
  return readFile(await d.path());
 }
 try{
- for(const [name,body,raw,fileHeader=header,expected] of [['tee-only',tee,tee],['tee-before',tee+pipe,tee],['tee-after',pipe+tee,tee],['two-centres',bend,bend],['distinct-centres',bend.replace('CENTRE-POINT 0 0 0','CENTRE-POINT -100 0 0'),bend.replace('CENTRE-POINT 0 0 0','CENTRE-POINT -100 0 0')],['unknown-only',tee.replace('TEE-SET-ON','FUTURE-FITTING'),tee.replace('TEE-SET-ON','FUTURE-FITTING')],...crossCases]){
+ for(const [name,body,raw,fileHeader=header,expected] of [['tee-only',tee,tee],['tee-before',tee+pipe,tee],['tee-after',pipe+tee,tee],['two-centres',bend,bend],['distinct-centres',bend.replace('CENTRE-POINT 0 0 0','CENTRE-POINT -100 0 0'),bend.replace('CENTRE-POINT 0 0 0','CENTRE-POINT -100 0 0')],['unknown-only',tee.replace('TEE-SET-ON','FUTURE-FITTING'),tee.replace('TEE-SET-ON','FUTURE-FITTING')],['unknown-placement',placement+pipe,placement],...crossCases]){
   const {page,context,errors}=await openEditor(browser,site.url);await open(page,name+'.pcf',fileHeader+body);
-  const actual=await page.evaluate(()=>{const g=window.__viewerShell.getRouteEngine().getState().model.reference.graph;return Object.values(g.components).map(c=>({type:c.type,diagnostics:c.diagnostics,anchorIds:c.anchorIds,source:c.derived?.pcfSource,attributes:c.attributes}));});
+  const actual=await page.evaluate(()=>{const g=window.__viewerShell.getRouteEngine().getState().model.reference.graph;return Object.values(g.components).map(c=>({id:c.id,type:c.type,diagnostics:c.diagnostics,anchorIds:c.anchorIds,source:c.derived?.pcfSource,attributes:c.attributes}));});
   const held=actual.filter(c=>c.type==='PCF_SOURCE_RECORD');assert.equal(held.length,1);assert.equal(held[0].anchorIds.length,0);assert.ok(held[0].diagnostics.some(x=>x.includes('not evaluated')));
-  for(const c of actual.filter(x=>x.type==='PIPE'))assert.ok(!['TESO','CRBW'].includes(c.attributes.SKEY));
+  for(const c of actual.filter(x=>x.type==='PIPE'))assert.ok(!['TESO','CRBW','HELD'].includes(c.attributes.SKEY));
+  if(name==='unknown-placement'){assert.equal(held[0].id,'held-placement');assert.equal(held[0].attributes['PIPELINE-REFERENCE'],'P1');}
   if(expected){const rows=held[0].source.sourcePortRows;assert.deepEqual(rows.map(x=>x.role),['EP1','EP2','BRANCH1','BRANCH2']);for(const [k,v] of Object.entries(expected))assert.deepEqual(rows[3][k],v);assert.ok(held[0].diagnostics.some(x=>x.includes('four-port')));}
   const pcf=await download(page,'Export','#hifi-btn-export-pcf');assert.ok(pcf.toString().includes(raw));await writeFile(out+'/'+name+'.pcf',pcf);
   const native=await download(page,'File','#hifi-btn-project-save');await writeFile(out+'/'+name+'.solidplan',native);

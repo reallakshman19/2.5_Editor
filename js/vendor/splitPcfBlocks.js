@@ -20,7 +20,22 @@ export const PCF_BLOCK_TYPES = new Set([
 // Records that are not components. They belong to the document and end the component before them.
 const SECTION = /^(?:CONTINUATION|MATERIALS|END-CONNECTION-[A-Z-]+|END-POSITION-[A-Z-]+)$/;
 const KEYWORD = /^[A-Z][A-Z0-9-]*$/;
+const PORT_GEOMETRY_ROW = /^\s*(?:END-POINT|CENTRE-POINT|BRANCH[1-9]\d*-POINT)(?:\s|$)/;
+const PLACEMENT_ROW = /^\s*CO-ORDS(?:\s|$)/;
+const PART_ATTRIBUTE_ROW = /^\s*(?:SKEY|ITEM-CODE|MATERIAL-IDENTIFIER)(?:\s|$)/;
 const indentOf = line => line.length - line.trimStart().length;
+
+function hasIndentedComponentData(lines, start, indent) {
+  let placement = false, partAttribute = false;
+  for (let i = start; i < lines.length && indentOf(lines[i]) > indent; i++) {
+    const line = lines[i];
+    if (PORT_GEOMETRY_ROW.test(line)) return true;
+    placement ||= PLACEMENT_ROW.test(line);
+    partAttribute ||= PART_ATTRIBUTE_ROW.test(line);
+  }
+  // Placement-only rows also describe drawing annotations.
+  return placement && partAttribute;
+}
 
 function readAttribute(line) {
   // Normal keys AND angle-bracket keys, e.g. "PIPELINE-REFERENCE  P1" and "<SUPPORT_NAME>  RST-001"
@@ -66,8 +81,8 @@ export function splitPcfDocument(text, log) {
     // component, even before the first known block. Do not inherit its SKEY or
     // other component fields into the next unrelated pipe.
     const sourceOnly=!PCF_BLOCK_TYPES.has(token)&&state!=='materials'&&alone&&KEYWORD.test(token)
-      &&(state==='header'||indent<=scopeIndent)&&!SECTION.test(token)&&token!=='ISOGEN-FILES'
-      &&(()=>{for(let j=lineIndex+1;j<lines.length&&indentOf(lines[j])>indent;j++)if(/^\s*(?:END-POINT|CENTRE-POINT|BRANCH1-POINT)(?:\s|$)/.test(lines[j]))return true;return false;})();
+      &&(state==='header'||indent<=scopeIndent)&&!SECTION.test(token)&&!isPcfDocumentAttribute(token)&&token!=='PIPELINE-REFERENCE'
+      &&hasIndentedComponentData(lines,lineIndex+1,indent);
     if (sourceOnly||(state === 'materials' ? PCF_BLOCK_TYPES.has(token) && alone && indent <= scopeIndent : PCF_BLOCK_TYPES.has(token))) {
       const inherited = inheritable(pipelineAttrs);
       scope = { type: token, lines: [line], rawAttrs: { ...inherited }, inherited, ...(sourceOnly?{sourceOnly:true}:{}) };

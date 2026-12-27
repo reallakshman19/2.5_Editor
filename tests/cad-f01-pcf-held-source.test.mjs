@@ -12,6 +12,19 @@ function read(source){const warnings=[];const components=parsePcf(source,{info()
 const compare=(src,block)=>{const parsed=read(src),held=parsed.components.filter(c=>c.type==='PCF_SOURCE_RECORD');assert.equal(held.length,1);assert.ok(held[0].metadata.warnings.some(w=>w.includes('not evaluated')));assert.equal(held[0].geometry.ep1,null);assert.equal(held[0].geometry.cp,null);const r=[...inventoryOccurrenceRows(held,'source')][0];assert.ok(r.unresolved);assert.ok(QUANTITY_FIELDS.every(k=>r[k]===null));const out=writeEngineeringPcf(JSON.parse(JSON.stringify(parsed.graph)));assert.ok(out.text.includes(block));assert.ok(out.warnings.some(w=>w.includes('no physical geometry')));assert.equal(read(out.text).components.filter(c=>c.type==='PCF_SOURCE_RECORD').length,1);return {parsed,out};};
 for(const [name,src] of [['first',tee+pipe],['last',pipe+tee],['only',tee]])test('TEE-SET-ON '+name+' retained verbatim, no false quantity or SKEY leak',()=>{const {parsed}=compare(header+src,tee);for(const c of parsed.components.filter(x=>x.type==='PIPE'))assert.notEqual(c.attributes.SKEY,'TESO');});
 test('unrecognized geometric record first or alone stays source-only',()=>{const unknown=tee.replace('TEE-SET-ON','FUTURE-FITTING');compare(header+unknown+pipe,unknown);compare(header+unknown,unknown);});
+test('unknown placement and additional-branch records keep their source identity and pipeline',()=>{
+ for(const [id,geometry] of [['held-placement','CO-ORDS 1 2 3 100'],['held-branch','BRANCH2-POINT 0 -100 0 80 BW']]){
+  const block='FUTURE-FITTING\n    '+geometry+'\n    SKEY HELD\n    ENGINEERING-ID '+id+'\n';
+  const {parsed,out}=compare(header+block+pipe,block);
+  for(const components of [parsed.components,read(out.text).components]){
+   const held=components.find(c=>c.type==='PCF_SOURCE_RECORD'),next=components.find(c=>c.type==='PIPE');
+   assert.equal(held.id,id);
+   assert.equal(held.attributes['PIPELINE-REFERENCE'],'P1');
+   assert.equal(next.attributes.SKEY,undefined);
+   assert.equal(next.attributes['PIPELINE-REFERENCE'],'P1');
+  }
+ }
+});
 test('isolated OLET centre nominal bore and branch suffix survive roundtrip',()=>{const source=header.replace('UNITS-BORE MM','UNITS-BORE INCH')+'OLET\n    CENTRE-POINT 1000 0 0 6\n    BRANCH1-POINT 1000 500 0 2BW\n';const a=read(source);assert.equal(a.components[0].geometry.bore,150);assert.equal(a.components[0].geometry.branchBore,50);const out=writeEngineeringPcf(a.graph);assert.match(out.text,/CENTRE-POINT 1000 0 0 6/);assert.match(out.text,/BRANCH1-POINT 1000 500 0 2BW/);assert.equal(read(out.text).components[0].geometry.bore,150);});
 test('two distinct ordered CENTRE-POINT variants cannot collapse; one-center BEND stays physical',()=>{const bend=x=>'BEND\n    END-POINT -500 0 0 100\n    END-POINT 0 500 500 100\n    CENTRE-POINT '+x+' 0 0\n    CENTRE-POINT 0 500 0\n    SKEY BMFL\n';const a=compare(header+bend(0),bend(0)),b=compare(header+bend(-100),bend(-100));assert.notEqual(a.out.text,b.out.text);const single='BEND\n    END-POINT -500 0 0 100\n    END-POINT 0 500 0 100\n    CENTRE-POINT 0 0 0\n';const s=read(header+single);assert.equal(s.components[0].type,'BEND');assert.deepEqual(s.components[0].geometry.cp,{x:0,y:0,z:0});assert.ok(writeEngineeringPcf(s.graph).text.includes('CENTRE-POINT 0 0 0'));});
 const cross=(branch2='0 -100 0 80 BW')=>'CROSS\n    END-POINT -150 0 0 100 BW\n    END-POINT 150 0 0 100 BW\n    CENTRE-POINT 0 0 0\n    BRANCH1-POINT 0 100 0 80 BW\n'+(branch2===null?'':'    BRANCH2-POINT '+branch2+'\n')+'    SKEY CRBW\n';
