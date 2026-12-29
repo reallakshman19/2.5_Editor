@@ -567,10 +567,7 @@ export function initViewerTab() {
       setComponents,
       getDomain,
       getRouteEngine,
-      getCadCoordinator: () => _cad,
-      getCatalogueResolver: () => _masterDbResolver,
-      getSelection: () => sharedSelection.read(),
-      select: (ids) => applySharedSelection(ids, ids.at(-1)),
+      getCadCoordinator: () => _cad, getCatalogueResolver: () => _masterDbResolver, getSelection: () => sharedSelection.read(), select: (ids) => applySharedSelection(ids, ids.at(-1)),
       setStatus: (tone, text) => setViewerStatus(text, tone),
       refreshModel: () => refreshScene('macro-terminal', { sourceName: 'macro-terminal', sourceType: 'macro' }),
     });

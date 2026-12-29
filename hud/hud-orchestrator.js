@@ -15,9 +15,10 @@ import { createHudOverlay } from './hud-overlay.js';
 import { installHudKeyboard } from './hud-keyboard.js';
 import { computePreviewPoint, getActiveRouteAnchor, commitLineDraft } from './hud-line-draw.js';
 import { parseTypedPoint, parseTypedStep } from './hud-typed-point.js';
+import { createGuideDrawing } from './guide-drawing.js';
 import { buildRepeatLineDraft, safeResolveLineDraftPreview, updateLineDraftField } from './hud-line-professional.js';
 import { addPolylineAbsolutePoint, addPolylineSegment, closePolylineDraft, createPolylineDraft, undoPolylineSegment, updatePolylineDraftField } from './hud-polyline-professional.js';
-import { addSplineAbsolutePoint, addSplinePoint, clearSplineDraft, createSplineDraft, finishSplineDraftPayload, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
+import { addSplinePoint, clearSplineDraft, createSplineDraft, setSplinePreviewPoint, undoSplinePoint, updateSplineDraftField } from './hud-spline-professional.js';
 import { getInsertDefaults, resolveInsertContext, commitInsertDraft, buildInsertPayload, editInsertionField } from './hud-component-insert.js';
 import { CadSnapController } from '../js/renderer/cad-snap-controller.js';
 import { resolveRouteBreakPlacement } from './route-break-placement.js';
@@ -250,18 +251,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
 
   const pipeDrawing = createPipeDrawing({container,shellApi,store,pipeSnaps,snapController,snapOptions,patchDraft,
     getGeneration:()=>lineGeneration,isCadActive:()=>_isCadActive?.(),commitLine:commitCurrentLine,trace:emitHudTrace});
-  const finishSpline = async () => {
-      const state = store.getState(); if (state.mode !== 'spline-draw') return;
-      const payload = finishSplineDraftPayload(state.draft || {});
-      if (!payload.ok) { store.patch({ errors: payload.errors || [] }); emitHudTrace('SPLINE_COMMIT_FAIL', { errors: payload.errors || [] }, false); return; }
-      try {
-        const engine=shellApi.getRouteEngine?.(),meta={source:'hud-spline',pipelineRef:payload.pipelineRef||undefined};
-        if(engine.executeAsync){if(!await engine.executeAsync(createCommand(CommandTypes.GUIDE_CREATE,{id:uid('guide'),points:payload.points,guideType:payload.guideType},meta),{isCurrent:()=>store.getState().mode==='spline-draw'&&store.getState().draft===state.draft&&shellApi.getRouteEngine?.()===engine&&!_isCadActive?.()}))return;}
-        else engine.createGuide(payload.points,payload.guideType,meta);
-        store.patch({ mode: 'idle', draft: null, draftPoints: [], currentPreviewPoint: null, errors: [] });
-        emitHudTrace('SPLINE_COMMIT', { points: payload.points.length, guideType: payload.guideType }, true);
-      } catch (err) { store.patch({ errors: [errMsg(err)] }); emitHudTrace('SPLINE_COMMIT_FAIL', { message: errMsg(err) }, false); }
-    };
+  const {add: addGuidePoint, finish: finishGuide, finishSpline, modes: GUIDE_MODES} = createGuideDrawing({store, shellApi, patchDraft, isCadActive: () => _isCadActive?.(), ownsPoints: state => Boolean(pathOwner(state)), commit: commitConic, trace: emitHudTrace});
   const overlay = createHudOverlay(container, {
     open: () => (_isCadActive?.() && _cadBridge ? _cadBridge.sync({ forceOpen: true }) : store.patch({ visible: true, errors: [] })),
     hide: () => (_isCadActive?.() && _cadBridge ? _cadBridge.sync({ forceHide: true }) : (cancelHud(),store.patch({visible:false}))),
@@ -396,16 +386,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     autoTee: () => commitAuto('autoTeeRoute', 'hud-kb-auto-tee', 'AUTO_TEE_COMMIT', 'hud-kb-auto-tee'),
   });
 
-  const GUIDE_MODES = new Set(['spline-draw', 'circle-draw', 'arc-draw', 'planar-guide']);
   /** The second click of a double click is no new point. */
   const repeats = ev => ev.detail > 1 && Boolean(store.getState().draftPoints?.length);
-  /** The next point of a guide, clicked or typed. The last one makes it. */
-  const addGuidePoint = async (state, point) => {
-    if (state.mode === 'spline-draw') { const draft = addSplineAbsolutePoint(state.draft || {}, point); patchDraft(draft); emitHudTrace('SPLINE_POINT_ADDED', { points: draft.points?.length || 0 }, !(draft.errors || []).length); return !(draft.errors || []).length; }
-    const type = state.mode === 'circle-draw' ? 'CIRCLE' : state.mode === 'arc-draw' ? 'ARC' : state.guideType, points = [...(state.draftPoints || []), point];
-    if (type === 'POLYLINE' || points.length < (['ARC', 'ELLIPSE'].includes(type) ? 3 : 2)) { store.patch({ draftPoints: points, currentPreviewPoint: point, errors: [] }); emitHudTrace(type + '_POINT_SET', { point, points: points.length }); return true; }
-    try { return await commitConic(state, type, points); } catch (err) { store.patch({ errors: [errMsg(err)] }); return false; }
-  };
 
   let breakEpoch=0;
   const onPointerClick = async (ev) => {
@@ -548,13 +530,6 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     if (Math.hypot(p.x - anchor.x, p.y - anchor.y, p.z - anchor.z) <= 1) { store.patch({ errors: ['Point is the current anchor; enter a different point'] }); return { ok: false, error: 'same point' }; }
     store.patch({ draft: { ...(state.draft || {}), commandText: `${p.x},${p.y},${p.z}`, anchorPoint: anchor }, notice: `Point accepted (${label})` });
     return commitCurrentLine('LINE_COMMIT_TYPED').then(() => ({ ok: true, mode: 'line-point', point: p }));
-  };
-  /** Enter ends a spline and a row of guide lines. */
-  const finishGuide = async () => {
-    const state = store.getState();
-    if (state.mode === 'spline-draw') { await finishSpline(); return store.getState().mode === 'idle'; }
-    if (state.mode !== 'planar-guide' || state.guideType !== 'POLYLINE' || pathOwner(state)) return false;
-    try { return Boolean(await commitConic(state, 'POLYLINE', state.draftPoints)); } catch (e) { store.patch({ errors: [errMsg(e)] }); return false; }
   };
   const api = {
     submitTypedPoint,finishPath,finishGuide,finishPipeRun:async()=>{await pipeDrawing.finishPolyline();return store.getState().mode==='idle';},

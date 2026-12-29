@@ -7,7 +7,18 @@ import {compare,modelState} from './site/smart-2d-tools-state.mjs';
 import {newEngine} from './designer/models.mjs';
 import {loadCatalogue} from './designer/catalogue.mjs';
 import {executeMacroAsync,executeMacro} from '../macro/macro-engine.js';
+import {serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
 const {resolver}=await loadCatalogue();
+const PIPING=['PIPE','ELBOW','TEE','REDUCER','VALVE','FLANGE','GASKET','SUPPORT'];
+/** The files made from a model have the same pipe length and the same parts as the model itself. */
+function exportsAgree(model,state){
+ const pcf=serializeEngineeringExport('pcf',{model}).text;let mm=0;
+ for(const block of pcf.split(/\n(?=\S)/))if(/^PIPE\s*$/m.test(block.split('\n')[0])){const [a,b]=[...block.matchAll(/^\s+END-POINT\s+(\S+)\s+(\S+)\s+(\S+)/gm)].map(m=>m.slice(1,4).map(Number));mm+=Math.hypot(...a.map((v,i)=>v-b[i]));}
+ assert.ok(Math.abs(mm-state.pipeMm)<.1,'PCF has '+mm+' mm of pipe, the model '+state.pipeMm);
+ const uxml=serializeEngineeringExport('uxml',{model}).text,components=uxml.slice(uxml.indexOf('<Components>'),uxml.indexOf('</Components>'));
+ for(const t of PIPING)assert.equal(components.split('&quot;normalizedType&quot;:&quot;'+t+'&quot;').length-1,state.count(t),t+' in the UXML');
+ assert.match(serializeEngineeringExport('dxf',{model}).text,/ENTITIES[\s\S]*EOF/);
+}
 function open(setup={}){
  const engine=newEngine(),model={routes:[],components:[],guides:[],...(typeof setup==='function'?setup():structuredClone(setup))};engine.replaceProject({model,selection:{ids:[]}});
  const ctx={defaultOD:168.3,defaultMat:'CS',workingOrigin:{x:0,y:0,z:0},lastPoint:null,lastEntities:[],picked:[],getComponents:()=>engine.getDerivedComponents(),getDomain:()=>null,getRouteEngine:()=>engine,getCadCoordinator:()=>null,getCatalogueResolver:()=>resolver,getSelection(){return this.picked;},select(ids){this.picked=ids;},fit(){}};ctx.getSelection=()=>ctx.picked;
@@ -18,6 +29,7 @@ for(const c of CASES.filter(c=>c.macro))test('macro '+c.tool+': '+c.name,async()
  for(const line of c.macro){const r=await executeMacroAsync(line,ctx);said+=[r?.message,...(r?.lines||[])].join(' ')+' ';}
  const after=state();if(typeof c.want==='function')c.want(after,{tol:.02,before});else compare(c.want===SAME?before.list:c.want,after.list,.02,'the model');
  if(c.macroSays)assert.match(said,c.macroSays);if(c.macroPicked)assert.equal(ctx.picked.length,c.macroPicked,'picked parts');
+ exportsAgree(engine.getState().model,after);
  const steps=c.macroSteps??c.steps??1;if(steps){
   for(let i=0;i<steps;i++)await executeMacroAsync('UNDO',ctx);compare(before.list,state().list,.01,'after UNDO');
   for(let i=0;i<steps;i++)await executeMacroAsync('REDO',ctx);compare(after.list,state().list,.01,'after REDO');
