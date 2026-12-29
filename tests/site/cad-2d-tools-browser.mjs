@@ -70,7 +70,7 @@ class Hand extends Person{
  idle(){return this.page.waitForTimeout(700);}
  says(want){return this.until(()=>this.page.evaluate(()=>document.getElementById('hifi-status-text').textContent),t=>want.test(t),'a message like '+want,3000);}
  selected(n){return this.until(()=>this.page.evaluate(()=>window.__cadSession.selectionManager.getIds().length),c=>c===n,n+' picked objects',3000);}
- hidden(names){return this.until(()=>this.page.evaluate(()=>[...window.__cadSession.document.layers.values()].filter(l=>l.off||l.frozen).map(l=>l.name)),l=>JSON.stringify(l)===JSON.stringify(names),'hidden layers '+names,3000);}
+ hidden(names){return this.until(()=>this.page.evaluate(()=>window.__cadSession.document.getAllLayers().filter(l=>l.off||l.frozen).map(l=>l.name)),l=>JSON.stringify(l)===JSON.stringify(names),'hidden layers '+names,3000);}
  shown(sel,want){return this.until(()=>this.page.evaluate(s=>[...document.querySelectorAll(s)].some(e=>e.checkVisibility()),sel),v=>v===want,sel+' on the screen',4000);}
  aid(name,want){return this.until(()=>this.page.evaluate(n=>window.__cadCoordinator.getSnapController()[n],name),v=>v===want,name+' '+want,3000);}
  on(sel){return this.page.evaluate(s=>{const e=document.querySelector(s),b=e?.getBoundingClientRect();return e?.getAttribute('aria-expanded')+'/'+Boolean(e?.closest('.collapsed'))+'/'+Math.round(b?.x);},sel);}
@@ -78,7 +78,7 @@ class Hand extends Person{
  async until(look,ok,what,limit=8000){if(typeof ok==='string')[ok,what]=[Boolean,ok];const t=Date.now();for(;;){const v=await look();if(ok(v)!==false&&(ok(v)===undefined||ok(v)))return v;if(Date.now()-t>limit)throw Error('Waited for '+what+'. Last seen: '+JSON.stringify(v)?.slice(0,200));await this.page.waitForTimeout(60);}}
 }
 /** Shows or hides the macro terminal with its own button. */
-const tray=async(page,open)=>{if(await page.evaluate(()=>document.getElementById('hifi-macro-tray').classList.contains('open'))===open)return;await page.locator('#hifi-btn-macro-toggle').click();await page.waitForFunction(o=>(document.getElementById('macro-input')?.checkVisibility()??false)===o,open);await page.waitForTimeout(150);};
+const tray=async(page,open)=>{if(await page.evaluate(()=>document.getElementById('hifi-macro-tray').classList.contains('open'))!==open){await page.locator('#hifi-btn-macro-toggle').click();await page.waitForTimeout(350);}if(open)await page.locator('#macro-input').waitFor();};
 const macroLine=async(page,line,ids)=>{
  const text=line.replace(/\$(\d+)/g,(_,n)=>ids[n-1]),before=await page.evaluate(()=>document.getElementById('macro-output').childElementCount);
  await page.fill('#macro-input',text);await page.press('#macro-input','Enter');
