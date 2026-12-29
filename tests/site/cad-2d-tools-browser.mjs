@@ -66,7 +66,10 @@ class Hand extends Person{
  async choose(label,value,button){const d=this.page.locator('dialog[open]');await d.getByLabel(label).last().selectOption(value);await d.getByRole('button',{name:button}).click();await this.page.waitForTimeout(80);}
  async note(text){const box=this.page.locator('.cad-inline-data-input');await box.waitFor();await box.fill(text);await box.press('Enter');await this.settle();}
  async panel(name){await this.page.locator('.hud-overlay').getByRole('button',{name,exact:true}).first().click();await this.page.waitForTimeout(150);await this.settle();}
- async wheel(d){const p=await this.at(200,80);await this.page.mouse.move(p.x,p.y);await this.page.mouse.wheel(0,d);await this.page.waitForTimeout(250);}
+ /** Waits until the drawing stands still on the screen: a slow computer still moves it when the next step comes. */
+ async still(limit=6000){const look=async()=>JSON.stringify([await this.at(0,0),await this.at(400,100)].map(p=>[Math.round(p.x*10),Math.round(p.y*10)]));let last=await look(),same=0;for(const t=Date.now();same<3&&Date.now()-t<limit;){await this.page.waitForTimeout(70);const now=await look();same=now===last?same+1:0;last=now;}}
+ async fit(){await this.still();await this.type('FIT');await this.says(/View fitted/);await this.still();await this.wheel(120);await this.wheel(120);}
+ async wheel(d){const p=await this.at(200,80),before=await this.unit();await this.page.mouse.move(p.x,p.y);await this.page.mouse.wheel(0,d);await this.until(()=>this.unit(),u=>Math.abs(u/before-1)>.005,'the wheel to zoom',4000);await this.still();}
  idle(){return this.page.waitForTimeout(700);}
  says(want){return this.until(()=>this.page.evaluate(()=>document.getElementById('hifi-status-text').textContent),t=>want.test(t),'a message like '+want,3000);}
  selected(n){return this.until(()=>this.page.evaluate(()=>window.__cadSession.selectionManager.getIds().length),c=>c===n,n+' picked objects',3000);}
@@ -94,7 +97,7 @@ const wants=(c,state,before,tol)=>{if(typeof c.want==='function')c.want(state,{t
 
 async function onScreen(t,c){
  const {page}=t,row={};t.toolId=c.tool;
- await setUp(page,c);await tray(page,false);if(c.fit){await t.type('FIT');await t.wheel(120);await t.wheel(120);}
+ await setUp(page,c);await tray(page,false);if(c.fit)await t.fit();
  const before=await read(page),tol=c.exact?1e-6:1.6*await t.unit();
  await c.screen(t);await page.keyboard.press('Escape');await page.keyboard.press('Escape');await t.settle();
  const done=await read(page);if(shots&&c.shot!==false)await page.screenshot({path:`${shots}/${c.tool}-${c.name.replace(/\W+/g,'-')}.png`});
