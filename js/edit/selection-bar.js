@@ -159,7 +159,7 @@ export function createSelectionBar(options){
  for(const [t,n,f] of listeners)t.addEventListener(n,f,true);const offKeys=[onKey(keys),onKey(letGo,{late:true})];
  let moving=false;const follow=()=>{clicked=null;if(moving||!subject)return;moving=true;requestAnimationFrame(()=>{moving=false;if(!destroyed&&subject&&!view.hidden())place();});};
  renderer._controls.addEventListener('change',follow);const resized=new ResizeObserver(follow);resized.observe(host);
- return {refresh:later,open,change(kind){
+ return {refresh:later,open,can:kind=>Boolean(live()&&subject?.can[kind]),change(kind){
    if(kind==='match'&&subject?.part.type==='GUIDE')return options.guideMatch?.();
    if(!changer.can(subject))return status(subject?'This works on pipes, fittings and steel':'Pick a part first','active');
    if(kind==='swap'&&!(subject.kind==='attachment'&&['VALVE','ELBOW'].includes(subject.part.type)))return status('Pick a valve or an elbow to swap','active');

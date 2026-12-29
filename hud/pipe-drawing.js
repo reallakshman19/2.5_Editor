@@ -20,16 +20,35 @@ export function createPipeDrawing({
     };
   };
 
+  /** On the axis that is locked with X, Y or Z, through the last point. */
+  const onAxis = (state, anchor, point) => {
+    const k = state.lockedAxis?.toLowerCase();
+    return k && anchor && point ? {x:anchor.x, y:anchor.y, z:anchor.z, [k]:point[k]} : point;
+  };
+  const offAxis = (state, anchor, port) => {
+    const p = onAxis(state, anchor, port?.point);
+    return Boolean(p) && Math.hypot(p.x-port.point.x, p.y-port.point.y, p.z-port.point.z) > 1e-6;
+  };
+
   function drawPipePoint(event, state, raw, anchor, port, precise) {
+    // The second click of a double click is no new point.
+    if (event.detail > 1 && anchor && !port) return;
+    if (offAxis(state, anchor, port)) port = null;
+    if (state.lockedAxis && anchor) precise = null;
     const snap = port ? {mode: 'END', point: port.point} : precise ? {mode: 'AXIS', point: precise} : snapController.resolveSnap(raw, anchor, snapOptions(event, state));
-    const point = snap?.point || raw;
+    const point = onAxis(state, anchor, snap?.point || raw);
     if (!point) return;
+    if (state.lockedAxis && anchor && Math.hypot(point.x-anchor.x, point.y-anchor.y, point.z-anchor.z) <= 1) {
+      store.patch({errors:['Locked to ' + state.lockedAxis + ', which this view shows end-on or without a length here. Type the length.']});
+      return;
+    }
     if (port) shellApi.renderer?.setSnapGlyph?.(snap);
     else shellApi.renderer?.clearSnapGlyph?.();
     if (state.mode === 'polyline-draw') {
       const starting = !state.draftPoints?.length;
       const draft = addPolylineAbsolutePoint(state.draft || {}, point, {exact: Boolean(port || precise)});
       patchDraft(draft);
+      if (!draft.errors?.length) store.patch({lockedAxis:null});
       trace('POLYLINE_POINT_ADDED', {points:draft.points?.length || 0, segments:draft.segments?.length || 0}, !(draft.errors || []).length);
       if (port && starting) pipeSnaps.remember(port);
       else if (port && !draft.errors?.length) void finishPolyline(port, state.draft);
@@ -118,9 +137,11 @@ export function createPipeDrawing({
 
   function move(event, state, point, anchor) {
     pipeSnaps.move(event, pipeScope(state, point, anchor), (port, precise) => {
+      if (offAxis(state, anchor, port)) port = null;
+      if (state.lockedAxis && anchor) precise = null;
       const snap = port ? {mode:'END', point:port.point, isObjectSnap:true} :
         precise ? {mode:'AXIS', point:precise} : snapController.resolveSnap(point, anchor, snapOptions(event,state));
-      const hit = snap?.point || point;
+      const hit = onAxis(state, anchor, snap?.point || point);
       if (snap?.isObjectSnap) shellApi.renderer?.setSnapGlyph?.(snap);
       else shellApi.renderer?.clearSnapGlyph?.();
       snapController.updateSnapbarUI(snap);

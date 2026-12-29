@@ -85,7 +85,7 @@ const steps=n=>Array.from({length:n});
 const wants=(c,state,before,tol)=>{if(typeof c.want==='function')c.want(state,{tol,before});else compare(c.want===SAME?before.list:c.want,state.list,tol,'wrong result');};
 async function onScreen(t,c){
  const {page}=t,row={},before=await t.state(),opening=await t.raw(),tol=c.exact?.01:2.2*await t.unit();
- await c.screen(t);await page.keyboard.press('Escape');await page.waitForTimeout(80);await page.keyboard.press('Escape');await t.settle();
+ await c.screen(t);t.before=await t.said().catch(()=>'');await page.keyboard.press('Escape');await page.waitForTimeout(80);await page.keyboard.press('Escape');await t.settle();
  const done=await t.state(),after=await t.raw();if(shots&&c.shot!==false)await page.screenshot({path:`${shots}/${c.tool}-${c.name.replace(/\W+/g,'-')}.png`});
  wants(c,done,before,tol);row.state=done;row.tol=tol;const n=c.steps??1;
  try{
@@ -120,7 +120,7 @@ async function byMacro(t,c,screen){
  for(const _ of steps(n)){await macroLine(page,'UNDO');await t.settle();}if(n)compare(before.list,(await t.state()).list,.01,'after macro UNDO');
  for(const _ of steps(n)){await macroLine(page,'REDO');await t.settle();}if(n)compare(state.list,(await t.state()).list,.01,'after macro REDO');
 }
-const attempt=async(run,c,name)=>{let t=null;try{t=await start(c,CASES.indexOf(c)+3);return {ok:true,value:await run(t),errors:t.errors};}catch(e){if(shots&&t)await t.page.screenshot({path:`${shots}/failed-${name}-${c.tool}-${c.name.replace(/\W+/g,'-')}.png`}).catch(()=>{});return {ok:false,error:String(e.message).split('\n')[0].slice(0,460),said:await t?.said().then(s=>s.replace(/\s+/g,' ').slice(0,300)).catch(()=>''),errors:t?.errors||[]};}finally{await t?.context.close().catch(()=>{});}};
+const attempt=async(run,c,name)=>{let t=null;try{t=await start(c,CASES.indexOf(c)+3);return {ok:true,value:await run(t),errors:t.errors};}catch(e){if(shots&&t)await t.page.screenshot({path:`${shots}/failed-${name}-${c.tool}-${c.name.replace(/\W+/g,'-')}.png`}).catch(()=>{});return {ok:false,error:String(e.message).split('\n')[0].slice(0,460),said:await Promise.resolve(t?.before||t?.said()).then(s=>(s||'').replace(/\s+/g,' ').slice(0,300)).catch(()=>''),errors:t?.errors||[]};}finally{await t?.context.close().catch(()=>{});}};
 
 const queue=CASES.filter((c,i)=>(!only||only.includes(c.tool))&&i%shares===share-1),results=[];
 await Promise.all(Array.from({length:Math.min(WORKERS,queue.length)},async()=>{

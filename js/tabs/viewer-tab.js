@@ -288,7 +288,7 @@ function buildViewerUiBindingsConfig() {
       return ensureCadWorkspace()?_cad.activateInsertTool(component):_hudApi?.showInsertMode?.(component);
     },
     onShowHudBlockMode: () => {if(ensureCadWorkspace())return _cad.activateBlockInsertTool();setViewerStatus('Open or create a native DXF drawing first','idle');return false;},
-    onActivateModifyTool:createViewerModifyAdapter({cad:_cad,hud:()=>_hudApi,model:()=>_routeEngine?.getState().model,selected:getSelectedComponent,open:openCommonGeometryEdit,deleteSelected:deleteSelectedRouteComponent,status:setViewerStatus}),
+    onActivateModifyTool:createViewerModifyAdapter({cad:_cad,hud:()=>_hudApi,model:()=>_routeEngine?.getState().model,selected:getSelectedComponent,open:openCommonGeometryEdit,openBar:(kind,otherwise)=>_selectionBar?_selectionBar.openOr(kind,otherwise):otherwise(),deleteSelected:deleteSelectedRouteComponent,status:setViewerStatus}),
     onActivateAnnotateTool: (tool) => ensureCadWorkspace()?_cad.activateAnnotateTool(tool):_sharedEdit?.open(getSelectedComponent(),'annotation-create',{kind:String(tool).toUpperCase()}),
     onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
     onToggleGridSnap: () => _cad.toggleGridSnap(),

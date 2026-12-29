@@ -10,6 +10,8 @@ export function lazySelectionBar(options){
  const first=e=>{if(e.type==='pointerup')clicked={x:e.clientX,y:e.clientY};if(bar)for(const n of ['pointerup','keyup'])window.removeEventListener(n,first,true);else requestAnimationFrame(refresh);};for(const e of ['pointerup','keyup'])window.addEventListener(e,first,true);
  return {refresh,
   open(kind,draft=null){void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>draft?b.resume(draft):b.open(kind)));});},
+  /** Move, Copy, Rotate or Stretch from a button or a typed word: in the bar when it can do that with what is picked, else what otherwise() does. */
+  openOr(kind,otherwise){void load().then(b=>{if(!b)return otherwise();b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.can(kind)?b.open(kind):otherwise()));});return true;},
   /** One operation of a wall, slab or object: in the bar itself, or in a small form of its own. */
   solid(op){
    if(['move','rotate','copy','stretch','scale','delete'].includes(op))return this.open(op);

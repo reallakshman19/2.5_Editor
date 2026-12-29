@@ -34,6 +34,7 @@ export function createMemberTools(shell){
  }));
  hudTools.place=kind=>start(m=>m.openPlaceTool({kind,...common(),resolver,elbow,open:hudTools.place,openTee}))();
  hudTools.connectBranch=start(m=>m.openBranchConnectionTool({...common(),query:shell.queryRoutePorts,openTee}));
+ hudTools.measure=kind=>start(m=>m.openMeasureTool({kind,...common()}))();
  let strip=null,shown='';
  hudTools.state=state=>{const mode=state.visible&&['line-draw','polyline-draw'].includes(state.mode)?state.mode:'';
   if(mode!==shown){shown=mode;strip?.close();strip=null;if(mode)void load().then(m=>{if(shown===mode&&!strip)strip=m.openPipeStrip({...common(),resolver});}).catch(failed);}else strip?.update(state);};
