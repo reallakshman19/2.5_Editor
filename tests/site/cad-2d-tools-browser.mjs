@@ -106,7 +106,7 @@ async function onScreen(t,c){
  }catch(e){row.undo='failed: '+e.message;}
  try{
   const file=await t.download(()=>t.key('Control+s'));
-  await page.setInputFiles('#hifi-input-project',{name:'again.dxf',mimeType:'application/dxf',buffer:Buffer.from(file.text)});
+  await page.setInputFiles('#hifi-input-pcf',{name:'again.dxf',mimeType:'application/dxf',buffer:Buffer.from(file.text)});
   await page.waitForFunction(()=>window.__cadSession.sourceName==='again.dxf',null,{timeout:10000});await t.settle();
   compare(done,await read(page),1e-5,'after Save and Open');row.file='passed';
  }catch(e){row.file='failed: '+e.message;}

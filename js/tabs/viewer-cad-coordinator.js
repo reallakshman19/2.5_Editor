@@ -1,3 +1,4 @@
+import {stepBack} from '../ui/cad/cad-step-back.js';
 import {chooseDwgSave} from '../ui/cad/dwg-save.js';
 import {openPreparedViewerDxf} from './viewer-cad-source.js';
 import {showCoordinatorRecovery} from '../ui/cad/native-recovery-dialog.js';
@@ -546,7 +547,7 @@ export class ViewerCadCoordinator {
   _applySelection(entities, label) { return applySelectionOp(this, entities, label); }
   handleShortcutKey(key, shiftKey = false) {
     if (key === 'a' && !this.isAnyToolActive()) return (this.selectAllVisible(), true);
-    if (key === 'z' && !shiftKey) return (this.undo(), true);
+    if (key === 'z' && !shiftKey) return (stepBack(this), true);
     if (key === 'y' || (key === 'z' && shiftKey)) return (this.redo(), true);
     if (key === 'c' && !this.isAnyToolActive()) return Boolean(this.copySelection());
     if (key === 'x' && !this.isAnyToolActive()) return Boolean(this.cutSelection());

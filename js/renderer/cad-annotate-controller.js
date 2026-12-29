@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,queueNativeControllerInput} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {nearestObject,pointerReach} from './cad-pointer-reach.js';
 /**
  * js/renderer/cad-annotate-controller.js
  *
@@ -16,6 +17,7 @@ import {cadPointerNdc} from './cad-entity-pick.js';
 import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/index.js';
 import {nativeHatchBoundary,findHatchBoundary} from '../../geometry/cad/hatch-from-entity.js';
+import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../../geometry/cad/dimension-layout.js';
 import {formatDimensionLength} from '../../core/geometry/cad-unit-format.js';
 import { CadInlineTextPrompt } from '../ui/cad/cad-inline-text-prompt.js';
 
@@ -181,16 +183,7 @@ export class CadAnnotateController {
     return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, planeZ) : null;
   }
 
-  _findNearbyCurve(pt) {
-    if (!pt || !this.cadSession?.hasDocument?.()) return null;
-    const tol = Math.max(120, this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 280);
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, tol) || [];
-    for (const id of ids) {
-      const ent = this.cadSession.getEntity(id);
-      if (ent && !ent.state?.deleted && ['CIRCLE', 'ARC'].includes(ent.type)) return ent;
-    }
-    return null;
-  }
+  _findNearbyCurve(pt) { return nearestObject(this, pt, 280, (ent) => ['CIRCLE', 'ARC'].includes(ent.type)); }
 
   handlePointerMove(ev) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
@@ -248,8 +241,8 @@ export class CadAnnotateController {
       return;
     }
     let target = null;
-    if (this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve) target = this._findNearbyCurve(pt);
-    else if (this.activeTool === CadAnnotateTool.HATCH) target = this._findNearbyBoundary(pt);
+    if (this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve) target = this._findNearbyCurve(rawPt);
+    else if (this.activeTool === CadAnnotateTool.HATCH) target = this._findNearbyBoundary(rawPt);
     this.processAction(pt, target);
     ev.stopPropagation();
   }
@@ -336,85 +329,9 @@ export class CadAnnotateController {
     return res;
   }
 
-  _computeDimGeometry(mode, p1, p2, p3) {
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const z = p1.z ?? 0;
-    if(Math.hypot(dx,dy)<1e-4)return null;
-    let ext1, ext2, value, rotDeg;
-
-    if (mode === CadAnnotateTool.DIM_LINEAR) {
-      const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-      const forceVert = Math.abs(dx) < 1e-3;
-      const forceHoriz = Math.abs(dy) < 1e-3;
-      const useHoriz = !forceVert && (forceHoriz || Math.abs(p3.y - mid.y) >= Math.abs(p3.x - mid.x));
-      if (useHoriz) {
-        ext1 = { x: p1.x, y: p3.y, z };
-        ext2 = { x: p2.x, y: p3.y, z };
-        value = Math.abs(dx);
-        rotDeg = 0;
-      } else {
-        ext1 = { x: p3.x, y: p1.y, z };
-        ext2 = { x: p3.x, y: p2.y, z };
-        value = Math.abs(dy);
-        rotDeg = 90;
-      }
-    } else {
-      const len = Math.hypot(dx, dy);
-      if (len < 1e-4) return null;
-      const ux = dx / len, uy = dy / len;
-      const nx = -uy, ny = ux;
-      const offset = (p3.x - p1.x) * nx + (p3.y - p1.y) * ny;
-      ext1 = { x: p1.x + offset * nx, y: p1.y + offset * ny, z };
-      ext2 = { x: p2.x + offset * nx, y: p2.y + offset * ny, z };
-      value = len;
-      rotDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
-      if (rotDeg > 90 || rotDeg <= -90) rotDeg = ((rotDeg + 180) % 360 + 360) % 360;
-    }
-
-    const span = Math.max(value, 100);
-    const over = Math.max(80, Math.min(span * 0.05, 160));
-    const tick = Math.max(70, Math.min(span * 0.04, 150));
-    const h = Math.max(120, Math.min(span * 0.075, this.textHeight));
-
-    const extEnd1 = this._extendBeyond(p1, ext1, over);
-    const extEnd2 = this._extendBeyond(p2, ext2, over);
-    const midDim = { x: (ext1.x + ext2.x) / 2, y: (ext1.y + ext2.y) / 2, z };
-    const dimDir = { x: ext2.x - ext1.x, y: ext2.y - ext1.y };
-    const dLen = Math.hypot(dimDir.x, dimDir.y) || 1;
-    const ux = dimDir.x / dLen, uy = dimDir.y / dLen;
-    const nx = -uy, ny = ux;
-    const textPos = { x: midDim.x + nx * (h * 0.75), y: midDim.y + ny * (h * 0.75), z };
-
-    const tA1 = { x: ext1.x - (ux + nx) * tick * 0.5, y: ext1.y - (uy + ny) * tick * 0.5, z };
-    const tA2 = { x: ext1.x + (ux + nx) * tick * 0.5, y: ext1.y + (uy + ny) * tick * 0.5, z };
-    const tB1 = { x: ext2.x - (ux + nx) * tick * 0.5, y: ext2.y - (uy + ny) * tick * 0.5, z };
-    const tB2 = { x: ext2.x + (ux + nx) * tick * 0.5, y: ext2.y + (uy + ny) * tick * 0.5, z };
-
-    return { p1, p2, ext1, ext2, extEnd1, extEnd2, midDim, textPos, tA1, tA2, tB1, tB2, value, h, rotDeg, text: this._dimensionText(value) };
-  }
-
-  _extendBeyond(origin, target, over) {
-    const dx = target.x - origin.x;
-    const dy = target.y - origin.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 1e-6) return { ...target };
-    return { x: target.x + (dx / d) * over, y: target.y + (dy / d) * over, z: target.z ?? 0 };
-  }
-
-  _computeRadiusDimGeometry(curve, p3) {
-    const c = curve.geometry.center;
-    const r = curve.geometry.radius;
-    let dx = p3.x - c.x, dy = p3.y - c.y;
-    let d = Math.hypot(dx, dy);
-    if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
-    const ux = dx / d, uy = dy / d;
-    const pEdge = { x: c.x + r * ux, y: c.y + r * uy, z: c.z ?? 0 };
-    const outLen = Math.max(r * 1.45, d);
-    const pOut = { x: c.x + outLen * ux, y: c.y + outLen * uy, z: c.z ?? 0 };
-    const h = Math.max(120, Math.min(r * 0.25, this.textHeight));
-    return { center: c, r, pEdge, pOut, h, text: `R${this._dimensionText(r)}` };
-  }
+  _dimensionStyle() { return { textHeight: this.textHeight, format: (value) => this._dimensionText(value) }; }
+  _computeDimGeometry(mode, p1, p2, p3) { return linearDimensionLayout(mode, p1, p2, p3, this._dimensionStyle()); }
+  _computeRadiusDimGeometry(curve, p3) { return radiusDimensionLayout(curve, p3, this._dimensionStyle()); }
 
   *_commitLinearOrAlignedDim(mode, p1, p2, p3) {
     const g = this._computeDimGeometry(mode, p1, p2, p3);
@@ -423,27 +340,14 @@ export class CadAnnotateController {
       return { ok: false, error: 'Zero-length measurement' };
     }
     const layerId = this.cadSession.activeLayer || '0';
-    const dim = new DxfEntity({
-      type: 'DIMENSION',
-      layerId,
-      geometry: { defPoints: { p10: g.ext2, p11: g.midDim, p13: p1, p14: p2 },
-        ...(mode === CadAnnotateTool.DIM_LINEAR ? { rotation: g.rotDeg } : {}) },
-      attributes: { dimType: mode === CadAnnotateTool.DIM_ALIGNED ? 1 : 0, text: g.text },
-      state: { generated: true, modified: true },
-    });
+    const dim = linearDimensionEntity(mode, p1, p2, g, layerId);
     return yield* this._commitEntity(dim, 'DIM_COMMIT', { mode, text: g.text, value: g.value, rotDeg: g.rotDeg });
   }
 
   *_commitRadiusDim(curve, p3) {
     const g = this._computeRadiusDimGeometry(curve, p3);
     const layerId = this.cadSession.activeLayer || '0';
-    const dim = new DxfEntity({
-      type: 'DIMENSION',
-      layerId,
-      geometry: { defPoints: { p10: g.center, p11: g.pOut, p13: g.pEdge, p14: g.pOut } },
-      attributes: { dimType: 4, text: g.text },
-      state: { generated: true, modified: true },
-    });
+    const dim = radiusDimensionEntity(g, layerId);
     return yield* this._commitEntity(dim, 'DIM_RADIUS_COMMIT', { text: g.text, radius: g.r });
   }
 
@@ -466,7 +370,7 @@ export class CadAnnotateController {
     return yield* this._commitEntity(mtext, 'MTEXT_COMMIT', { text: mtext.attributes.text, height: mtext.attributes.height });
   }
 
-  _findNearbyBoundary(pt){return findHatchBoundary(pt,this.cadSession,this.snapController,this.renderer,this.container);}
+  _findNearbyBoundary(pt){return findHatchBoundary(pt,this.cadSession,pointerReach(this,280));}
 
   *_commitLeader(tip, landing, text, height) {
     const layerId = this.cadSession.activeLayer || '0';

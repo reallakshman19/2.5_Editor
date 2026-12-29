@@ -28,6 +28,8 @@ export function validateCommand(command, document, context = null) {
   // invalid groups are retained, not allowed to block unrelated groups.
   if(command.name==='OCR_CONVERT'){command.validateOperands(document);return;}
   const ids = command.entityIds || command.sourceEntityIds || [command.entityId,command.entity1Id,command.entity2Id].filter(Boolean);
+  // Two sides of one polyline make a corner too.
+  if(['FILLET','CHAMFER'].includes(command.name) && ids[0]===ids[1])ids.pop();
   if(new Set(ids).size !== ids.length) throw new Error('Duplicate command operands');
   const entities = ids.map(id => {
     const e=document.getEntity(id);
@@ -39,8 +41,8 @@ export function validateCommand(command, document, context = null) {
     if(layer?.locked || layer?.frozen) throw new Error('Layer is locked or frozen');
     return e;
   });
-  for(const point of [command.basePoint,command.clickPoint,command.pickPoint,command.sidePoint,command.point1,command.point2])if(point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))throw new Error('Finite source point required');
-  for(const key of ['dx','dy','dz','angleDeg','sx','sy','sz','basePoint','newPoint','updates','properties','radius','distance','dist1','dist2','clickPoint','pickPoint','sidePoint','point1','point2']) finite(command[key]);
+  for(const point of [command.basePoint,command.clickPoint,command.pickPoint,command.sidePoint,command.point1,command.point2,command.pick1,command.pick2])if(point && (!Number.isFinite(point.x) || !Number.isFinite(point.y)))throw new Error('Finite source point required');
+  for(const key of ['dx','dy','dz','angleDeg','sx','sy','sz','basePoint','newPoint','updates','properties','radius','distance','dist1','dist2','clickPoint','pickPoint','sidePoint','point1','point2','pick1','pick2']) finite(command[key]);
   if(['MOVE','COPY','ROTATE','SCALE'].includes(command.name)) for(const e of entities) {
     if(!geometric.has(e.type)) throw new Error('Unsupported native transform: '+e.type);
     const n=e.geometry.extrusion || e.attributes.extrusion;
@@ -92,7 +94,7 @@ export function validateCommand(command, document, context = null) {
     if(g.vertices && !(e.attributes.flags&8) && command.newPoint.z!=null && command.newPoint.z!==(g.elevation ?? g.vertices[0].z ?? 0))throw new Error('2D grip must retain native elevation');
     if(!Number.isFinite(command.newPoint.x) || !Number.isFinite(command.newPoint.y))throw new Error('Finite grip coordinates required');
   }
-  if(['TRIM','EXTEND','OFFSET','FILLET','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE'].includes(command.name))validateEditing(command,entities,document);
+  if(['TRIM','EXTEND','OFFSET','FILLET','CHAMFER','EXPLODE','JOIN','BREAK','AUTO_TEE','AUTO_BEND_POLYLINE'].includes(command.name))validateEditing(command,entities,document);
   if(['DELETE','JOIN','EXPLODE'].includes(command.name))validateRemoval(document,entities);
   command.validateOperands?.(document,entities,ctx);
 }

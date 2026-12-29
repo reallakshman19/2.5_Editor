@@ -1,3 +1,4 @@
+import {carryOcrProposal} from '../../core/geometry/ocr-reconstruct/proposal-authority.js';
 // Semantic request identity excludes provider execution caches and transport metadata.
 const excluded = new Set(['executed','transactionId','baseRevision','documentId',
   'snapshots','beforeSnapshot','createdEntities','deletedRecords']);
@@ -35,5 +36,6 @@ export function snapshotSubmission(value, memo = new Map()) {
   const out = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
   memo.set(value, out);
   for (const key of Object.keys(value)) out[key] = snapshotSubmission(value[key], memo);
+  carryOcrProposal(value, out);
   return out;
 }

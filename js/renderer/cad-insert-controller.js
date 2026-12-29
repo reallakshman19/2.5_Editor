@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,queueNativeControllerInput} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {pointerReach} from './cad-pointer-reach.js';
 /**
  * js/renderer/cad-insert-controller.js
  *
@@ -83,6 +84,9 @@ export function getStandardSymbolDefinitions() {
     },
   };
 }
+
+/** A typed point is meant exactly: it only takes the direction of a line that it lies on. */
+export const TYPED_POINT_REACH = 1;
 
 export class CadInsertController {
   /**
@@ -232,7 +236,8 @@ export class CadInsertController {
     return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, 0) : null;
   }
 
-  computeAlignment(point, tolerance = 500) {
+  /** A symbol within `tolerance` of a line or polyline sits on it and turns with it. A click passes its own reach. */
+  computeAlignment(point, tolerance = 5) {
     if (!this.cadSession?.hasDocument?.()) {
       return { point, angleDeg: this.manualAngleOffset, snappedEntityId: null };
     }
@@ -316,7 +321,7 @@ export class CadInsertController {
 
     const label = this.activeBlockName || this.activeComponent;
     const alignment = this.activeComponent
-      ? this.computeAlignment(targetPoint)
+      ? this.computeAlignment(targetPoint, pointerReach(this, 500))
       : { point: targetPoint, angleDeg: (this.manualAngleOffset + 360) % 360, snappedEntityId: null };
     this.currentPreviewPoint = alignment.point;
     this.currentRotation = alignment.angleDeg;
@@ -336,7 +341,7 @@ export class CadInsertController {
       const raw = this._pickWorldPoint(ev);
       if (raw) {
         const align = this.activeComponent
-          ? this.computeAlignment(raw)
+          ? this.computeAlignment(raw, pointerReach(this, 500))
           : { point: raw, angleDeg: (this.manualAngleOffset + 360) % 360 };
         this.currentPreviewPoint = align.point;
         this.currentRotation = align.angleDeg;
@@ -448,7 +453,7 @@ export class CadInsertController {
       return this.insertBlock(this.activeBlockName, point, rot, this.activeScale);
     }
     const comp = componentType || this.activeComponent || 'VALVE';
-    const align = rotationDeg !== null ? { point, angleDeg: rotationDeg } : this.computeAlignment(point);
+    const align = rotationDeg !== null ? { point, angleDeg: rotationDeg } : this.computeAlignment(point, TYPED_POINT_REACH);
     return this.insertComponent(comp, align.point, align.angleDeg);
   }
 
@@ -471,7 +476,7 @@ export class CadInsertController {
       this.manualAngleOffset = (this.manualAngleOffset + 90) % 360;
       if (this.currentPreviewPoint) {
         const align = this.activeComponent
-          ? this.computeAlignment(this.currentPreviewPoint)
+          ? this.computeAlignment(this.currentPreviewPoint, pointerReach(this, 500))
           : { angleDeg: (this.manualAngleOffset + 360) % 360 };
         this.currentRotation = align.angleDeg;
         this._renderPreview(this.currentPreviewPoint, this.currentRotation);

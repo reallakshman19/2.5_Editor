@@ -15,21 +15,14 @@ import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { DxfBlock } from '../formats/dxf/model/dxf-block.js';
 import { computeEntityAreaAndPerimeter, computePolygonAreaAndPerimeter, documentMeasurement } from '../core/geometry/cad-area-math.js';
 import { executeShapeMacroCommand } from './macro-cad-bridge-shapes.js';
+import { executeEditMacroCommand } from './macro-cad-bridge-edit.js';
 import { executeModifyMacroCommand } from './macro-cad-bridge-modify.js';
 import {
   AddEntityCommand,
   CompositeCadCommand,
-  ArrayEntitiesCommand,
   CreateLayerCommand,
   CopyEntitiesCommand,
-  RotateEntitiesCommand,
-  ScaleEntitiesCommand,
   MirrorEntitiesCommand,
-  FilletCommand,
-  ChamferCommand,
-  OffsetCommand,
-  TrimEntitiesCommand,
-  ExtendEntitiesCommand,
   BreakEntityCommand,
   ExplodeCommand,
   JoinCommand,
@@ -54,7 +47,7 @@ function buildClampedKnots(n, degree) {
 const KNOWN_OPT_KEYS = new Set([
   'START', 'END', 'AXIS', 'LAYER', 'RADIUS', 'R', 'ROT', 'H', 'HEIGHT',
   'D', 'D1', 'D2', 'DISTANCE', 'OD', 'BORE', 'PLANE', 'TYPE', 'COLOR',
-  'SIDES', 'RATIO', 'PATTERN', 'ANGLE', 'SCALE', 'SOLID', 'SIZE', 'RATING', 'SUBTYPE', 'BOX',
+  'SIDES', 'RATIO', 'PATTERN', 'ANGLE', 'SCALE', 'SOLID', 'SIZE', 'RATING', 'SUBTYPE', 'BOX', 'PICK1', 'PICK2',
 ]);
 
 function splitArgsAndOpts(args = [], knownKeysOnly = false) {
@@ -190,6 +183,8 @@ export function executeCadMacroCommand(name, args, ctx) {
   if (shapeRes) return shapeRes;
   const modRes = executeModifyMacroCommand(cmdName, args, ctx, { target, values, opts, parseCadPoint });
   if (modRes) return modRes;
+  const editRes = executeEditMacroCommand(cmdName, ctx, { target, values, opts, layerId, parseCadPoint, commitCommand, commitEntity });
+  if (editRes) return editRes;
   if (cmdName === 'LINE') {
     const { points, closed } = resolvePointSequence(values, opts, ctx);
     if (points.length < 2) throw new Error('LINE requires at least 2 points or START + displacement');
@@ -286,7 +281,7 @@ export function executeCadMacroCommand(name, args, ctx) {
     const pt = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
     const rot = opts.ROT != null ? Number(opts.ROT) : null;
     if (coordinator?.insertController) {
-      const align = rot != null && Number.isFinite(rot) ? { point: pt, angleDeg: rot } : coordinator.insertController.computeAlignment(pt);
+      const align = rot != null && Number.isFinite(rot) ? { point: pt, angleDeg: rot } : coordinator.insertController.computeAlignment(pt, 1);
       const insertInput = {
         ...(opts.SIZE || opts.OD ? { size: String(opts.SIZE || opts.OD) } : {}),
         ...(opts.RATING ? { rating: String(opts.RATING) } : {}),
@@ -310,45 +305,6 @@ export function executeCadMacroCommand(name, args, ctx) {
     });
     return commitEntity(target, ins, ctx, `CAD ${cmdName} inserted`, { lastPoint: pt, commandOptions: { ensureBlock: { name: blockName, create: () => buildSymbolBlockFallback(cmdName, blockName) } } });
   }
-  if (cmdName === 'DIM_LINEAR' || cmdName === 'DIM_ALIGNED') {
-    if (values.length < 3) throw new Error(`${cmdName} requires 3 points: p1 p2 placement`);
-    const p1 = parseCadPoint(values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
-    const p2 = parseCadPoint(values[1], p1);
-    const p3 = parseCadPoint(values[2], p2);
-    const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy);
-    if (len < 1e-4) throw new Error(`${cmdName}: zero-length span`);
-    const isAligned = cmdName === 'DIM_ALIGNED';
-    const vertical = !isAligned && Math.abs(p3.x - (p1.x + p2.x) / 2) > Math.abs(p3.y - (p1.y + p2.y) / 2);
-    const val = isAligned ? len : (vertical ? Math.abs(dy) : Math.abs(dx));
-    const dimText = `${Math.round(val * 100) / 100} mm`;
-    const dim = new DxfEntity({
-      type: 'DIMENSION', layerId,
-      geometry: { defPoints: { p10: isAligned ? p3 : (vertical ? { x: p3.x, y: p2.y, z: 0 } : { x: p2.x, y: p3.y, z: 0 }), p11: p3, p13: p1, p14: p2 } },
-      attributes: { dimType: isAligned ? 1 : 0, text: dimText },
-      state: { generated: true, modified: true },
-    });
-    return commitEntity(target, dim, ctx, `CAD ${cmdName} created (${dimText})`, { lastPoint: p3 });
-  }
-  if (cmdName === 'DIM_RADIUS') {
-    if (values.length < 2) throw new Error('DIM_RADIUS requires curveId and placement point');
-    const curve = doc.getEntity(values[0]) || session.getEntity(values[0]);
-    if (!curve || !['CIRCLE', 'ARC'].includes(curve.type)) throw new Error('DIM_RADIUS requires a CIRCLE or ARC entity ID');
-    const c = curve.geometry.center, r = curve.geometry.radius;
-    const p3 = parseCadPoint(values[1], c);
-    let dx = p3.x - c.x, dy = p3.y - c.y, d = Math.hypot(dx, dy);
-    if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
-    const ux = dx / d, uy = dy / d, outLen = Math.max(r * 1.45, d);
-    const pEdge = { x: c.x + r * ux, y: c.y + r * uy, z: c.z ?? 0 };
-    const pOut = { x: c.x + outLen * ux, y: c.y + outLen * uy, z: c.z ?? 0 };
-    const dimText = `R${Math.round(r * 100) / 100} mm`;
-    const dim = new DxfEntity({
-      type: 'DIMENSION', layerId,
-      geometry: { defPoints: { p10: c, p11: pOut, p13: pEdge, p14: pOut } },
-      attributes: { dimType: 4, text: dimText },
-      state: { generated: true, modified: true },
-    });
-    return commitEntity(target, dim, ctx, `CAD DIM_RADIUS created (${dimText})`, { lastPoint: pOut });
-  }
   if (cmdName === 'MTEXT' || cmdName === 'LABEL') {
     const textVals = args.filter((t) => !/^(?:H|HEIGHT|LAYER)=\S+$/i.test(String(t)));
     const pt = parseCadPoint(textVals[0] || values[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
@@ -363,24 +319,6 @@ export function executeCadMacroCommand(name, args, ctx) {
       state: { generated: true, modified: true },
     });
     return commitEntity(target, mtext, ctx, `CAD MTEXT created: ${text}`, { lastPoint: pt });
-  }
-  if (cmdName === 'FILLET' || cmdName === 'CHAMFER' || cmdName === 'OFFSET') {
-    const mc = coordinator?.modifyController;
-    if (cmdName === 'FILLET') {
-      const r = Number(opts.R ?? opts.RADIUS ?? (values.length === 1 ? values[0] : NaN));
-      if (Number.isFinite(r) && values.length < 2) { mc?.setParam?.('filletRadius', r); return { message: `FILLET radius set to ${r} mm` }; }
-      return commitCommand(target, new FilletCommand({ entity1Id: values[0], entity2Id: values[1], radius: Number.isFinite(r) ? r : (mc?.params?.filletRadius ?? 50) }), ctx, `FILLET applied`);
-    }
-    if (cmdName === 'CHAMFER') {
-      const d1 = Number(opts.D1 ?? opts.D ?? (values.length === 1 ? values[0] : NaN));
-      const d2 = Number(opts.D2 ?? d1);
-      if (Number.isFinite(d1) && values.length < 2) { mc?.setParam?.('chamferDist1', d1); mc?.setParam?.('chamferDist2', d2); return { message: `CHAMFER D1=${d1}, D2=${d2} mm` }; }
-      return commitCommand(target, new ChamferCommand({ entity1Id: values[0], entity2Id: values[1], dist1: Number.isFinite(d1) ? d1 : 50, dist2: Number.isFinite(d2) ? d2 : 50 }), ctx, `CHAMFER applied`);
-    }
-    const d = Number(opts.D ?? opts.DISTANCE ?? (values.length === 1 ? values[0] : NaN));
-    if (Number.isFinite(d) && values.length < 2) { mc?.setParam?.('offsetDistance', d); return { message: `OFFSET distance set to ${d} mm` }; }
-    const sidePt = values[1] ? parseCadPoint(values[1], { x: 0, y: 0, z: 0 }) : { x: 0, y: 100, z: 0 };
-    return commitCommand(target, new OffsetCommand({ entityId: values[0], distance: Number.isFinite(d) ? d : (mc?.params?.offsetDistance ?? 100), sidePoint: sidePt }), ctx, `OFFSET applied`);
   }
   if (cmdName === 'MIRROR') {
     if (values.length < 2) throw new Error('MIRROR requires axis points: MIRROR [id] p1 p2');
@@ -399,25 +337,6 @@ export function executeCadMacroCommand(name, args, ctx) {
     const deltaPt = parseCadPoint(hasId ? values[1] : values[0], { x: 0, y: 0, z: 0 });
     const cCmd = new CopyEntitiesCommand(ids, deltaPt.x, deltaPt.y, deltaPt.z || 0);
     return commitCommand(target, cCmd, ctx, (_res, out) => `COPY created ${cCmd.createdEntities?.length || out.length || ids.length} entity(s)`);
-  }
-  if (cmdName === 'SCALE' || cmdName === 'SCALE_ENT') {
-    const hasId = values.length >= 2 && Boolean(doc.getEntity(values[0]));
-    const rawFactor = hasId ? values[1] : values[0];
-    const axis = String(rawFactor).split(',');
-    const factor = axis.length === 2 || axis.length === 3 ? { x: Number(axis[0]), y: Number(axis[1]), z: Number(axis[2] ?? 1) } : Number(rawFactor);
-    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
-    const baseTok = hasId ? values[2] : values[1];
-    const base = baseTok ? parseCadPoint(baseTok, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
-    return commitCommand(target, new ScaleEntitiesCommand(ids, base, factor), ctx, `SCALE (${typeof factor==='number'?factor:[factor.x,factor.y,factor.z].join(',')}x) applied`);
-  }
-  if (cmdName === 'ROTATE') {
-    const hasId = values.length >= 2 && doc.getEntity(values[0]);
-    const ids = hasId ? [values[0]] : (session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []));
-    const angleDeg = Number(hasId ? values[1] : values[0]);
-    if (!Number.isFinite(angleDeg)) throw new Error('ROTATE requires numeric angle: ROTATE [id] angle [px,py]');
-    const pivotTok = hasId ? values[2] : values[1];
-    const base = pivotTok ? parseCadPoint(pivotTok, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
-    return commitCommand(target, new RotateEntitiesCommand(ids, base, angleDeg), ctx, `ROTATE (${angleDeg}°) applied`);
   }
   if (cmdName === 'BREAK') {
     if (values.length < 2) throw new Error('BREAK requires entityId and point1 [point2]');
@@ -451,36 +370,6 @@ export function executeCadMacroCommand(name, args, ctx) {
     const mCmd = new MatchPropertiesCommand(srcId, tgtIds);
     return commitCommand(target, mCmd, ctx, `MATCHPROP applied from ${srcId} to ${tgtIds.length} entity(s)`);
   }
-  if (cmdName === 'ARRAY') {
-    let idx = 0;
-    let ids = [];
-    if (values[0] && !/^(RECT|POLAR)$/i.test(values[0]) && doc.getEntity(values[0])) {
-      ids = [values[0]];
-      idx = 1;
-    } else {
-      ids = session.selectionManager?.getIds()?.length ? session.selectionManager.getIds() : (ctx.lastEntities?.map((e) => e.id).filter(Boolean) || []);
-    }
-    if (!ids.length) throw new Error('ARRAY requires source entities');
-    const mode = String(values[idx] || 'RECT').toUpperCase();
-    let params;
-    if (mode === 'POLAR') {
-      const count = Number(values[idx + 1]);
-      const center = parseCadPoint(values[idx + 2] || '0,0', { x: 0, y: 0, z: 0 });
-      const angTok = values[idx + 3];
-      const fillAngleDeg = angTok && !/NOROTATE/i.test(angTok) ? Number(angTok) : 360;
-      const rotateItems = !values.some((v) => /NOROTATE/i.test(v));
-      params = { mode: 'POLAR', count, center, fillAngleDeg, rotateItems };
-    } else {
-      params = {
-        mode: 'RECT',
-        rows: Number(values[idx + 1] ?? 1),
-        cols: Number(values[idx + 2] ?? 2),
-        rowSpacing: Number(values[idx + 3] ?? 500),
-        colSpacing: Number(values[idx + 4] ?? 500),
-      };
-    }
-    return commitCommand(target, new ArrayEntitiesCommand(ids, params), ctx, `ARRAY (${mode}) created copies`);
-  }
   if (cmdName === 'AREA') {
     if(values.length>1){const selected=values.map(id=>doc.getEntity(id));if(selected.every(Boolean)){const m=documentMeasurement(contourMeasurement(selected),doc);return {message:m.summary,areaMm2:m.areaMm2,perimeterMm:m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit,issues:m.issues};}}
     if (values.length === 1) {
@@ -493,15 +382,6 @@ export function executeCadMacroCommand(name, args, ctx) {
     const { points } = resolvePointSequence(values, opts, ctx);
     const m = documentMeasurement(computePolygonAreaAndPerimeter(points, true),doc);
     return { message: m.summary, areaMm2: m.areaMm2, perimeterMm: m.perimeterMm,nativeArea:m.nativeArea,nativePerimeter:m.nativePerimeter,unit:m.unit };
-  }
-  if (cmdName === 'TRIM' || cmdName === 'EXTEND') {
-    if (values.length < 3) throw new Error(`${cmdName} requires entityId edgeId[,edgeId2] pickX,pickY`);
-    const edges = String(values[1]).split(',').map((s) => s.trim()).filter(Boolean);
-    const pt = parseCadPoint(values[2], { x: 0, y: 0, z: 0 });
-    const cmd = cmdName === 'TRIM'
-      ? new TrimEntitiesCommand({ entityId: values[0], cuttingEdgeIds: edges, clickPoint: pt })
-      : new ExtendEntitiesCommand({ entityId: values[0], boundaryEdgeIds: edges, pickPoint: pt });
-    return commitCommand(target, cmd, ctx, `${cmdName} applied to ${values[0]}`);
   }
   if (cmdName === 'AUTO_BEND') {
     const optR = Number(opts.R ?? opts.RADIUS);
@@ -565,7 +445,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'MOVE', 'STRETCH', 'DELETE', 'OCR_CONVERT',
-  'LIST', 'DIST', 'INSPECT',
+  'LIST', 'DIST', 'INSPECT', 'SELECTSIMILAR', 'OSNAP', 'ORTHO', 'GRID', 'POLAR',
   'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 

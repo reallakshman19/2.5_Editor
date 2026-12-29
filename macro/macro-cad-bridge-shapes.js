@@ -11,6 +11,7 @@ import {committedWorkspaceCommand,createdWorkspaceEntities} from '../js/ui/cad/n
 import { DxfEntity } from '../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand, CompositeCadCommand, CreateBlockCommand, DeleteEntitiesCommand } from '../core/commands/cad/index.js';
 import { buildRegularPolygonVertices, buildEllipseGeometry } from '../core/geometry/cad-primitive-generators.js';
+import { nativeHatchBoundary } from '../geometry/cad/hatch-from-entity.js';
 import { isolateLayers, turnOffLayers, turnAllLayersOn } from '../js/ui/cad/cad-layer-quick-ops.js';
 import { sectionPropertyReport } from '../core/geometry/cad-section-properties.js';
 import { buildScheduleSummary, exportToCsv, exportToJson, exportSectionProperties } from '../js/ui/cad/cad-property-exporter.js';
@@ -117,14 +118,16 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
     const angle = Number(opts.ANGLE ?? 45);
     const scale = Number(opts.SCALE ?? 1) || 1;
     let boundaryPts = [];
+    let native = null;
     let elev = 0;
 
     const selId = !cleanVals.length ? (session.selectionManager?.getIds?.()?.[0] || '') : '';
     const entityRef = cleanVals.length === 1 ? cleanVals[0] : selId;
     if (entityRef && doc.getEntity(entityRef)) {
       const ent = doc.getEntity(entityRef);
-      if (ent.type === 'CIRCLE' && ent.geometry?.center && ent.geometry?.radius > 0) {
-        boundaryPts = buildRegularPolygonVertices(ent.geometry.center, { x: ent.geometry.center.x + ent.geometry.radius, y: ent.geometry.center.y }, 48);
+      native = nativeHatchBoundary(ent); // as on screen: a circle stays a circle, and round corners stay round
+      if (native) {
+        elev = native.elevation;
       } else if (Array.isArray(ent.geometry?.vertices) && ent.geometry.vertices.length >= 3) {
         boundaryPts = ent.geometry.vertices.map((v) => ({ x: v.x, y: v.y, z: v.z ?? ent.geometry.elevation ?? 0 }));
         elev = ent.geometry.elevation ?? 0;
@@ -133,15 +136,15 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
       boundaryPts = resolvePointSequence(cleanVals, opts, ctx).points;
     }
 
-    if (boundaryPts.length < 3) throw new Error('HATCH requires boundary entityId or >= 3 polygon points');
+    if (!native && boundaryPts.length < 3) throw new Error('HATCH requires boundary entityId or >= 3 polygon points');
     const hatch = new DxfEntity({
       type: 'HATCH',
       layerId,
-      geometry: { boundaries: [{ points: boundaryPts }], elevation: elev },
+      geometry: { boundaries: [native ? native.boundary : { points: boundaryPts }], elevation: elev },
       attributes: { patternName, isSolid, angle, scale },
       state: { generated: true, modified: true },
     });
-    return commitEntity(target, hatch, ctx, `CAD HATCH (${patternName}) created`, { lastPoint: boundaryPts.at(-1) });
+    return commitEntity(target, hatch, ctx, `CAD HATCH (${patternName}) created`, native ? {} : { lastPoint: boundaryPts.at(-1) });
   }
 
   if (cmdName === 'BLOCK') {
@@ -233,7 +236,7 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
 
   if (cmdName === 'LA' || cmdName === 'LAYERS') {
     target.coordinator?.layerManager?.toggle?.();
-    const layers = [...(doc.layers?.values?.() || doc.layers || [])].map((l) => `${l.name} (${l.off ? 'off' : 'on'}${l.frozen ? ', frozen' : ''}, ACI ${l.colorIndex ?? 7})`);
+    const layers = doc.getAllLayers().map((l) => `${l.name} (${l.off ? 'off' : 'on'}${l.frozen ? ', frozen' : ''}, ACI ${l.colorIndex ?? 7})`);
     return { message: `CAD Layers: ${layers.length}`, lines: layers };
   }
 

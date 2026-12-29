@@ -1,9 +1,9 @@
 import {replaceBlockDefinition} from './edit-commands/block-definition-replacement.js';
 import {snapshotEntityState,restoreEntityState} from './change-set.js';
 import {attachBlockDefinition,attachLayerDefinition,detachBlockDefinition} from './edit-commands/generated-entity.js';
-const runtimeKeys=['createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','createdBlocks','createdLayer','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
+const runtimeKeys=['created','removed','createdEntity','createdArc','createdPolyline','createdEntities','removedEntities','createdBlock','createdBlocks','createdLayer','snapshots','deletedRecords','beforeSnapshot','beforeSnapshots','preSnapshot'];
 function caches(command,out=[]) {
-  out.push([command,Object.fromEntries(runtimeKeys.filter(k=>k in command).map(k=>[k,command[k]]))]);
+  out.push([command,Object.fromEntries(runtimeKeys.filter(k=>Object.hasOwn(command,k)).map(k=>[k,command[k]]))]);
   command.commands?.forEach(child=>caches(child,out));return out;
 }
 /** A private committed native plan is replayed without reallocating generated identities. */

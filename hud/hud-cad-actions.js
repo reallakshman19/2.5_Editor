@@ -12,6 +12,7 @@ import { buildEllipseGeometry, buildRegularPolygonVertices } from '../core/geome
 import { formatToolMacroPreview } from './hud-cad-schema.js';
 import {formatDistanceMeasurement} from '../js/renderer/cad-utility-tools-controller.js';
 import {finishNativeAction,retireNativeAction,queueNativeControllerInput} from '../js/renderer/cad-interactive-transaction.js';
+import {takeBackPoint} from '../js/renderer/cad-draft-chain.js';
 import {submitDraftHudPoint,commitDraftHudEntity} from './cad-draft-input.js';
 
 const numOr = (v, fb) => (String(v ?? '').trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : fb);
@@ -163,18 +164,7 @@ export function executeHudCadAction(action, ctx) {
         if(committed!==null)sync();
       });
     }
-    if (action === 'cad-draft-undo-pt') return queueNativeControllerInput(draft,()=>{
-      if (draft.chainPoints.length > 1) {
-        draft.chainPoints.pop();
-        draft.anchorPoint = { ...draft.chainPoints.at(-1) };
-        draft._updatePreview?.();
-      } else if (draft.chainPoints.length === 1) {
-        draft.chainPoints = [];
-        draft.anchorPoint = null;
-        draft._clearPreview?.();
-      }
-      sync();
-    });
+    if (action === 'cad-draft-undo-pt') return finishNativeAction(takeBackPoint(draft,()=>coordinator.undo?.()),()=>sync());
     if (action === 'cad-draft-close' || action === 'cad-draft-finish') {
       const close = action === 'cad-draft-close' || inputs.closed === 'Closed';
       const result=draft.commitActiveChain(close,ptsSnapshot=>{
@@ -300,7 +290,7 @@ export function executeHudCadAction(action, ctx) {
           recordMacro(`INSERT ${bName} ${fmtPtTok(pt)} ROT=${rot} SCALE=${scale}`,`Block ${bName} inserted`);
         });
       } else {
-        const align = insert.computeAlignment?.(pt) || { point: pt, angleDeg: numOr(inputs.rotOffset, 0) };
+        const align = insert.computeAlignment?.(pt, 1) || { point: pt, angleDeg: numOr(inputs.rotOffset, 0) };
         const rot = numOr(inputs.rotOffset, 0) ? numOr(inputs.rotOffset, 0) : align.angleDeg;
         clearField?.('coordInput');
         const macroLine=formatToolMacroPreview({...snap,previewPoint:align.point});

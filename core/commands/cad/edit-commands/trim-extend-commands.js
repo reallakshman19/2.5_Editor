@@ -1,6 +1,8 @@
 import {planSplineTrim} from './spline-edit-intervals.js';
 import {planConicTrim,applyConicPieces} from './conic-edit-intervals.js';
 import {addGenerated} from './generated-entity.js';
+import {cloneSplitEntity} from './break-command.js';
+import {planPolylineTrim,planCurveExtend} from './polyline-trim-extend.js';
 /**
  * core/commands/cad/edit-commands/trim-extend-commands.js
  *
@@ -21,7 +23,7 @@ import {
   findLineBoundaryIntersections,
 } from '../../../geometry/cad-intersections.js';
 
-const EPSILON = 1e-4;
+const EPSILON = 1e-4; // drawing units
 
 /**
  * Trim an entity at intersection points with cutting edges.
@@ -55,6 +57,8 @@ export class TrimEntitiesCommand extends CadCommand {
 
     if (cuttingEntities.length === 0) return changeSet;
 
+    if (String(target.type).toUpperCase() === 'LWPOLYLINE') return this._trimPolyline(document, target, cuttingEntities, changeSet);
+
     // Collect all intersection points between target and cutting entities
     const allHits = [];
     for (const cutter of cuttingEntities) {
@@ -77,12 +81,13 @@ export class TrimEntitiesCommand extends CadCommand {
       const lenSq = dx * dx + dy * dy;
       if (lenSq < 1e-9) return changeSet;
 
-      // Project hits onto line parameter t in (0, 1)
+      // Project hits onto line parameter t in (0, 1). The tolerance is a distance, so it is the same on a long and a short line.
+      const length = Math.sqrt(lenSq), near = (EPSILON * Math.min(1, length)) / length;
       const tHits = [];
       for (const hit of allHits) {
         const t = ((hit.x - s.x) * dx + (hit.y - s.y) * dy) / lenSq;
-        if (t > EPSILON && t < 1 - EPSILON) {
-          if (!tHits.some((existing) => Math.abs(existing - t) < EPSILON)) {
+        if (t > near && t < 1 - near) {
+          if (!tHits.some((existing) => Math.abs(existing - t) < near)) {
             tHits.push(t);
           }
         }
@@ -174,6 +179,26 @@ export class TrimEntitiesCommand extends CadCommand {
     return changeSet;
   }
 
+  _trimPolyline(document, target, cutters, changeSet) {
+    const pieces = planPolylineTrim(target, cutters, this.clickPoint);
+    if (!pieces.length) return changeSet;
+    this.beforeSnapshot = snapshotEntityState(target);
+    this.createdEntities = [];
+    const g = target.geometry;
+    if (pieces[1]) {
+      const rest = cloneSplitEntity(target, 'LWPOLYLINE', { ...cloneNativeValue(g), vertices: pieces[1], closed: false });
+      addGenerated(document, rest);
+      this.createdEntities.push(rest);
+      changeSet.addAdded(rest);
+    }
+    g.vertices = pieces[0];
+    g.closed = false;
+    target.markModified();
+    changeSet.addModified(target.id, target, this.beforeSnapshot, snapshotEntityState(target));
+    this.executed = true;
+    return changeSet;
+  }
+
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
     const target = document.getEntity(this.entityId);
@@ -229,7 +254,14 @@ export class ExtendEntitiesCommand extends CadCommand {
 
     const type = String(target.type).toUpperCase();
     if (type !== 'LINE') {
-      return changeSet; // Currently LINE extension is primary
+      const next = planCurveExtend(target, boundaries, this.pickPoint);
+      if (!next) return changeSet;
+      this.beforeSnapshot = snapshotEntityState(target);
+      target.geometry = next;
+      target.markModified();
+      changeSet.addModified(target.id, target, this.beforeSnapshot, snapshotEntityState(target));
+      this.executed = true;
+      return changeSet;
     }
 
     const s = target.geometry.start;

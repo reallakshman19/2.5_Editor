@@ -21,16 +21,21 @@ export function validateEditing(command,entities,document) {
   const z=planeZ(entities[0]);
   for(const e of [...entities,...reads])if(Math.abs(planeZ(e)-z)>1e-8)throw new Error('Source operands are not coplanar');
  }
- if(command.name==='TRIM' && !['LINE','CIRCLE','ARC','ELLIPSE','SPLINE'].includes(entities[0].type))throw new Error('Unsupported Trim type');
- if(command.name==='EXTEND' && (entities[0].type!=='LINE' || reads.some(e=>!['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE'].includes(e.type))))throw new Error('Unsupported Extend boundary');
+ if(command.name==='TRIM' && !['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE'].includes(entities[0].type))throw new Error('Trim works on lines, circles, arcs, ellipses, splines and polylines');
+ if(command.name==='EXTEND' && !['LINE','ARC','LWPOLYLINE'].includes(entities[0].type))throw new Error('Extend works on lines, arcs and open polylines');
+ if(command.name==='EXTEND' && (reads.some(e=>!['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE'].includes(e.type))))throw new Error('Unsupported Extend boundary');
  if(command.name==='OFFSET') {
    const e=entities[0],g=e.geometry;
    if(!(command.distance>0))throw new Error('Positive offset required');
    if(!['LINE','CIRCLE','ARC','LWPOLYLINE'].includes(e.type) || g.vertices?.some(v=>v.startWidth || v.endWidth) || g.constantWidth)throw new Error('Variable-width polyline Offset requires explicit conversion');
    if(e.attributes.attribs?.length || e.source.rawTags.some(t=>[102,1005].includes(t.code)))throw new Error('Unsupported offset reference closure');
  }
- if(command.name==='FILLET' && (command.radius<0 || entities.length!==2 || entities.some(e=>e.type!=='LINE')))throw new Error('Fillet requires two coplanar lines and nonnegative radius');
- if(command.name==='CHAMFER' && (command.dist1<0 || command.dist2<0 || entities.length!==2 || entities.some(e=>e.type!=='LINE')))throw new Error('Chamfer requires two coplanar lines and nonnegative distances');
+ if(['FILLET','CHAMFER'].includes(command.name)) {
+   if(command.radius<0 || command.dist1<0 || command.dist2<0)throw new Error(command.name==='FILLET'?'The radius must not be negative':'The distances must not be negative');
+   const outline=entities.some(e=>e.type==='LWPOLYLINE');
+   if(entities.some(e=>!['LINE','LWPOLYLINE'].includes(e.type)) || (entities.length!==2 && !(entities.length===1&&outline)))throw new Error((command.name==='FILLET'?'Fillet':'Chamfer')+' requires two coplanar lines, or two sides of a polyline');
+   if(outline&&entities.length===2)for(const e of entities)cleanClosure(e);
+ }
  if(command.name==='JOIN') {
    const okPoly=e=>e.type==='LWPOLYLINE' && !e.geometry?.closed && (e.geometry?.vertices?.length||0)>=2 && !e.geometry?.constantWidth && !e.geometry.vertices.some(v=>v.startWidth||v.endWidth);
    if(entities.length<2 || entities.some(e=>!['LINE','ARC'].includes(e.type) && !okPoly(e)))throw new Error('Join requires LINE/ARC/open LWPOLYLINE operands');

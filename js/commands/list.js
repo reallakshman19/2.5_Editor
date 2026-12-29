@@ -91,10 +91,10 @@ const GROUPS=[
   ['grid','GRID SNAP','Grid','In steps (F9)',{draw:'word:GRID',model:'button:hifi-grid-mode'}],
   ['polar','POLAR','Angle guide','Every 45° (F10)',{draw:'word:POLAR',model:'button:hifi-polar-mode'}]]],
  ['Check and lists',[
-  ['check','CHECK CK','Check','Warnings, contacts and analysis',button('hifi-menu-check-button')],
+  ['check','CHECK CK','Check','Warnings, contacts and analysis',button('hifi-menu-check-button','model','edit')],
   ['mto','MTO','Material take-off','Counts, lengths and weights',button('hifi-btn-engineering-inventory','model','edit')],
   ['changes','CHANGES','Change record','Every change with its date',button('hifi-btn-change-record','model','edit')],
-  ['catalogue','CATALOGUE CAT','Catalogue','Parts by type, size and class',{...button('hifi-btn-masterdb','draw','model'),edit:'3d:3d.catalogue'}]]],
+  ['catalogue','CATALOGUE CAT','Catalogue','Parts by type, size and class',{...button('hifi-btn-masterdb','model'),edit:'3d:3d.catalogue'}]]],
  ['File and history',[
   ['undo','UNDO U','Undo','One step back',{...button('hifi-btn-undo'),edit:'3d:3d.undo'}],
   ['redo','REDO','Redo','One step forward again',{...button('hifi-btn-redo'),edit:'3d:3d.redo'}],

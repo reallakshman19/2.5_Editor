@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,nativeActionPending} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {objectUnderPointer} from './cad-pointer-reach.js';
 import {contourMeasurement} from '../../core/geometry/cad-contours.js';
 import { nativeMeasurementUnits } from '../../formats/dxf/native-units.js';
 /**
@@ -174,30 +175,7 @@ export class CadUtilityToolsController {
     return '';
   }
 
-  _getTolerance() {
-    return Math.max(80, this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 250);
-  }
-
-  _pickEntityAt(ev, fallbackPt = null) {
-    if (this.renderer && this.container && ev) {
-      const ndc=cadPointerNdc(ev,this.renderer,this.container);
-      if(ndc){
-        const {x:ndcX,y:ndcY}=ndc;
-        const hit = this.renderer.pick(ndcX, ndcY);
-        if (hit?.comp && this.cadSession?.hasDocument?.()) {
-          const ent = this.cadSession.getEntity(hit.comp.sourceEntityId || hit.comp.id);
-          if (ent && !ent.state?.deleted) return ent;
-        }
-      }
-    }
-    if (!fallbackPt || !this.cadSession?.hasDocument?.()) return null;
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(fallbackPt.x, fallbackPt.y, this._getTolerance(), { preferSmallest: true }) || [];
-    for (const id of ids) {
-      const ent = this.cadSession.getEntity(id);
-      if (ent && !ent.state?.deleted) return ent;
-    }
-    return null;
-  }
+  _pickEntityAt(ev, fallbackPt = null) { return objectUnderPointer(this, ev, fallbackPt, 250); }
 
   _pickWorldPoint(ev, planeZ = 0) {
     if (!this.renderer || !this.container || !ev) return null;
@@ -250,7 +228,7 @@ export class CadUtilityToolsController {
     if(!rawPt){this.onPromptChange('Choose a visible point on the working plane.');return;}
     const snap = this._resolvePoint(rawPt, this.firstPoint, Boolean(ev?.shiftKey));
     const clickPt = snap?.point || rawPt;
-    let hitEntity = this._pickEntityAt(ev, clickPt);
+    let hitEntity = this._pickEntityAt(ev, rawPt);
     if (!hitEntity && snap?.entityId) hitEntity = this.cadSession.getEntity(snap.entityId);
 
     this.processAction(hitEntity, clickPt);
