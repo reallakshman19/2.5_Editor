@@ -52,7 +52,9 @@ function compare(want,got,tol,what){
 class Hand extends Person{
  settle(){return this.page.waitForFunction(()=>!window.__cadSession?.getTransactionStatus?.().pending,null,{timeout:8000}).then(()=>this.page.waitForTimeout(60));}
  at(x,y){return this.page.evaluate(([x,y])=>{const r=window.__viewerShell.renderer,c=r._renderer.domElement.getBoundingClientRect(),n=r.projectWorldToNdc(x,y,0);return {x:c.left+(n.x+1)*c.width/2,y:c.top+(1-n.y)*c.height/2};},[x,y]);}
- async free(x,y){const p=await this.at(x,y);const over=await this.page.evaluate(p=>{const e=document.elementFromPoint(p.x,p.y),c=document.getElementById('hifi-viewer-canvas');return !e?'outside the window':c.contains(e)&&!e.closest('.hud-overlay')?null:(e.closest('[id]')?.id||e.className||e.localName);},p);if(over)throw Error('The point '+x+','+y+' is covered by '+over);return p;}
+ async free(x,y){const p=await this.at(x,y);const over=await this.page.evaluate(p=>{const e=document.elementFromPoint(p.x,p.y),c=document.getElementById('hifi-viewer-canvas');return !e?'outside the window':c.contains(e)&&!e.closest('.hud-overlay')?null:(e.closest('[id]')?.id||e.className||e.localName);},p);if(over)throw Error('The point '+x+','+y+' is covered by '+over+'. View now '+await this.frame()+(this.fitted?', after FIT '+this.fitted:''));return p;}
+ /** What the view shows, for the message of a miss: size on the page, zoom and the panels. */
+ frame(){return this.page.evaluate(()=>{const r=window.__viewerShell.renderer,b=r._renderer.domElement.getBoundingClientRect(),c=r._orthoCamera;return [b.x,b.y,b.width,b.height].map(Math.round).join(' ')+' radius '+r._orthoRadius.toFixed(3)+' zoom '+c.zoom.toFixed(3)+' at '+c.position.x.toFixed(1)+' '+c.position.y.toFixed(1)+' inspector '+document.getElementById('hifi-inspector-toggle')?.getAttribute('aria-expanded')+' macro '+document.getElementById('hifi-macro-tray').classList.contains('open');});}
  async unit(){const a=await this.at(0,0),b=await this.at(1000,0);return 1000/Math.hypot(a.x-b.x,a.y-b.y);}
  async click(x,y,keys=[]){const p=await this.free(x,y);await this.page.mouse.move(p.x-9,p.y+7,{steps:2});await this.page.mouse.move(p.x,p.y,{steps:2});for(const k of keys)await this.page.keyboard.down(k);await this.page.mouse.down();await this.page.mouse.up();for(const k of keys)await this.page.keyboard.up(k);await this.settle();}
  async double(x,y){const p=await this.free(x,y);await this.page.mouse.move(p.x,p.y,{steps:4});await this.page.mouse.dblclick(p.x,p.y,{delay:20});await this.settle();}
@@ -68,7 +70,7 @@ class Hand extends Person{
  async panel(name){await this.page.locator('.hud-overlay').getByRole('button',{name,exact:true}).first().click();await this.page.waitForTimeout(150);await this.settle();}
  /** Waits until the drawing stands still on the screen: a slow computer still moves it when the next step comes. */
  async still(limit=6000){const look=async()=>JSON.stringify([await this.at(0,0),await this.at(400,100)].map(p=>[Math.round(p.x*10),Math.round(p.y*10)]));let last=await look(),same=0;for(const t=Date.now();same<3&&Date.now()-t<limit;){await this.page.waitForTimeout(70);const now=await look();same=now===last?same+1:0;last=now;}}
- async fit(){await this.still();await this.type('FIT');await this.says(/View fitted/);await this.still();await this.wheel(120);await this.wheel(120);}
+ async fit(){await this.still();this.fitted='before '+await this.frame();await this.type('FIT');await this.says(/View fitted/);this.fitted+=', fitted '+await this.frame();await this.still();await this.wheel(120);await this.wheel(120);this.fitted+=', zoomed '+await this.frame();}
  /** Over the middle of the view: a point of the drawing can lie behind a panel, which then takes the wheel. */
  async wheel(d){const p=await this.page.evaluate(()=>{const r=document.getElementById('hifi-viewer-canvas').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}),before=await this.unit();await this.page.mouse.move(p.x,p.y);await this.page.mouse.wheel(0,d);await this.until(()=>this.unit(),u=>Math.abs(u/before-1)>.005,'the wheel to zoom',4000);await this.still();}
  idle(){return this.page.waitForTimeout(700);}
@@ -97,7 +99,7 @@ const steps=(kind,n)=>Array.from({length:n},()=>kind);
 const wants=(c,state,before,tol)=>{if(typeof c.want==='function')c.want(state,{tol});else compare(c.want===SAME?before:c.want,state,tol,'wrong result');};
 
 async function onScreen(t,c){
- const {page}=t,row={};t.toolId=c.tool;
+ const {page}=t,row={};t.toolId=c.tool;t.fitted='';
  await setUp(page,c);await tray(page,false);if(c.fit)await t.fit();
  const before=await read(page),tol=c.exact?1e-6:1.6*await t.unit();
  await c.screen(t);await page.keyboard.press('Escape');await page.keyboard.press('Escape');await t.settle();
@@ -127,7 +129,7 @@ async function byMacro(t,c,screen){
  for(const _ of steps('u',n))await macroLine(page,'UNDO',ids);if(n)compare(before,await read(page),1e-6,'after macro UNDO');
  for(const _ of steps('r',n))await macroLine(page,'REDO',ids);if(n)compare(state,await read(page),1e-6,'after macro REDO');
 }
-const attempt=async(run,page,t)=>{try{return {ok:true,value:await run()};}catch(e){await page.keyboard.press('Escape').catch(()=>{});await page.evaluate(()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();window.__cadCoordinator?._deactivateAllTools?.();}).catch(()=>{});return {ok:false,error:String(e.message).split('\n')[0].slice(0,420)};}};
+const attempt=async(run,page,t)=>{try{return {ok:true,value:await run()};}catch(e){await page.keyboard.press('Escape').catch(()=>{});await page.evaluate(()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();window.__cadCoordinator?._deactivateAllTools?.();}).catch(()=>{});return {ok:false,error:String(e.message).split('\n')[0].slice(0,700)};}};
 
 const queue=CASES.filter(c=>!only||only.includes(c.tool)),results=[];
 await Promise.all(Array.from({length:Math.min(WORKERS,queue.length)},async(_,w)=>{
