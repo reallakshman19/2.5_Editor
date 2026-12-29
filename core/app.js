@@ -25,6 +25,7 @@ import {createMemberTools} from '../js/ui/member-tools.js';
 import { TAB_IDS, PANEL_IDS } from '../js/ui/viewer-ui-contract.js';
 import {onKey} from '../js/commands/keys.js';
 import {attachCommands} from '../js/commands/page.js';
+import {showStartProblem} from '../js/ui/start-problem.js';
 
 window.capabilities = capabilities;
 
@@ -160,6 +161,7 @@ async function boot() {
   } catch (error) {
     appLogger.error('APP_BOOT_FAILED', { message: String(error?.message || error) });
     console.error(`[${APP_NAME}] Boot failed:`, error);
+    showStartProblem(error);
   }
 }
 

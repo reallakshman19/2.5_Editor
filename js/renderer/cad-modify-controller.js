@@ -1,26 +1,20 @@
 import {runNativeControllerAction,retireNativeAction,nativeActionPending} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
-import {sourcePlaneZ} from '../../core/geometry/cad-source-plane.js';
+import {nearestObject,objectUnderPointer} from './cad-pointer-reach.js';
+import {cornerStep,extendStep,offsetStep,trimStep} from './cad-line-edit-steps.js';
 /**
  * js/renderer/cad-modify-controller.js
  *
  * Interactive CAD Extended Modify Toolset Controller.
  * Manages prompt-guided, multi-step state machines for:
- * - FILLET: Tangent arc or sharp corner join between two lines.
- * - CHAMFER: Beveled segment at distances D1, D2 between two lines.
+ * - FILLET: Tangent arc or sharp corner join between two lines or polyline sides.
+ * - CHAMFER: Beveled segment at distances D1, D2 between two lines or polyline sides.
  * - OFFSET: Concentric / parallel geometry copies at specified distance.
  * - TRIM: Trims geometry at cutting intersection edges.
- * - EXTEND: Extends lines to boundary intersections.
+ * - EXTEND: Extends lines, arcs and polylines to boundary intersections.
  */
 
-import {
-  FilletCommand,
-  ChamferCommand,
-  OffsetCommand,
-  TrimEntitiesCommand,
-  ExtendEntitiesCommand,
-  DeleteEntitiesCommand,
-} from '../../core/commands/cad/index.js';
+import { DeleteEntitiesCommand } from '../../core/commands/cad/index.js';
 import {
   CadTransformController,
   CadTransformTool,
@@ -271,12 +265,12 @@ export class CadModifyController {
         return 'MOVE: Specify second point or displacement';
       case CadModifyTool.FILLET:
         return this.step === 1
-          ? `FILLET (R=${this.params.filletRadius}): Select first line`
-          : `FILLET (R=${this.params.filletRadius}): Select second line to connect`;
+          ? `FILLET (R=${this.params.filletRadius}): Select first line or polyline side`
+          : `FILLET (R=${this.params.filletRadius}): Select second line or side to connect`;
       case CadModifyTool.CHAMFER:
         return this.step === 1
-          ? `CHAMFER (D1=${this.params.chamferDist1}, D2=${this.params.chamferDist2}): Select first line`
-          : `CHAMFER: Select second line to bevel`;
+          ? `CHAMFER (D1=${this.params.chamferDist1}, D2=${this.params.chamferDist2}): Select first line or polyline side`
+          : `CHAMFER: Select second line or side to bevel`;
       case CadModifyTool.OFFSET:
         return this.step === 1
           ? `OFFSET (D=${this.params.offsetDistance}): Select entity to offset`
@@ -284,7 +278,7 @@ export class CadModifyController {
       case CadModifyTool.TRIM:
         return `TRIM: Click section of entity to cut`;
       case CadModifyTool.EXTEND:
-        return `EXTEND: Click end of line to extend`;
+        return `EXTEND: Click the end of a line, arc or polyline to extend`;
       case CadModifyTool.DELETE:
         return `DELETE: Click entity to erase [Esc: Cancel]`;
       default:
@@ -296,35 +290,8 @@ export class CadModifyController {
     this.onPromptChange(this.getStatusPrompt());
   }
 
-  _getTolerance() {
-    return Math.max(80, this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 250);
-  }
-
-  _resolveNearbyEntity(pt) {
-    if (!pt || !this.cadSession?.hasDocument?.()) return null;
-    const ids = this.cadSession.spatialIndex?.searchPoint?.(pt.x, pt.y, this._getTolerance(), { preferSmallest: true }) || [];
-    for (const id of ids) {
-      const ent = this.cadSession.getEntity(id);
-      if (ent && !ent.state?.deleted) return ent;
-    }
-    return null;
-  }
-
-  _pickEntityAt(ev, fallbackWorldPt = null) {
-    if (this.renderer && this.container) {
-      const ndc=cadPointerNdc(ev,this.renderer,this.container);
-      if(ndc){
-        const {x:ndcX,y:ndcY}=ndc;
-        const hit = this.renderer.pick(ndcX, ndcY);
-        if (hit?.comp && this.cadSession?.hasDocument?.()) {
-          const entityId = hit.comp.sourceEntityId || hit.comp.id;
-          const ent = this.cadSession.getEntity(entityId);
-          if (ent) return ent;
-        }
-      }
-    }
-    return this._resolveNearbyEntity(fallbackWorldPt);
-  }
+  _resolveNearbyEntity(pt) { return nearestObject(this, pt, 250); }
+  _pickEntityAt(ev, fallbackWorldPt = null) { return objectUnderPointer(this, ev, fallbackWorldPt, 250); }
 
   _pickWorldPoint(ev, planeZ = 0) {
     if (!this.renderer || !this.container) return null;
@@ -350,12 +317,8 @@ export class CadModifyController {
 
     const rawPt = this._pickWorldPoint(ev, 0);
     if(!rawPt){this.onPromptChange('Choose a visible point on the working plane.');return;}
-    const snap = (this.snapController?.shouldResolvePoint?.() ?? this.snapController?.isSnapEnabled?.()) ? this.snapController.resolveSnap(rawPt) : null;
-    const clickPoint = snap?.point || rawPt;
-    let hitEntity = this._pickEntityAt(ev, clickPoint);
-    if (!hitEntity && snap?.entityId) hitEntity = this.cadSession.getEntity(snap.entityId);
-
-    this.processAction(hitEntity, clickPoint);
+    // The click shows the object and the side that are meant. A snapped point would lie on the object or on a crossing.
+    this.processAction(this._pickEntityAt(ev, rawPt), rawPt);
     ev.stopPropagation();
   }
 
@@ -371,15 +334,15 @@ export class CadModifyController {
     const target = hitEntity || (this.activeTool !== CadModifyTool.OFFSET || this.step === 1 ? this._resolveNearbyEntity(clickPoint) : null);
     switch (this.activeTool) {
       case CadModifyTool.FILLET:
-        return yield* this._processFillet(target);
+        return yield* cornerStep(this, target, clickPoint);
       case CadModifyTool.CHAMFER:
-        return yield* this._processChamfer(target);
+        return yield* cornerStep(this, target, clickPoint);
       case CadModifyTool.OFFSET:
-        return yield* this._processOffset(target, clickPoint);
+        return yield* offsetStep(this, target, clickPoint);
       case CadModifyTool.TRIM:
-        return yield* this._processTrim(target, clickPoint);
+        return yield* trimStep(this, target, clickPoint);
       case CadModifyTool.EXTEND:
-        return yield* this._processExtend(target, clickPoint);
+        return yield* extendStep(this, target, clickPoint);
       case CadModifyTool.DELETE:
         return yield* this._processDelete(target);
       default:
@@ -388,7 +351,7 @@ export class CadModifyController {
   }
 
   *_processDelete(entity) {
-    if (!entity) return null;
+    if (!entity) { this.onPromptChange('DELETE: No object here. Click the object to erase [Esc: Cancel]'); return null; }
     const res = yield* this._execModify(new DeleteEntitiesCommand([entity.id]), 'DELETE_SELECTION_COMMIT', { count: 1, ids: [entity.id] });
     if (res.ok) {
       this.cadSession.selectionManager?.remove?.([entity.id]);
@@ -400,14 +363,6 @@ export class CadModifyController {
 
   handlePointerMove(ev) {
     for (const d of this._delegates()) if (d.activeTool) d.handlePointerMove(ev);
-    if (this.activeTool && (this.snapController?.shouldResolvePoint?.() ?? this.snapController?.isSnapEnabled?.())) {
-      const rawPt = this._pickWorldPoint(ev, 0);
-      if (rawPt) {
-        const snap = this.snapController.resolveSnap(rawPt);
-        if (snap?.point) this.renderer?.setSnapGlyph?.(snap);
-        else this.renderer?.clearSnapGlyph?.();
-      }
-    }
   }
 
   deleteSelection() {return runNativeControllerAction(this,this._deleteSelectionSteps());}
@@ -461,89 +416,6 @@ export class CadModifyController {
       this.onPromptChange(`${cmd.name} error: ${err.message}`);
       return { ok: false, error: err.message };
     }
-  }
-
-  _coplanarEdgeIds(target, types = ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE']) {
-    const doc = this.cadSession.document;
-    if (!doc || !Array.isArray(doc.entities)) return [];
-    const targetZ=sourcePlaneZ(target);
-    if(targetZ==null)return [];
-    return doc.entities.filter(e=>{
-      if(!e||e.id===target.id||e.state?.deleted||!types.includes(e.type))return false;
-      const z=sourcePlaneZ(e);return z!=null&&Math.abs(z-targetZ)<=1e-8;
-    }).map(e=>e.id);
-  }
-
-  *_processFillet(entity) {
-    if (!entity || entity.type !== 'LINE') return null;
-    if (this.step === 1) {
-      this.pickedEntity1 = entity;
-      this.step = 2;
-      this._updatePrompt();
-      return { step: 2, entity1: entity };
-    }
-    if (this.step === 2 && this.pickedEntity1) {
-      if (entity.id === this.pickedEntity1.id) return null;
-      const cmd = new FilletCommand({ entity1Id: this.pickedEntity1.id, entity2Id: entity.id, radius: this.params.filletRadius });
-      const res = yield* this._execModify(cmd, 'FILLET_COMMIT', { entity1Id: this.pickedEntity1.id, entity2Id: entity.id, radius: this.params.filletRadius });
-      this.step = 1;
-      this.pickedEntity1 = null;
-      if (res.ok) this._updatePrompt();
-      return res;
-    }
-    return null;
-  }
-
-  *_processChamfer(entity) {
-    if (!entity || entity.type !== 'LINE') return null;
-    if (this.step === 1) {
-      this.pickedEntity1 = entity;
-      this.step = 2;
-      this._updatePrompt();
-      return { step: 2, entity1: entity };
-    }
-    if (this.step === 2 && this.pickedEntity1) {
-      if (entity.id === this.pickedEntity1.id) return null;
-      const cmd = new ChamferCommand({ entity1Id: this.pickedEntity1.id, entity2Id: entity.id, dist1: this.params.chamferDist1, dist2: this.params.chamferDist2 });
-      const res = yield* this._execModify(cmd, 'CHAMFER_COMMIT', { entity1Id: this.pickedEntity1.id, entity2Id: entity.id, dist1: this.params.chamferDist1, dist2: this.params.chamferDist2 });
-      this.step = 1;
-      this.pickedEntity1 = null;
-      if (res.ok) this._updatePrompt();
-      return res;
-    }
-    return null;
-  }
-
-  *_processOffset(entity, clickPoint) {
-    if (this.step === 1) {
-      if (!entity) return null;
-      this.pickedEntity1 = entity;
-      this.step = 2;
-      this._updatePrompt();
-      return { step: 2, entity };
-    }
-    if (this.step === 2 && this.pickedEntity1) {
-      const sidePt = clickPoint || { x: 0, y: 0 };
-      const cmd = new OffsetCommand({ entityId: this.pickedEntity1.id, distance: this.params.offsetDistance, sidePoint: sidePt });
-      const res = yield* this._execModify(cmd, 'OFFSET_COMMIT', { entityId: this.pickedEntity1.id, distance: this.params.offsetDistance, sidePoint: sidePt });
-      this.step = 1;
-      this.pickedEntity1 = null;
-      if (res.ok) this._updatePrompt();
-      return res;
-    }
-    return null;
-  }
-
-  *_processTrim(entity, clickPoint) {
-    if (!entity) return null;
-    const cuttingEdgeIds = this._coplanarEdgeIds(entity, ['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'SPLINE', 'LWPOLYLINE', 'POLYLINE']);
-    return yield* this._execModify(new TrimEntitiesCommand({ entityId: entity.id, cuttingEdgeIds, clickPoint }), 'TRIM_COMMIT', { entityId: entity.id, clickPoint });
-  }
-
-  *_processExtend(entity, clickPoint) {
-    if (!entity || entity.type !== 'LINE') return null;
-    const boundaryEdgeIds = this._coplanarEdgeIds(entity, ['LINE','CIRCLE','ARC','ELLIPSE','SPLINE','LWPOLYLINE','POLYLINE']);
-    return yield* this._execModify(new ExtendEntitiesCommand({ entityId: entity.id, boundaryEdgeIds, pickPoint: clickPoint }), 'EXTEND_COMMIT', { entityId: entity.id, pickPoint: clickPoint });
   }
 
   handleKeyDown(ev) {

@@ -1,6 +1,6 @@
 # Smart 2D drafting gap analysis
 
-**Release disposition · 26 December 2026 UTC.** The original audit used `580c7c6c`, and the upgrade started from `8ddb7686`. The P0–P5 baseline deployed at `7b732487ae0b4aeba3d28e38a74846a86fd4ce02` and ordinary pipe snaps at `e4a0fae2d24df07b1a7b51a64705bef4994e6388`. The bare-span snap-to-tee handoff deployed and passed live qualification at `73efa170da04620cecac6d67e7fed5c318fc1480`. [Deployed app](https://reallakshman19.github.io/2.5D_Editor/) · [Handoff commit](https://github.com/reallakshman19/2.5D_Editor/commit/73efa170da04620cecac6d67e7fed5c318fc1480) · [Pages run](https://github.com/reallakshman19/2.5D_Editor/actions/runs/51931290056)
+**Release disposition · 26 December 2026 UTC.** The original audit used `580c7c6c`, and the upgrade started from `8ddb7686`. The P0–P5 baseline deployed at `7b732487ae0b4aeba3d28e38a74846a86fd4ce02` and ordinary pipe snaps at `e4a0fae2d24df07b1a7b51a64705bef4994e6388`. The bare-span snap-to-tee handoff deployed and passed live qualification at `73efa170da04620cecac6d67e7fed5c318fc1480`. [Deployed app](https://reallakshman19.github.io/2.5_Editor/) · [Handoff commit](https://github.com/reallakshman19/2.5_Editor/commit/73efa170da04620cecac6d67e7fed5c318fc1480) · [Pages run](https://github.com/reallakshman19/2.5_Editor/actions/runs/51931290056)
 
 The architectural upgrade plan records the design, regression anchors and acceptance tests for P0–P5 and the snap follow-ups. [Upgrade plan](SMART_2D_ARCHITECTURAL_UPGRADE_PLAN.md) · [P0–P5 live baseline](SMART_2D_ARCHITECTURAL_UPGRADE_PLAN.md#13-deployed-release-and-live-qualification) · [Ordinary snap qualification](SMART_2D_ARCHITECTURAL_UPGRADE_PLAN.md#15-ordinary-pipe-snap-qualification) · [Bare-span handoff qualification](SMART_2D_ARCHITECTURAL_UPGRADE_PLAN.md#16-bare-span-snap-to-tee-handoff) · [Local indexed tee qualification](SMART_2D_ARCHITECTURAL_UPGRADE_PLAN.md#17-page-backed-tee-authoring)
 
@@ -77,7 +77,7 @@ WT01 keeps its three line numbers and 45.213 m pipe length. The UXML graph conta
 
 ### Bare-span snap-to-tee handoff
 
-At `73efa170`, all 89 served Pages files matched CI artifact `17905916600` byte-for-byte, including eight DWG files. The deployed editor opened the pinned AC1024 drawing as editable geometry. Both audit source SHA-256 hashes matched before and after the tests. [Pages run](https://github.com/reallakshman19/2.5D_Editor/actions/runs/51931290056)
+At `73efa170`, all 89 served Pages files matched CI artifact `17905916600` byte-for-byte, including eight DWG files. The deployed editor opened the pinned AC1024 drawing as editable geometry. Both audit source SHA-256 hashes matched before and after the tests. [Pages run](https://github.com/reallakshman19/2.5_Editor/actions/runs/51931290056)
 
 | Input replayed on the deployed app | Observed result |
 | --- | --- |
@@ -90,7 +90,7 @@ The audit replays also checked the connection records in reviewed UXML. The resi
 
 ### Ordinary pipe snap follow-up
 
-At `e4a0fae2`, all 89 served Pages files matched CI artifact `17902036897` byte-for-byte, including eight DWG bundle files. Chromium opened the pinned AC1024 drawing as editable geometry. The stacked-outlet replay retained the selected elevation while the catalogue loaded. [Pages workflow and artifact](https://github.com/reallakshman19/2.5D_Editor/actions/runs/51921220762)
+At `e4a0fae2`, all 89 served Pages files matched CI artifact `17902036897` byte-for-byte, including eight DWG bundle files. Chromium opened the pinned AC1024 drawing as editable geometry. The stacked-outlet replay retained the selected elevation while the catalogue loaded. [Pages workflow and artifact](https://github.com/reallakshman19/2.5_Editor/actions/runs/51921220762)
 
 | Input replayed on the deployed app | Observed result |
 | --- | --- |

@@ -1,6 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,queueNativeControllerInput,finishNativeAction} from './cad-interactive-transaction.js';
 import {pickEventWorldPoint} from './cad-camera-fit.js';
-import {cadPointerNdc} from './cad-entity-pick.js';
+import {dropDoubleClickPoint,repeats} from './cad-draft-chain.js';
 /**
  * js/renderer/cad-draft-controller.js
  *
@@ -71,6 +71,8 @@ export class CadDraftController {
 
     this.activeTool = null;
     this.chainPoints = [];
+    this.chainIds = []; // the lines that were drawn between the points, for one point back
+    this.lastPointer = null; // where the cursor is, also before a tool starts: a typed length goes towards it
     this.anchorPoint = null;
     this.currentPreviewPoint = null;
     this.activeLayer = '0';
@@ -150,7 +152,7 @@ export class CadDraftController {
     const normalized = String(tool || '').toLowerCase();
     this._clearPreview();
     this.activeTool = normalized;
-    this.chainPoints = [];
+    this.chainPoints = []; this.chainIds = [];
     this.anchorPoint = null;
     this.currentPreviewPoint = null;
     this._explicitLayer = options.layer || null;
@@ -170,7 +172,7 @@ export class CadDraftController {
 
   deactivateTool() {retireNativeAction(this);
     this.activeTool = null;
-    this.chainPoints = [];
+    this.chainPoints = []; this.chainIds = [];
     this.anchorPoint = null;
     this.currentPreviewPoint = null;
     this._clearPreview();
@@ -190,6 +192,7 @@ export class CadDraftController {
   }
 
   _onPointerMove(ev) {
+    if (!ev.target?.closest?.('.hud-overlay, .hifi-layer-panel')) this.lastPointer = { clientX: ev.clientX, clientY: ev.clientY, shiftKey: Boolean(ev.shiftKey) };
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return;
     const rawPoint = this._pickWorldPoint(ev);
     if (!rawPoint) return;
@@ -217,11 +220,11 @@ export class CadDraftController {
       const lenStr = formatDocLength(dist, doc, 1);
 
       if (this.activeTool === CadDraftTool.LINE) {
-        this.onPromptChange(`${toolName}: Next point (L: ${lenStr}, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, Segs: ${this.chainPoints.length}]`);
+        this.onPromptChange(`${toolName}: Next point (L: ${lenStr}, ∠: ${angle.toFixed(1)}°) [Enter=Finish, C=Close, U=Back, Segs: ${this.chainPoints.length}]`);
       } else if (this.activeTool === CadDraftTool.POLYLINE) {
-        this.onPromptChange(`${toolName}: Next vertex (L: ${lenStr}, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+        this.onPromptChange(`${toolName}: Next vertex (L: ${lenStr}, Vertices: ${this.chainPoints.length}) [Enter=Commit, C=Close, U=Back]`);
       } else if (this.activeTool === CadDraftTool.SPLINE) {
-        this.onPromptChange(`SPLINE: Next point (L: ${lenStr}, Pts: ${this.chainPoints.length}) [Enter=Commit, C=Close]`);
+        this.onPromptChange(`SPLINE: Next point (L: ${lenStr}, Pts: ${this.chainPoints.length}) [Enter=Commit, C=Close, U=Back]`);
       } else if (this.activeTool === CadDraftTool.CIRCLE) {
         this.onPromptChange(`CIRCLE: Radius: ${lenStr} [Click to create]`);
       } else if (this.activeTool === CadDraftTool.RECTANGLE) {
@@ -259,11 +262,9 @@ export class CadDraftController {
 
   _onDblClick(ev) {
     if (!this.activeTool || ![CadDraftTool.POLYLINE, CadDraftTool.SPLINE].includes(this.activeTool)) return;
-    if (this.chainPoints.length >= 2) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.commitActiveChain(false);
-    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    void queueNativeControllerInput(this, () => (dropDoubleClickPoint(this) >= 2 ? runNativeControllerAction(this, this._commitActiveChainSteps(false)) : undefined));
   }
 
   handlePointClick(pt) {
@@ -278,7 +279,7 @@ export class CadDraftController {
 
     if (!this.anchorPoint) {
       this.anchorPoint = { ...p };
-      this.chainPoints = [{ ...p }];
+      this.chainPoints = [{ ...p }]; this.chainIds = [];
       this.currentPreviewPoint = { ...p };
       const msg = this.activeTool === CadDraftTool.ARC ? 'ARC: Specify start point on circumference'
         : this.activeTool === CadDraftTool.ELLIPSE ? 'ELLIPSE: Specify major axis endpoint'
@@ -287,6 +288,9 @@ export class CadDraftController {
       this._updatePreview();
       return;
     }
+
+    const chained = [CadDraftTool.LINE, CadDraftTool.POLYLINE, CadDraftTool.SPLINE].includes(this.activeTool);
+    if (chained && repeats(p, this.anchorPoint)) return;
 
     // Subsequent click: commit geometry
     const targetLayer = this.resolveActiveLayer();
@@ -308,6 +312,7 @@ export class CadDraftController {
       // Continuous chaining: advance anchor to committed point
       this.anchorPoint = { ...p };
       this.chainPoints.push({ ...p });
+      this.chainIds.push(committed.id);
       this._updatePreview();
       return {line:committed.geometry};
     } else if (this.activeTool === CadDraftTool.POLYLINE) {
@@ -471,6 +476,7 @@ export class CadDraftController {
       if (this.chainPoints.length >= 2) {
         const targetLayer = this.resolveActiveLayer();
         const vertices = this.chainPoints.map((pt) => ({ x: pt.x, y: pt.y }));
+        if (close && vertices.length > 2 && repeats(this.chainPoints[0], this.chainPoints.at(-1))) vertices.pop();
         const poly = new DxfEntity({
           type: 'LWPOLYLINE',
           layerId: targetLayer,

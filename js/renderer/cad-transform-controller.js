@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,nativeActionPending} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {objectUnderPointer} from './cad-pointer-reach.js';
 /**
  * js/renderer/cad-transform-controller.js
  *
@@ -210,12 +211,8 @@ export class CadTransformController {
     const ndc=cadPointerNdc(ev,this.renderer,this.container);
     if(!ndc)return null;
     const {x:ndcX,y:ndcY,rect}=ndc;
-    const hit = this.renderer.pick?.(ndcX, ndcY);
-
-    if (hit?.comp && this.cadSession?.hasDocument?.()) {
-      const entityId = hit.comp.sourceEntityId || hit.comp.id;
-      return this.cadSession.getEntity(entityId) || hit.comp;
-    }
+    const near = objectUnderPointer(this, ev, this._pickWorldPoint(ev), 0);
+    if (near) return near;
     const spatial = this.cadSession?.spatialIndex;
     if (spatial?.searchProjectedPoint && this.renderer?.projectWorldToNdc) {
       const tol = Math.max(24 / Math.max(Math.min(rect.width, rect.height), 1), 0.025);

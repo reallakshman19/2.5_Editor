@@ -1,0 +1,45 @@
+name: 2D Draw tools, on screen and by macro
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'formats/**'
+      - 'geometry/**'
+      - 'hud/**'
+      - 'js/**'
+      - 'macro/**'
+      - 'runtime/cad/**'
+      - 'index.html'
+      - 'tests/site/cad-2d-tools-*'
+      - '.github/workflows/cad-2d-tools.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - name: Every 2D tool with real clicks, undo, redo, save and open, then by macro
+        run: node tests/site/cad-2d-tools-browser.mjs --site reports/site --shots reports/cad-2d-tools
+      - name: The page says so when the browser has no 3D graphics
+        run: node tests/site/start-problem-browser.mjs --site reports/site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cad-2d-tools
+          path: reports/cad-2d-tools

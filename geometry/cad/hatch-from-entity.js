@@ -1,4 +1,5 @@
 import {sourcePlaneZ,sourceVertices} from '../../core/geometry/cad-source-plane.js';
+import {eligibleSnapEntity} from '../../core/geometry/cad-snap-candidates.js';
 import {sampleHatchBoundary,measureHatch} from './native-hatch.js';
 // Reuse native DXF edge grammar: exact circle and bulged polyline, no guessed closure.
 export function nativeHatchBoundary(entity){
@@ -13,15 +14,18 @@ export function nativeHatchBoundary(entity){
  }else return null;
  const m=measureHatch({boundaries:[boundary]});return m&&m.area>0?{boundary,elevation:z}:null;
 }
-export function findHatchBoundary(pt,session,snap,renderer,container){
+/** The outline under the pointer, or else the smallest one around it. `reach` is in drawing units. */
+export function findHatchBoundary(pt,session,reach){
  if(!pt||!session?.hasDocument?.())return null;
- const tol=Math.max(120,snap?.calculateWorldTolerance?.(renderer?._camera,container?.clientHeight||800)||280);
- const candidates=session.spatialIndex?.searchPoint?.(pt.x,pt.y,tol)||[];
- for(const id of candidates){const e=session.getEntity(id);if(nativeHatchBoundary(e))return e;}
+ for(const id of session.spatialIndex?.searchPoint?.(pt.x,pt.y,reach)||[]){const e=session.getEntity(id);if(nativeHatchBoundary(e))return e;}
+ let best=null,least=Infinity;
  for(const e of session.document?.entities||[]){
+  if(!eligibleSnapEntity(e,session.document))continue;
   const n=nativeHatchBoundary(e);if(!n)continue;
   const pts=sampleHatchBoundary(n.boundary);let inside=false;
   for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)inside=!inside;}
-  if(inside)return e;
- }return null;
+  if(!inside)continue;
+  const area=measureHatch({boundaries:[n.boundary]}).area;if(area<least){best=e;least=area;}
+ }
+ return best;
 }

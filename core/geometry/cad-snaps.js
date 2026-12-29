@@ -404,10 +404,15 @@ export class CadSnapService {
 
     // 2. Extract intersection snaps (INT) between pairs of candidate entities
     if (activeModes.includes(CadSnapMode.INT) && candidateEntities.length >= 2) {
-      for (let i = 0; i < candidateEntities.length; i++) {
-        for (let j = i + 1; j < candidateEntities.length; j++) {
-          const e1 = candidateEntities[i];
-          const e2 = candidateEntities[j];
+      // A crossing within reach lies on two objects that are both within reach. In a dense drawing that leaves few pairs.
+      const near = candidateEntities.filter((e) => {
+        const p = this.calculateNearestPoint(e, cursorPoint);
+        return !p || pointDistance(cursorPoint, p) <= tolerance + 1e-6;
+      });
+      for (let i = 0; i < near.length; i++) {
+        for (let j = i + 1; j < near.length; j++) {
+          const e1 = near[i];
+          const e2 = near[j];
           const z=sourcePlaneZ(e1),z2=sourcePlaneZ(e2);if(z==null || z2==null || Math.abs(z-z2)>1e-8)continue;
           const intersections = findEntityIntersections(e1, e2);
           for (const pt of intersections) {

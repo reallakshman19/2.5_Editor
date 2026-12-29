@@ -46,6 +46,8 @@ export function rememberOcrProposals(plan){
  }
  return plan;
 }
+// The page copies a command before it queues it. The exact copy stays approved: a changed one still fails the match.
+export function carryOcrProposal(from,to){if(authorities.has(from))authorities.set(to,authorities.get(from));}
 export function matchesOcrProposal(s){
  const a=authorities.get(s);
  if(!a||!equal(a.metadata,s.sourceMetaBasis))return false;

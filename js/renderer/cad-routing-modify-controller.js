@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,nativeActionPending} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {objectUnderPointer,pointerReach} from './cad-pointer-reach.js';
 /**
  * js/renderer/cad-routing-modify-controller.js
  *
@@ -179,7 +180,7 @@ export class CadRoutingModifyController {
   }
 
   _getSearchTolerance() {
-    return this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 300;
+    return pointerReach(this, 300);
   }
 
   _pickWorldPoint(ev, planeZ = 0) {
@@ -190,28 +191,13 @@ export class CadRoutingModifyController {
     return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, planeZ) : null;
   }
 
-  _pickEntityAt(ev, fallbackWorldPt = null) {
-    if (this.renderer && this.container) {
-      const ndc=cadPointerNdc(ev,this.renderer,this.container);
-      if(ndc){
-        const {x:ndcX,y:ndcY}=ndc;
-        const hit = this.renderer.pick(ndcX, ndcY);
-        if (hit?.comp && this.cadSession?.hasDocument?.()) {
-          const id = hit.comp.sourceEntityId || hit.comp.id;
-          const ent = this.cadSession.getEntity(id);
-          if (ent) return ent;
-        }
-      }
-    }
-    const candidates = this._nearbyEntities(fallbackWorldPt);
-    return candidates[0] || null;
-  }
+  _pickEntityAt(ev, fallbackWorldPt = null) { return objectUnderPointer(this, ev, fallbackWorldPt, 300); }
 
   _nearbyEntities(pt, radius = this._getSearchTolerance()) {
     if (!pt || !this.cadSession?.hasDocument?.()) return [];
     const spatial = this.cadSession.spatialIndex;
     if (!spatial?.searchPoint) return [];
-    const ids = spatial.searchPoint(pt.x, pt.y, Math.max(radius, 80));
+    const ids = spatial.searchPoint(pt.x, pt.y, radius);
     return ids.map((id) => this.cadSession.getEntity(id)).filter((e) => e && !e.state?.deleted);
   }
 
@@ -294,21 +280,21 @@ export class CadRoutingModifyController {
     if(!rawPt){this.onPromptChange('Choose a visible point on the working plane.');return;}
     const snap = (this.snapController?.shouldResolvePoint?.() ?? this.snapController?.isSnapEnabled?.()) ? this.snapController.resolveSnap(rawPt) : null;
     const pt = snap?.point || rawPt;
-    let hitEntity = this._pickEntityAt(ev, pt);
+    let hitEntity = this._pickEntityAt(ev, rawPt);
     if (!hitEntity && snap?.entityId) hitEntity = this.cadSession.getEntity(snap.entityId);
-    this.processAction(hitEntity, pt);
+    this.processAction(hitEntity, pt, rawPt);
     ev.stopPropagation();
   }
 
-  processAction(hitEntity, clickPoint) {return runNativeControllerAction(this,this._processActionSteps(hitEntity,clickPoint));}
-  *_processActionSteps(hitEntity, clickPoint) {
+  processAction(hitEntity, clickPoint, rawPoint = clickPoint) {return runNativeControllerAction(this,this._processActionSteps(hitEntity,clickPoint,rawPoint));}
+  *_processActionSteps(hitEntity, clickPoint, rawPoint) {
     if (!this.activeTool || !this.cadSession?.hasDocument?.()) return null;
-    if (this.activeTool === CadRoutingTool.AUTO_BEND) return yield* this._processAutoBend(hitEntity, clickPoint);
+    if (this.activeTool === CadRoutingTool.AUTO_BEND) return yield* this._processAutoBend(hitEntity, clickPoint, rawPoint);
     if (this.activeTool === CadRoutingTool.AUTO_TEE) return yield* this._processAutoTee(hitEntity, clickPoint);
     return null;
   }
 
-  *_processAutoBend(entity, clickPoint) {
+  *_processAutoBend(entity, clickPoint, rawPoint) {
     if (this.step === 1) {
       if (clickPoint) {
         const polyCorner = this._findNearbyPolylineCorner(clickPoint, entity);
@@ -324,6 +310,7 @@ export class CadRoutingModifyController {
           return yield* this._commitLineBend(lineCorner.line1, lineCorner.line2);
         }
         this.pickedEntity1 = entity;
+        this.pickedPoint1 = rawPoint;
         this.step = 2;
         this._updatePrompt();
         return { step: 2, entity1: entity };
@@ -335,7 +322,7 @@ export class CadRoutingModifyController {
     if (this.step === 2 && this.pickedEntity1) {
       const line2 = entity?.type === 'LINE' ? entity : this._nearbyEntities(clickPoint).find((e) => e.type === 'LINE' && e.id !== this.pickedEntity1.id);
       if (!line2 || line2.id === this.pickedEntity1.id) return null;
-      const res = yield* this._commitLineBend(this.pickedEntity1, line2);
+      const res = yield* this._commitLineBend(this.pickedEntity1, line2, this.pickedPoint1, rawPoint);
       this.pickedEntity1 = null;
       this.step = 1;
       this._updatePrompt();
@@ -376,9 +363,10 @@ export class CadRoutingModifyController {
     return null;
   }
 
-  *_commitLineBend(line1, line2) {
+  /** With the two clicks the clicked side of a crossing stays; at a corner there is only one side. */
+  *_commitLineBend(line1, line2, pick1 = null, pick2 = null) {
     try {
-      const cmd = new FilletCommand({ entity1Id: line1.id, entity2Id: line2.id, radius: this.bendRadius });
+      const cmd = new FilletCommand({ entity1Id: line1.id, entity2Id: line2.id, radius: this.bendRadius, pick1, pick2 });
       const res = yield cmd;
       if (res.committedCommand.createdArc) {
         this.cadSession.selectionManager?.select([res.committedCommand.createdArc.id]);
@@ -453,7 +441,7 @@ export class CadRoutingModifyController {
     if (!this.THREE || !this._markerGroup) return;
     this._clearMarker();
     if (!pt) return;
-    const s = 140;
+    const s = pointerReach(this, 140);
     const z = (pt.z || 0) + 1;
     const geom = new this.THREE.BufferGeometry();
     geom.setAttribute('position', new this.THREE.Float32BufferAttribute([

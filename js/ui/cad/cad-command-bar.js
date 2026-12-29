@@ -2,6 +2,8 @@ import {nativeBarAction,committedBarCommand,nativeBarSave} from './cad-command-b
 import {finishNativeAction} from '../../renderer/cad-interactive-transaction.js';
 import {COMMON_PALETTE} from '../shared-palette-intents.js';
 import {commands,findCommand,wordHelp} from '../../commands/index.js';
+import {stepBack} from './cad-step-back.js';
+import {pointTowardsCursor} from '../../renderer/cad-draft-chain.js';
 import {isTypedPoint} from '../../../hud/hud-typed-point.js';
 import {openingTool} from '../tool-opening.js';
 import {submitCommandBarMacro} from './cad-command-macro-dispatch.js';
@@ -137,6 +139,12 @@ export class CadCommandBar {
 
   _submitMacro(raw){return submitCommandBarMacro(this.getMacroTerminal?.(),raw,this.setViewerStatus);}
 
+  /** A typed point. A bare number is a length: towards the cursor once there is a point to measure from, else along X. */
+  _typedPoint(raw, base, from) {
+    const length = from && /^[+-]?\d+(?:\.\d+)?$/.test(raw) ? pointTowardsCursor(this.coordinator?.draftController, from, Number(raw)) : null;
+    return length ? { toPoint: length } : parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+  }
+
   submit(rawInput) {
     const raw = String(rawInput || '').trim();
     const coord = this.coordinator;
@@ -152,6 +160,8 @@ export class CadCommandBar {
       coord?._deactivateAllTools?.();
       return this._tryIdleCadCommand(raw);
     }
+
+    if (word === 'U' && !writes && [draft,insert,annotate,modify].some(c=>c?.isToolActive?.())) return finishNativeAction(stepBack(coord), done => ({ ok: Boolean(done), mode: 'step-back' }));
 
     // 1. Active Draft tool (Line, Polyline, Spline, Circle, Arc)
     if (draft?.isToolActive?.()) {
@@ -179,7 +189,7 @@ export class CadCommandBar {
         }
       }
       try {
-        const parsed = parseDraftCommandOrThrow(raw, anchor, { axisLock: 'X' });
+        const parsed = this._typedPoint(raw, anchor, ['rectangle','polygon'].includes(draft.activeTool) ? null : draft.anchorPoint);
         return finishNativeAction(draft.handlePointClick(parsed.toPoint),res=>{const ok=res!==false&&res!==null;if(ok)this.lastPoint={...parsed.toPoint};return {ok,mode:'draft-point',point:parsed.toPoint};});
       } catch (err) {
         if (/^(?:LINE|POLYLINE|PLINE|RECTANGLE|RECT|RECTANG|POLYGON|CIRCLE|ARC|ELLIPSE|SPLINE|RAY|XLINE|MTEXT|TEXT|VALVE|FLANGE|TEE|SUPPORT|PIPE|ELBOW|REDUCER|UNDO|REDO|FIT|ZE|ORTHO|POLAR|SNAP|OSNAP|LAYERS|LA)\b/i.test(raw)) {
@@ -230,7 +240,7 @@ export class CadCommandBar {
       }
       try {
         const base = annotate.points?.at?.(-1) || this.lastPoint;
-        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const parsed = this._typedPoint(raw, base, annotate.points?.at?.(-1));
         return finishNativeAction(annotate.processAction(parsed.toPoint),res=>{const ok=res!==null&&res?.ok!==false;if(ok)this.lastPoint={...parsed.toPoint};return {ok,mode:'annotate-point',res};});
       } catch (err) {
         this.setViewerStatus(`Annotate input error: ${err.message}`, 'error');
@@ -252,7 +262,7 @@ export class CadCommandBar {
       if (tc.step >= 1) {
         try {
           const base = tc.basePoint || this.lastPoint;
-          const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+          const parsed = this._typedPoint(raw, base, tc.basePoint);
           const beforeStep = tc.step;
           return finishNativeAction(tc.processAction(null, parsed.toPoint, { exact: true }), res => {
             const ok = beforeStep === 1 || Boolean(res);
@@ -296,7 +306,7 @@ export class CadCommandBar {
       if (!raw) return null;
       try {
         const base = uc.firstPoint || this.lastPoint;
-        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const parsed = this._typedPoint(raw, base, uc.firstPoint);
         const res = uc.processAction(null, parsed.toPoint);
         this.lastPoint = { ...parsed.toPoint };
         return { ok: true, mode: 'utility-dist', point: parsed.toPoint, res };
@@ -315,7 +325,7 @@ export class CadCommandBar {
       }
       try {
         const base = uc.areaPoints?.at?.(-1) || this.lastPoint;
-        const parsed = parseDraftCommandOrThrow(raw, base, { axisLock: 'X' });
+        const parsed = this._typedPoint(raw, base, uc.areaPoints?.at?.(-1));
         const res = uc.processAction(null, parsed.toPoint);
         this.lastPoint = { ...parsed.toPoint };
         return { ok: true, mode: 'utility-area-point', point: parsed.toPoint, res };

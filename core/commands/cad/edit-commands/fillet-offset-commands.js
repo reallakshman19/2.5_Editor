@@ -1,9 +1,12 @@
 import {addGenerated} from './generated-entity.js';
+import {cornerArm,cornerCut,planJoinedCorner,planPolylineCorner} from './corner-plan.js';
+import {validateRemoval} from '../native-reference-validation.js';
 /**
  * core/commands/cad/edit-commands/fillet-offset-commands.js
  *
- * Native CAD Fillet and Offset Commands.
- * - FilletCommand: Connects two non-parallel lines with an arc of specified radius (or sharp corner if radius=0).
+ * Native CAD Fillet, Chamfer and Offset Commands.
+ * - FilletCommand: Connects two non-parallel lines or polyline sides with an arc of specified radius (or sharp corner if radius=0).
+ * - ChamferCommand: The same corner with a straight cut.
  * - OffsetCommand: Creates concentric/parallel copies of entities at a specified distance.
  *
  * Invariant: Does NOT import Three.js, DOM APIs, or CEG.
@@ -13,11 +16,7 @@ import {addGenerated} from './generated-entity.js';
 import { CadCommand } from '../cad-command.js';
 import { ChangeSet, snapshotEntityState, restoreEntityState, cloneNativeValue } from '../change-set.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
-import {
-  intersectLineLine,
-  pointDistance,
-  normalizeAngle,
-} from '../../../geometry/cad-intersections.js';
+import { intersectLineLine, normalizeAngle } from '../../../geometry/cad-intersections.js';
 import {
   offsetLineSegment,
   offsetCircleGeometry,
@@ -26,223 +25,169 @@ import {
 } from '../../../geometry/cad-offset-math.js';
 
 import {sourcePlaneZ} from '../../../geometry/cad-source-plane.js';
-const EPSILON = 1e-6;
 function assertPlanarCorner(a,b){
  const z=sourcePlaneZ(a),w=sourcePlaneZ(b);
  if(z==null||w==null||Math.abs(z-w)>1e-8)throw Error('Choose two lines on the same horizontal drawing plane; no corner was created.');
 }
+const pickOf=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;
 
-/**
- * Fillet two lines with an arc of specified radius.
- * If radius = 0, trims/extends both lines to meet at their exact intersection point.
- */
-export class FilletCommand extends CadCommand {
-  /**
-   * @param {Object} params
-   * @param {string} params.entity1Id
-   * @param {string} params.entity2Id
-   * @param {number} [params.radius=0]
-   */
-  constructor(params) {
-    super({ name: 'FILLET', description: `Fillet entities ${params.entity1Id} & ${params.entity2Id} (R=${params.radius ?? 0})` });
+/** What Fillet and Chamfer share: the two picked sides are cut back to the corner and joined. */
+class CornerCommand extends CadCommand {
+  constructor(params, text) {
+    super(text);
     this.entity1Id = params.entity1Id;
     this.entity2Id = params.entity2Id;
-    this.radius = Number(params.radius ?? 0);
-
+    // Where the two objects were picked. The picked side of a crossing stays; without picks the longer side does.
+    this.pick1 = pickOf(params.pick1);
+    this.pick2 = pickOf(params.pick2);
     this.snapshots = new Map();
-    this.createdArc = null;
+    this.created = null;
+    this.removed = null;
   }
 
   execute(document) {
     this.validate(document);
     const changeSet = new ChangeSet(this.name);
-    const line1 = document.getEntity(this.entity1Id);
-    const line2 = document.getEntity(this.entity2Id);
+    this.snapshots.clear();
+    this.created = this.removed = null;
+    const e1 = document.getEntity(this.entity1Id);
+    const e2 = document.getEntity(this.entity2Id);
+    if (!e1 || !e2) return changeSet;
+    if (e1.type !== 'LINE' || e2.type !== 'LINE') return this._executeOutline(document, e1, e2, changeSet);
+    if (e1.id === e2.id) return changeSet;
+    assertPlanarCorner(e1, e2);
 
-    if (!line1 || !line2 || line1.id === line2.id) return changeSet;
-    if (line1.type !== 'LINE' || line2.type !== 'LINE') return changeSet;
-    assertPlanarCorner(line1,line2);
-
-    const p1 = line1.geometry.start;
-    const p2 = line1.geometry.end;
-    const p3 = line2.geometry.start;
-    const p4 = line2.geometry.end;
-
-    // Intersection of infinite lines
+    const { start: p1, end: p2 } = e1.geometry, { start: p3, end: p4 } = e2.geometry;
     const hit = intersectLineLine(p1, p2, p3, p4, { asSegments: false });
-    if (!hit) {
-      return changeSet; // Lines are parallel
+    if (!hit) return changeSet; // Lines are parallel
+    const arm1 = cornerArm(p1, p2, hit.point, this.pick1), arm2 = cornerArm(p3, p4, hit.point, this.pick2);
+    const cut = cornerCut(hit.point, arm1, arm2, this.style());
+    if (!cut) return changeSet;
+
+    for (const [line, arm, point] of [[e1, arm1, cut.p1], [e2, arm2, cut.p2]]) {
+      this.snapshots.set(line.id, snapshotEntityState(line));
+      const end = arm.nearEnd ? 'end' : 'start';
+      line.geometry[end] = { x: point.x, y: point.y, z: line.geometry[end].z ?? 0 };
+      line.markModified();
     }
-
-    const P = hit.point;
-    this.snapshots.set(line1.id, snapshotEntityState(line1));
-    this.snapshots.set(line2.id, snapshotEntityState(line2));
-
-    // Determine which endpoint of each line is closer to intersection P
-    const dist1S = pointDistance(p1, P);
-    const dist1E = pointDistance(p2, P);
-    const line1NearEnd = dist1E < dist1S; // If true, end is closer to P
-
-    const dist2S = pointDistance(p3, P);
-    const dist2E = pointDistance(p4, P);
-    const line2NearEnd = dist2E < dist2S; // If true, end is closer to P
-
-    const farPt1 = line1NearEnd ? p1 : p2;
-    const farPt2 = line2NearEnd ? p3 : p4;
-
-    // Unit directions pointing AWAY from intersection P towards the far points
-    const d1x = farPt1.x - P.x;
-    const d1y = farPt1.y - P.y;
-    const len1 = Math.sqrt(d1x * d1x + d1y * d1y);
-
-    const d2x = farPt2.x - P.x;
-    const d2y = farPt2.y - P.y;
-    const len2 = Math.sqrt(d2x * d2x + d2y * d2y);
-
-    if (len1 < EPSILON || len2 < EPSILON) return changeSet;
-
-    const u1 = { x: d1x / len1, y: d1y / len1 };
-    const u2 = { x: d2x / len2, y: d2y / len2 };
-
-    if (this.radius === 0) {
-      // Sharp corner: set closer endpoint of each line to P
-      if (line1NearEnd) {
-        line1.geometry.end = { x: P.x, y: P.y, z: p2.z ?? 0 };
-      } else {
-        line1.geometry.start = { x: P.x, y: P.y, z: p1.z ?? 0 };
-      }
-
-      if (line2NearEnd) {
-        line2.geometry.end = { x: P.x, y: P.y, z: p4.z ?? 0 };
-      } else {
-        line2.geometry.start = { x: P.x, y: P.y, z: p3.z ?? 0 };
-      }
-
-      line1.markModified();
-
-      line2.markModified();
-
-
-      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
-      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
-    } else {
-      // Fillet arc with radius > 0
-      // Dot product between directions
-      const dot = u1.x * u2.x + u1.y * u2.y;
-      const angle = Math.acos(Math.max(-1, Math.min(1, dot))); // Angle between vectors
-      if (Math.abs(angle) < 1e-4 || Math.abs(angle - Math.PI) < 1e-4) {
-        return changeSet;
-      }
-
-      // Distance from intersection P to tangent points
-      const d = this.radius / Math.tan(angle / 2);
-      if(!Number.isFinite(d)||d<0||d>=Math.min(len1,len2))throw Error('Fillet radius exceeds the available line lengths. Choose a smaller radius.');
-
-      const cleanFloat = (n) => Math.round(n * 1e10) / 1e10;
-
-      // Tangent points T1 and T2
-      const t1 = { x: cleanFloat(P.x + u1.x * d), y: cleanFloat(P.y + u1.y * d) };
-      const t2 = { x: cleanFloat(P.x + u2.x * d), y: cleanFloat(P.y + u2.y * d) };
-
-      // Bisector vector
-      const bx = u1.x + u2.x;
-      const by = u1.y + u2.y;
-      const blen = Math.sqrt(bx * bx + by * by);
-      if (blen < EPSILON) return changeSet;
-
-      const bisector = { x: bx / blen, y: by / blen };
-      const distToCenter = this.radius / Math.sin(angle / 2);
-      const center = {
-        x: cleanFloat(P.x + bisector.x * distToCenter),
-        y: cleanFloat(P.y + bisector.y * distToCenter),
-      };
-
-      // Angles from center to T1 and T2
-      let a1 = normalizeAngle((Math.atan2(t1.y - center.y, t1.x - center.x) * 180) / Math.PI);
-      let a2 = normalizeAngle((Math.atan2(t2.y - center.y, t2.x - center.x) * 180) / Math.PI);
-
-      // Determine counter-clockwise arc direction: cross product of (T1 - C) and (T2 - C)
-      const v1x = t1.x - center.x;
-      const v1y = t1.y - center.y;
-      const v2x = t2.x - center.x;
-      const v2y = t2.y - center.y;
-      const cross = v1x * v2y - v1y * v2x;
-
-      let startAngle = a1;
-      let endAngle = a2;
-      if (cross < 0) {
-        startAngle = a2;
-        endAngle = a1;
-      }
-
-      // Trim lines to tangent points
-      if (line1NearEnd) {
-        line1.geometry.end = { x: t1.x, y: t1.y, z: p2.z ?? 0 };
-      } else {
-        line1.geometry.start = { x: t1.x, y: t1.y, z: p1.z ?? 0 };
-      }
-
-      if (line2NearEnd) {
-        line2.geometry.end = { x: t2.x, y: t2.y, z: p4.z ?? 0 };
-      } else {
-        line2.geometry.start = { x: t2.x, y: t2.y, z: p3.z ?? 0 };
-      }
-
-      line1.markModified();
-
-      line2.markModified();
-
-
-      // Create new fillet ARC entity
-      this.createdArc = new DxfEntity({
-        type: 'ARC',
-        layerId: line1.layerId,
-        space: line1.space,
-        style: cloneNativeValue(line1.style || {}),
-        geometry: {
-          center: { x: center.x, y: center.y, z: p1.z ?? 0 },
-          radius: this.radius,
-          startAngle,
-          endAngle,
-        },
+    if (!cut.sharp) {
+      this.created = new DxfEntity({
+        ...this.joint(cut, p1.z ?? 0),
+        layerId: e1.layerId,
+        space: e1.space,
+        style: cloneNativeValue(e1.style || {}),
         state: { modified: true, generated: true },
       });
-
-      this.createdArc.ownerHandle=line1.ownerHandle;this.createdArc.layoutId=line1.layoutId;
-      addGenerated(document,this.createdArc);
-
-      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
-      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
-      changeSet.addAdded(this.createdArc);
+      this.created.ownerHandle = e1.ownerHandle;
+      this.created.layoutId = e1.layoutId;
+      addGenerated(document, this.created);
     }
+    for (const line of [e1, e2]) changeSet.addModified(line.id, line, this.snapshots.get(line.id), snapshotEntityState(line));
+    if (this.created) changeSet.addAdded(this.created);
+    this.executed = true;
+    return changeSet;
+  }
 
+  /** Two sides of one polyline, or the end of one with a line or another polyline: one outline stays. */
+  _executeOutline(document, e1, e2, changeSet) {
+    const one = e1.id === e2.id;
+    const vertices = one ? planPolylineCorner(e1, this.pick1, this.pick2, this.style()) : planJoinedCorner(e1, e2, this.pick1, this.pick2, this.style());
+    if (!vertices) return changeSet;
+    const keep = e1.type === 'LWPOLYLINE' ? e1 : e2, other = keep === e1 ? e2 : e1;
+    this.snapshots.set(keep.id, snapshotEntityState(keep));
+    if (!one) {
+      validateRemoval(document, [other]);
+      const snapshot = snapshotEntityState(other), res = document.removeEntity(other);
+      this.removed = { entity: res.entity, index: res.index, snapshot };
+      changeSet.addDeleted(res.entity, res.index);
+    }
+    keep.geometry.vertices = vertices;
+    keep.markModified();
+    changeSet.addModified(keep.id, keep, this.snapshots.get(keep.id), snapshotEntityState(keep));
     this.executed = true;
     return changeSet;
   }
 
   undo(document) {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
-
+    if (this.created) {
+      const res = document.removeEntity(this.created.id);
+      if (res?.entity) changeSet.addDeleted(res.entity, res.index);
+      this.created = null;
+    }
+    if (this.removed) {
+      const { entity, index, snapshot } = this.removed;
+      restoreEntityState(entity, snapshot, document);
+      document.addEntity(entity, index);
+      changeSet.addAdded(entity);
+      this.removed = null;
+    }
     for (const [id, snap] of this.snapshots.entries()) {
       const ent = document.getEntity(id);
-      if (ent) {
-        const cur = snapshotEntityState(ent);
-        restoreEntityState(ent, snap, document);
-        changeSet.addModified(id, ent, cur, snap);
-      }
+      if (!ent) continue;
+      const cur = snapshotEntityState(ent);
+      restoreEntityState(ent, snap, document);
+      changeSet.addModified(id, ent, cur, snap);
     }
-
-    if (this.createdArc) {
-      const res = document.removeEntity(this.createdArc.id);
-      if (res && res.entity) {
-        changeSet.addDeleted(res.entity, res.index);
-      }
-      this.createdArc = null;
-    }
-
     this.executed = false;
     return changeSet;
   }
+}
+
+/**
+ * Fillet two lines or polyline sides with an arc of specified radius.
+ * If radius = 0, trims/extends both sides to meet at their exact intersection point.
+ */
+export class FilletCommand extends CornerCommand {
+  /**
+   * @param {Object} params
+   * @param {string} params.entity1Id
+   * @param {string} params.entity2Id - The same id as entity1Id for two sides of one polyline
+   * @param {number} [params.radius=0]
+   * @param {{x: number, y: number}} [params.pick1] - Where the first object was picked
+   * @param {{x: number, y: number}} [params.pick2] - Where the second object was picked
+   */
+  constructor(params) {
+    super(params, { name: 'FILLET', description: `Fillet entities ${params.entity1Id} & ${params.entity2Id} (R=${params.radius ?? 0})` });
+    this.radius = Number(params.radius ?? 0);
+  }
+
+  get createdArc() { return this.created; }
+  style() { return { radius: this.radius }; }
+
+  joint({ p1, p2, center, bulge }, z) {
+    const angle = (p) => normalizeAngle((Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI);
+    const [from, to] = bulge > 0 ? [p1, p2] : [p2, p1];
+    return { type: 'ARC', geometry: { center: { ...center, z }, radius: this.radius, startAngle: angle(from), endAngle: angle(to) } };
+  }
+}
+
+/**
+ * Chamfer two lines or polyline sides with a straight cut at distances dist1 and dist2.
+ * If dist1=0 and dist2=0, acts as sharp corner join.
+ */
+export class ChamferCommand extends CornerCommand {
+  /**
+   * @param {Object} params
+   * @param {string} params.entity1Id
+   * @param {string} params.entity2Id - The same id as entity1Id for two sides of one polyline
+   * @param {number} [params.dist1=0]
+   * @param {number} [params.dist2=0]
+   * @param {{x: number, y: number}} [params.pick1] - Where the first object was picked
+   * @param {{x: number, y: number}} [params.pick2] - Where the second object was picked
+   */
+  constructor(params) {
+    super(params, {
+      name: 'CHAMFER',
+      description: `Chamfer entities ${params.entity1Id} & ${params.entity2Id} (D1=${params.dist1 ?? 0}, D2=${params.dist2 ?? params.dist1 ?? 0})`,
+    });
+    this.dist1 = Math.max(0, Number(params.dist1 ?? 0));
+    this.dist2 = Math.max(0, Number(params.dist2 ?? params.dist1 ?? 0));
+  }
+
+  get createdLine() { return this.created; }
+  style() { return { dist1: this.dist1, dist2: this.dist2 }; }
+  joint({ p1, p2 }, z) { return { type: 'LINE', geometry: { start: { ...p1, z }, end: { ...p2, z } } }; }
 }
 
 /**
@@ -324,168 +269,6 @@ export class OffsetCommand extends CadCommand {
     const changeSet = new ChangeSet(`UNDO_${this.name}`);
     for(const e of this.createdEntities){const res=document.removeEntity(e.id);if(res?.entity)changeSet.addDeleted(res.entity,res.index);}
     this.createdEntity=null;
-    this.executed = false;
-    return changeSet;
-  }
-}
-
-/**
- * Chamfer two lines with beveled straight segment at distances dist1 and dist2.
- * If dist1=0 and dist2=0, acts as sharp corner join.
- */
-export class ChamferCommand extends CadCommand {
-  /**
-   * @param {Object} params
-   * @param {string} params.entity1Id
-   * @param {string} params.entity2Id
-   * @param {number} [params.dist1=0]
-   * @param {number} [params.dist2=0]
-   */
-  constructor(params) {
-    super({
-      name: 'CHAMFER',
-      description: `Chamfer entities ${params.entity1Id} & ${params.entity2Id} (D1=${params.dist1 ?? 0}, D2=${params.dist2 ?? params.dist1 ?? 0})`,
-    });
-    this.entity1Id = params.entity1Id;
-    this.entity2Id = params.entity2Id;
-    this.dist1 = Math.max(0, Number(params.dist1 ?? 0));
-    this.dist2 = Math.max(0, Number(params.dist2 ?? params.dist1 ?? 0));
-
-    this.snapshots = new Map();
-    this.createdLine = null;
-  }
-
-  execute(document) {
-    this.validate(document);
-    const changeSet = new ChangeSet(this.name);
-    const line1 = document.getEntity(this.entity1Id);
-    const line2 = document.getEntity(this.entity2Id);
-
-    if (!line1 || !line2 || line1.id === line2.id) return changeSet;
-    if (line1.type !== 'LINE' || line2.type !== 'LINE') return changeSet;
-    assertPlanarCorner(line1,line2);
-
-    const p1 = line1.geometry.start;
-    const p2 = line1.geometry.end;
-    const p3 = line2.geometry.start;
-    const p4 = line2.geometry.end;
-
-    // Intersection of infinite lines
-    const hit = intersectLineLine(p1, p2, p3, p4, { asSegments: false });
-    if (!hit) return changeSet; // Lines are parallel
-
-    const P = hit.point;
-    this.snapshots.set(line1.id, snapshotEntityState(line1));
-    this.snapshots.set(line2.id, snapshotEntityState(line2));
-
-    const dist1S = pointDistance(p1, P);
-    const dist1E = pointDistance(p2, P);
-    const line1NearEnd = dist1E < dist1S;
-
-    const dist2S = pointDistance(p3, P);
-    const dist2E = pointDistance(p4, P);
-    const line2NearEnd = dist2E < dist2S;
-
-    const farPt1 = line1NearEnd ? p1 : p2;
-    const farPt2 = line2NearEnd ? p3 : p4;
-
-    const d1x = farPt1.x - P.x;
-    const d1y = farPt1.y - P.y;
-    const len1 = Math.sqrt(d1x * d1x + d1y * d1y);
-
-    const d2x = farPt2.x - P.x;
-    const d2y = farPt2.y - P.y;
-    const len2 = Math.sqrt(d2x * d2x + d2y * d2y);
-
-    if (len1 < EPSILON || len2 < EPSILON) return changeSet;
-
-    const u1 = { x: d1x / len1, y: d1y / len1 };
-    const u2 = { x: d2x / len2, y: d2y / len2 };
-
-    const cleanFloat = (n) => Math.round(n * 1e10) / 1e10;
-
-    if (this.dist1 === 0 && this.dist2 === 0) {
-      if (line1NearEnd) {
-        line1.geometry.end = { x: P.x, y: P.y, z: p2.z ?? 0 };
-      } else {
-        line1.geometry.start = { x: P.x, y: P.y, z: p1.z ?? 0 };
-      }
-      if (line2NearEnd) {
-        line2.geometry.end = { x: P.x, y: P.y, z: p4.z ?? 0 };
-      } else {
-        line2.geometry.start = { x: P.x, y: P.y, z: p3.z ?? 0 };
-      }
-
-      line1.markModified();
-      line2.markModified();
-
-      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
-      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
-    } else {
-      if(!Number.isFinite(this.dist1)||!Number.isFinite(this.dist2)||this.dist1>=len1||this.dist2>=len2)throw Error('Chamfer distances exceed available line lengths. Choose smaller distances.');
-      const c1 = { x: cleanFloat(P.x + u1.x * this.dist1), y: cleanFloat(P.y + u1.y * this.dist1) };
-      const c2 = { x: cleanFloat(P.x + u2.x * this.dist2), y: cleanFloat(P.y + u2.y * this.dist2) };
-
-      if (line1NearEnd) {
-        line1.geometry.end = { x: c1.x, y: c1.y, z: p2.z ?? 0 };
-      } else {
-        line1.geometry.start = { x: c1.x, y: c1.y, z: p1.z ?? 0 };
-      }
-
-      if (line2NearEnd) {
-        line2.geometry.end = { x: c2.x, y: c2.y, z: p4.z ?? 0 };
-      } else {
-        line2.geometry.start = { x: c2.x, y: c2.y, z: p3.z ?? 0 };
-      }
-
-      line1.markModified();
-      line2.markModified();
-
-      this.createdLine = new DxfEntity({
-        type: 'LINE',
-        layerId: line1.layerId,
-        space: line1.space,
-        style: cloneNativeValue(line1.style || {}),
-        geometry: {
-          start: { x: c1.x, y: c1.y, z: p1.z ?? 0 },
-          end: { x: c2.x, y: c2.y, z: p2.z ?? 0 },
-        },
-        state: { modified: true, generated: true },
-      });
-
-      this.createdLine.ownerHandle = line1.ownerHandle;
-      this.createdLine.layoutId = line1.layoutId;
-      addGenerated(document, this.createdLine);
-
-      changeSet.addModified(line1.id, line1, this.snapshots.get(line1.id), snapshotEntityState(line1));
-      changeSet.addModified(line2.id, line2, this.snapshots.get(line2.id), snapshotEntityState(line2));
-      changeSet.addAdded(this.createdLine);
-    }
-
-    this.executed = true;
-    return changeSet;
-  }
-
-  undo(document) {
-    const changeSet = new ChangeSet(`UNDO_${this.name}`);
-
-    for (const [id, snap] of this.snapshots.entries()) {
-      const ent = document.getEntity(id);
-      if (ent) {
-        const cur = snapshotEntityState(ent);
-        restoreEntityState(ent, snap, document);
-        changeSet.addModified(id, ent, cur, snap);
-      }
-    }
-
-    if (this.createdLine) {
-      const res = document.removeEntity(this.createdLine.id);
-      if (res && res.entity) {
-        changeSet.addDeleted(res.entity, res.index);
-      }
-      this.createdLine = null;
-    }
-
     this.executed = false;
     return changeSet;
   }

@@ -16,7 +16,7 @@ import {
 import {captureOcrRecords} from '../runtime/cad/ocr-analysis-protocol.js';
 import { analyzeOcrConversion, autoSuggestOcrOptions } from '../core/geometry/ocr-reconstruct/index.js';
 
-function resolveIds(doc, session, ctx, rawToken = null) {
+export function resolveIds(doc, session, ctx, rawToken = null) {
   if (rawToken) {
     const parts = String(rawToken).split(',').map((s) => s.trim()).filter(Boolean);
     const matched = parts.filter((id) => doc.getEntity(id) || session.getEntity(id));

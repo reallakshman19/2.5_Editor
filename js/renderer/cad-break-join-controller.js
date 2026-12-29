@@ -1,5 +1,6 @@
 import {runNativeControllerAction,retireNativeAction,nativeActionPending} from './cad-interactive-transaction.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
+import {nearestObject,objectUnderPointer,pointerReach} from './cad-pointer-reach.js';
 /**
  * js/renderer/cad-break-join-controller.js
  *
@@ -193,32 +194,12 @@ export class CadBreakJoinController {
   }
 
   _pickEntityAt(ev, fallbackWorldPoint = null) {
-    if (this.renderer && this.container) {
-      const ndc=cadPointerNdc(ev,this.renderer,this.container);
-      if(ndc){
-        const {x:ndcX,y:ndcY}=ndc;
-        const hit = this.renderer.pick(ndcX, ndcY);
-        if (hit?.comp && this.cadSession?.hasDocument?.()) {
-          const entityId = hit.comp.sourceEntityId || hit.comp.id;
-          const ent = this.cadSession.getEntity(entityId);
-          if (ent) return ent;
-        }
-      }
-    }
-    return this._resolveNearbyEntity(fallbackWorldPoint);
+    const types = this.activeTool === CadBreakJoinTool.JOIN ? JOINABLE_TYPES : BREAKABLE_TYPES;
+    return objectUnderPointer(this, ev, fallbackWorldPoint, 250, (ent) => types.has(String(ent.type).toUpperCase()));
   }
 
   _resolveNearbyEntity(worldPt, allowedSet = BREAKABLE_TYPES) {
-    if (!worldPt || !this.cadSession?.hasDocument?.()) return null;
-    const spatial = this.cadSession.spatialIndex;
-    if (!spatial?.searchPoint) return null;
-    const tol = this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) || 250;
-    const ids = spatial.searchPoint(worldPt.x, worldPt.y, Math.max(tol, 50));
-    for (const id of ids) {
-      const ent = this.cadSession.getEntity(id);
-      if (ent && !ent.state?.deleted && allowedSet.has(String(ent.type).toUpperCase())) return ent;
-    }
-    return null;
+    return nearestObject(this, worldPt, 250, (ent) => allowedSet.has(String(ent.type).toUpperCase()));
   }
 
   _resolveSnappedPoint(rawPt) {
@@ -251,7 +232,7 @@ export class CadBreakJoinController {
     if(!rawPt){this.onPromptChange('Choose a visible point on the working plane.');return;}
     const snap = this._resolveSnappedPoint(rawPt);
     const pt = snap?.point || rawPt;
-    let hitEntity = this._pickEntityAt(ev, pt);
+    let hitEntity = this._pickEntityAt(ev, rawPt);
     if (!hitEntity && snap?.entityId) hitEntity = this.cadSession.getEntity(snap.entityId);
     this.processAction(hitEntity, pt);
     ev.stopPropagation();
@@ -290,7 +271,7 @@ export class CadBreakJoinController {
     if (this.step === 2 && this.targetEntity) {
       const pt2 = clickPoint || this.breakPoint1;
       const dist = pointDistance(this.breakPoint1, pt2);
-      const splitTol = this.snapController?.calculateWorldTolerance?.(this.renderer?._camera, this.container?.clientHeight || 800) * 0.25 || 1e-2;
+      const splitTol = pointerReach(this, 0) * 0.25;
       const useSplit = dist <= Math.max(splitTol, 1e-3) && !requiresTwoPoints(this.targetEntity);
       return this._commitBreak(this.targetEntity, this.breakPoint1, useSplit ? null : pt2);
     }
@@ -426,7 +407,7 @@ export class CadBreakJoinController {
     this._clearMarkers();
     const pts = [anchorPt, hoverPt].filter(Boolean);
     if (!pts.length) return;
-    const size = 120;
+    const size = pointerReach(this, 120);
     const positions = [];
     for (const p of pts) {
       const z = (p.z || 0) + 1;

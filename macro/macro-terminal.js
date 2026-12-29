@@ -475,10 +475,13 @@ export function initMacroTerminal(options) {
       const isRedo = e.key.toLowerCase() === 'y' || e.shiftKey;
       const cad = getCadCoordinator?.();
       if (cad?.hasDocument?.() && !ctx.routeState?.active) {
-        const res = isRedo ? cad.redo() : cad.undo();
-        const msg = res ? (isRedo ? 'Redo applied' : 'Undo applied') : (isRedo ? 'Nothing to redo' : 'Nothing to undo');
-        log(res ? `${isRedo ? '↷' : '↶'} ${msg}` : `• ${msg}`, res ? '#fbbf24' : '#94a3b8');
-        setStatus('idle', msg);
+        enqueueUi(async () => {
+          const res = await (isRedo ? cad.redo() : cad.undo());
+          const msg = res ? (isRedo ? 'Redo applied' : 'Undo applied') : (isRedo ? 'Nothing to redo' : 'Nothing to undo');
+          log(res ? `${isRedo ? '↷' : '↶'} ${msg}` : `• ${msg}`, res ? '#fbbf24' : '#94a3b8');
+          setStatus('idle', msg);
+          updateBadges();
+        }).catch((err) => { log(err.message, '#ef4444'); setStatus('error', err.message); });
       } else {
         enqueueUi(async () => {
           const engine = getRouteEngine?.(), hist = engine?.getState()?.history;
