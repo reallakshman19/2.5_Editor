@@ -23,7 +23,7 @@ class Hand extends Person{
  async state(){return modelState(await this.page.evaluate(()=>{const e=window.__viewerShell.getRouteEngine();return {parts:e.getDerivedComponents(),model:e.getState().model};}));}
  raw(){return this.page.evaluate(()=>JSON.stringify(window.__viewerShell.getRouteEngine().getState().model));}
  /** Waits until the model stands still. */
- async settle(){let last=null;for(let i=0;i<40;i++){const now=await this.page.evaluate(()=>window.__viewerShell.getRouteEngine().getRevision?.()??window.__viewerShell.getRouteEngine().getState().history.undoStack.length+'/'+window.__viewerShell.getRouteEngine().getState().history.redoStack.length);if(now===last&&i>1)return;last=now;await this.page.waitForTimeout(60);}}
+ async settle(){let last=null;for(let i=0;i<40;i++){const now=await this.page.evaluate(()=>window.__viewerShell.getRouteEngine().getModelRevision?.()??window.__viewerShell.getRouteEngine().getState().history.undoStack.length+'/'+window.__viewerShell.getRouteEngine().getState().history.redoStack.length);if(now===last&&i>1)return;last=now;await this.page.waitForTimeout(60);}}
  async spot(x,y,z=0){const p=await this.at([x,y,z]);const over=await this.page.evaluate(p=>{const e=document.elementFromPoint(p.x,p.y),c=document.getElementById('hifi-viewer-canvas');return !e?'outside the window':c.contains(e)&&!e.closest('.hud-overlay,.edit-strip,.edit-to-model,.change-panel,.edit-bar')?null:(e.closest('[id]')?.id||e.className||e.localName);},p);if(over)throw Error('The point '+[x,y,z]+' is covered by '+over);return p;}
  async unit(){const a=await this.at([0,0,0]),b=await this.at([1000,0,0]);return 1000/Math.hypot(a.x-b.x,a.y-b.y);}
  /** dx and dy are pixels beside the point, as an unsteady hand would be. */
@@ -55,7 +55,7 @@ class Hand extends Person{
   const b=p.getByRole('button',{name:button,exact:true});await this.until(()=>b.isEnabled(),v=>v,'the button '+button+' ('+await p.locator('footer p').textContent()+')');await b.click();await p.waitFor({state:'detached'});await this.settle();}
  async says(want){return this.until(()=>this.said(),t=>want.test(t),'a message like '+want,4000);}
  said(){return this.page.evaluate(()=>['#hifi-status-text','#hifi-viewer-status','.edit-strip [role=status]','.edit-to-model','.hud-overlay','.shared-engineering-edit-panel'].flatMap(s=>[...document.querySelectorAll(s)]).filter(e=>e.checkVisibility()).map(e=>e.innerText).join(' | '));}
- count(n){return this.until(()=>this.picked(),l=>l.length===n,n+' picked parts',4000);}
+ selected(n){return this.until(()=>this.picked(),l=>l.length===n,n+' picked parts',4000);}
  aid(name,want){return this.until(()=>this.page.evaluate(n=>window.__hudApi.getSnapController()[n],name),v=>v===want,name+' '+want,3000);}
  shown(sel,want=true){return this.until(()=>this.page.evaluate(s=>[...document.querySelectorAll(s)].some(e=>e.checkVisibility()),sel),v=>v===want,sel+(want?'':' not')+' on the screen',6000);}
  async workspace(id){await this.page.click('#hifi-workspace-button');await this.page.click('[data-workspace="'+id+'"]');await this.page.waitForFunction(id=>document.getElementById('hifi-shell').dataset.workspace===id,id);}
@@ -114,7 +114,7 @@ async function macroLine(page,text){
 async function byMacro(t,c,screen){
  const {page}=t,before=await t.state();await tray(page);let said='';for(const line of c.macro){said+=await macroLine(page,line)+' ';await t.settle();}
  const state=await t.state();wants(c,state,before,.02);
- if(c.macroSays&&!c.macroSays.test(said))throw Error('The terminal said: '+said.slice(0,200));if(c.macroPicked)await t.count(c.macroPicked);
+ if(c.macroSays&&!c.macroSays.test(said))throw Error('The terminal said: '+said.slice(0,200));if(c.macroPicked)await t.selected(c.macroPicked);
  if(screen?.state&&c.compare!==false)compare(state.list,screen.state.list,screen.tol,'macro and screen differ');
  const n=c.macroSteps??c.steps??1;
  for(const _ of steps(n)){await macroLine(page,'UNDO');await t.settle();}if(n)compare(before.list,(await t.state()).list,.01,'after macro UNDO');
