@@ -31,14 +31,13 @@ export function createMacroScriptLintIssue(entry = {}, severity = 'error', messa
   };
 }
 
+// Shapes, notes, AREA and SELECTSIMILAR also work in Smart 2D Model, as construction guides: see macro-smart-2d.js.
 const CAD_ONLY_COMMANDS = new Set([
-  'CAD_NEW', 'EXPORT_DXF', 'RECTANGLE', 'RECT', 'RECTANG', 'POLYGON', 'POL', 'PG', 'ELLIPSE', 'EL',
-  'LEADER', 'LE', 'QL', 'HATCH', 'H', 'BH', 'RAY', 'XLINE', 'BLOCK', 'INSERT',
+  'CAD_NEW', 'EXPORT_DXF', 'RAY', 'XLINE', 'BLOCK', 'INSERT',
   'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR', 'COPY', 'CO', 'CP', 'COPY_ENT', 'SCALE', 'SC', 'SCALE_ENT',
-  'DIM_LINEAR', 'DL', 'DIMLIN', 'DIMLINEAR', 'DIM_ALIGNED', 'DA', 'DIMALIGNED', 'DIM_RADIUS', 'DR', 'DIMRAD', 'DIMRADIUS',
-  'MTEXT', 'MT', 'FILLET', 'F', 'FL', 'CHAMFER', 'CH', 'CHA', 'OFFSET', 'O', 'OF', 'TRIM', 'TR', 'EXTEND', 'EX',
-  'JOIN', 'J', 'EXPLODE', 'X', 'MATCHPROP', 'MA', 'AREA', 'AA', 'SECTIONPROPS', 'SECTIONCSV', 'SECTIONJSON',
-  'OCR_CONVERT', 'OCR', 'OCRNATIVE', 'OCRCONVERT', 'CUT', 'SELECTSIMILAR', 'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
+  'FILLET', 'F', 'FL', 'CHAMFER', 'CH', 'CHA', 'OFFSET', 'O', 'OF', 'TRIM', 'TR', 'EXTEND', 'EX',
+  'JOIN', 'J', 'EXPLODE', 'X', 'MATCHPROP', 'MA', 'SECTIONPROPS', 'SECTIONCSV', 'SECTIONJSON',
+  'OCR_CONVERT', 'OCR', 'OCRNATIVE', 'OCRCONVERT', 'CUT', 'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
 ]);
 
 export function lintMacroScriptEntries(entries = [], options = {}) {

@@ -135,8 +135,20 @@ export function createPipeDrawing({
     return pipeClick;
   }
 
-  function move(event, state, point, anchor) {
-    pipeSnaps.move(event, pipeScope(state, point, anchor), (port, precise) => {
+  /** Pointing goes on while the preview of the point before is being drawn: only another anchor, tool or model makes it stale. */
+  const same = (a, b) => a === b || Boolean(a && b) && a.x === b.x && a.y === b.y && a.z === b.z;
+  function pointing(state, point, anchor) {
+    const engine = shellApi.getRouteEngine?.(), generation = getGeneration();
+    return {...pipeScope(state, point, anchor), current: () => {
+      const now = store.getState();
+      return generation === getGeneration() && now.mode === state.mode && !isCadActive() && shellApi.getRouteEngine?.() === engine
+        && same(now.draft?.anchorPoint || now.draftPoints?.at(-1) || null, anchor || null);
+    }};
+  }
+
+  function move(event, seen, point, anchor) {
+    pipeSnaps.move(event, pointing(seen, point, anchor), (port, precise) => {
+      const state = store.getState();
       if (offAxis(state, anchor, port)) port = null;
       if (state.lockedAxis && anchor) precise = null;
       const snap = port ? {mode:'END', point:port.point, isObjectSnap:true} :

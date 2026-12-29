@@ -8,7 +8,7 @@ import {comparePipeSchedules,preferredPipeSizeSteps} from './pipe-selection-orde
 import {kindName,routeName} from './part-names.js';
 import {steelJoints,steelScopes,isLevel} from './steel-joints.js';
 import {steelKind} from './steel-change-plan.js';
-import {recordOf} from './steel-member-edit.js';
+import {isSteelRoute,recordOf} from './steel-member-edit.js';
 import {routeDependencies} from './route-dependencies.js';
 import {isTray,steelSection,steelSections} from '../../data/catalogue/steel-catalogue.js';
 const FAMILIES=['ELBOW','REDUCER','VALVE','FLANGE','GASKET'],number=(a,b)=>Number(a)-Number(b),present=v=>v!==null&&v!==undefined&&v!=='',list=(rows,key,sort)=>[...new Set(rows.map(r=>r[key]).filter(present).map(String))].sort(sort);
@@ -67,3 +67,11 @@ export function steelBasis(model,routeIds){
 }
 /** The next heavier or lighter section of the same family. */
 export function nextSection(basis,step){const now=basis.now.section[0],me=basis.sections.find(s=>s.id===now),row=basis.sections.filter(s=>s.family===me?.family).sort((a,b)=>a.massKgM-b.massKgM),i=row.findIndex(s=>s.id===now);return i<0?null:row[i+step]?.id??null;}
+/** What a part has that others can take over: {group:'STEEL'|'PIPING', to}; null for a support. */
+export async function matchValues(model,ref,type,resolver){
+ const route=ref.routeId&&model.routes.find(r=>r.id===ref.routeId);
+ if(route&&isSteelRoute(route)){const now=steelBasis(model,[route.id]).now;return {group:'STEEL',to:{section:now.section[0],...(now.grade[0]?{grade:now.grade[0]}:{})}};}
+ if(type==='SUPPORT')return null;const b=await pipingBasis(model,[ref],resolver),one=k=>b.now[k].length===1?b.now[k][0]:undefined,line=type==='PIPE';
+ const to=Object.fromEntries(Object.entries({size:line?one('size'):undefined,schedule:one('schedule'),rating:one('rating'),specId:line?one('spec'):undefined,subtype:b.component?one('type'):undefined}).filter(([,v])=>v!==undefined));
+ return {group:'PIPING',to};
+}

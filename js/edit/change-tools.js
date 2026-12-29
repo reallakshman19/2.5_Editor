@@ -1,7 +1,7 @@
 // Change, Match and Swap for what is picked: the buttons, the keys and the change panel itself.
 import {openChangePanel} from './change-panel.js';
 import {partIndex} from './pick-scope.js';
-import {pipingBasis,steelBasis} from '../../core/engineering/part-change-basis.js';
+import {matchValues} from '../../core/engineering/part-change-basis.js';
 import {editStyle} from './edit-style.js';
 import {isSteelRoute} from '../../core/engineering/steel-member-edit.js';
 import {onKey} from '../commands/keys.js';
@@ -14,13 +14,8 @@ export function createChangeTools({host,renderer,source,components,resolver,choo
   panel=openChangePanel({host,renderer,engine:s.engine,resolver,components,ids:s.ids,select:choose,status,want,onClose:()=>{panel=null;changed();}});changed();return Boolean(panel);
  }
  /** What the clicked part has that the picked ones can take over. */
- async function valuesOf(model,part){
-  const [ref]=partIndex(model,[part]).values(),route=ref?.routeId&&model.routes.find(r=>r.id===ref.routeId);if(!ref)return null;
-  if(route&&isSteelRoute(route)){const now=steelBasis(model,[route.id]).now;return {group:'STEEL',to:{section:now.section[0],...(now.grade[0]?{grade:now.grade[0]}:{})}};}
-  if(part.type==='SUPPORT')return null;const b=await pipingBasis(model,[ref],resolver()),one=k=>b.now[k].length===1?b.now[k][0]:undefined,line=part.type==='PIPE';
-  const to=Object.fromEntries(Object.entries({size:line?one('size'):undefined,schedule:one('schedule'),rating:one('rating'),specId:line?one('spec'):undefined,subtype:b.component?one('type'):undefined}).filter(([,v])=>v!==undefined));
-  return {group:'PIPING',to};
- }
+ const valuesOf=(model,part)=>{const [ref]=partIndex(model,[part]).values();return ref?matchValues(model,ref,part.type,resolver()):null;};
+
  function match(){
   const s=source();if(!s||s.native)return;editStyle();status('Click the part to copy the values from. Esc cancels','active');host.classList.add('is-matching');
   const own=ev=>{ev.stopPropagation();ev.stopImmediatePropagation();ev.preventDefault();};

@@ -188,7 +188,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   let lineTail=Promise.resolve(),lineGeneration=0,lineEnd=null;
   const commitCurrentLine = (traceName = 'LINE_COMMIT',riser=false, target=null, linkOnly=null) => {
     const generation=lineGeneration;
-    const requested=store.getState();
+    const requested=store.getState();if(requested.lockedAxis)store.patch({lockedAxis:null}); // the lock was for this point
     const run=async()=>{
     const ended=()=>generation!==lineGeneration||store.getState().mode!=='line-draw',engine=shellApi.getRouteEngine?.(),same=()=>!_isCadActive?.()&&shellApi.getRouteEngine?.()===engine;
     if(!same()||pipeSnaps.busy()||ended()&&(riser||target||linkOnly||!engine?.executePrepared||!requested.draft?.anchorPoint))return;
@@ -200,7 +200,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
         const latest=store.getState().draft||state.draft||{};
         const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm, ...(result.clearCommand ? {commandText: ''} : {}) });
         nextDraft.previewPoint = result.previewPoint;
-        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lockedAxis: null, lastLengthMm: result.lastLengthMm, errors: result.warnings||[],pipeSpecWarnings:result.catalogueWarnings??store.getState().pipeSpecWarnings??[] });
+        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[],pipeSpecWarnings:result.catalogueWarnings??store.getState().pipeSpecWarnings??[] });
         emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
       };
       const start = pipeSnaps.startAt(input.draft.anchorPoint);

@@ -2,18 +2,10 @@
 // with the snaps, or from the command line. Nothing in the model changes.
 import {guideMeasurement} from '../../geometry/engineering-guide-line-edit.js';
 import {resolveEngineeringEditOwner} from '../../editor/engineering-edit-owner.js';
+import {distanceText,areaText,outlineText} from '../../core/engineering/measure.js';
 import {createModelGhost} from './model-ghost.js';
-import {toolPanel,mm} from './tool-panel.js';
-const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),far=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
-/** Distance with its parts, for example "6000 mm · ΔX 6000 · ΔY 0 · ΔZ 0". */
-export function distanceText(a,b){return mm(far(a,b))+' · '+['x','y','z'].map(k=>'Δ'+k.toUpperCase()+' '+Math.round((b[k]-a[k])*10)/10).join(' · ');}
-/** Area and edge length of an outline through these points. */
-export function outlineArea(points){
- const ring=[...points,points[0]];
- return {area:guideMeasurement({path:{kind:'POLYLINE',closed:true,definition:ring}},'area').value,edge:ring.slice(1).reduce((n,p,i)=>n+far(ring[i],p),0)};
-}
-export const areaText=a=>a<1e5?Math.round(a)+' mm²':Number((a/1e6).toPrecision(6))+' m²';
-
+import {toolPanel} from './tool-panel.js';
+const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 export function openMeasureTool({kind,host,hud,renderer,getEngine,status}){
  const area=kind==='AREA',name=area?'Area':'Distance',{root,hint,problem}=toolPanel(host,name,{close:()=>hud().cancel()}),ghost=createModelGhost(renderer);let result='';
  const show=text=>{result=text;status(name+' '+text,'ok');};
@@ -33,9 +25,7 @@ export function openMeasureTool({kind,host,hud,renderer,getEngine,status}){
   },
   finish:list=>area&&list.length>2?list:null,
   async commit(list){
-   if(!area)show(distanceText(list[0],list[1]));
-   else{const m=outlineArea(list);show(areaText(m.area)+' · edge '+mm(m.edge));}
-   return true;
+   show(area?outlineText(list):distanceText(list[0],list[1]));return true;
   },
   closed(){ghost.clear();root.remove();},
  };
