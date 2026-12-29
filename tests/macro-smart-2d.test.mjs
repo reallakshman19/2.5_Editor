@@ -48,4 +48,7 @@ test('a command works on what is picked, and on a point of a pipe',async()=>{
  const {ctx,state}=open(pipe);ctx.picked=['route:L-1:seg:S'];await executeMacroAsync('MOVE_PART 0,500,0',ctx);assert.equal(state().model.routes[0].nodes[0].y,500);
  await executeMacroAsync('PLACE VALVE 2000,500,0 ENDS=RTJ',ctx).catch(e=>assert.match(e.message,/not offered|catalogue/));await executeMacroAsync('PLACE SUPPORT 1000,500,0 TYPE=REST NAME=PS-7',ctx);assert.equal(state().count('SUPPORT'),1);
 });
+test('deleting a valve with HEAL=YES closes the pipe',async()=>{
+ const {ctx,state}=open(CASES.find(c=>c.tool==='swap').setup);await executeMacroAsync('DELETE_PART V-1:VALVE ROUTE=L-1 HEAL=YES',ctx);const s=state();assert.equal(s.count('VALVE'),0);assert.ok(Math.abs(s.pipeMm-6000)<.01,String(s.pipeMm));
+});
 test('without the terminal the new commands say so',()=>{const {ctx}=open(pipe);assert.throws(()=>executeMacro('PLACE VALVE SEGMENT=S STATION=2000',ctx),/macro terminal/);});

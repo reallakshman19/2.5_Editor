@@ -1,4 +1,5 @@
 // The strip of the pipe tools: size, schedule, class and corners, always as they were used last.
+import {isSteelRoute} from '../../core/engineering/steel-member-edit.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {pipeValues} from '../../core/engineering/place-on-pipe.js';
 import {dnText} from '../../core/engineering/part-change-records.js';
@@ -8,10 +9,12 @@ import {lastOptions,keepOptions} from '../ui/last-options.js';
 import {openStrip} from './strip.js';
 import {comparePipeSchedules} from '../../core/engineering/pipe-selection-order.js';
 const CORNERS={manual:['manual','',''],LR:['catalogue','LR','BW'],SR:['catalogue','SR','BW']},by=(a,b)=>Number(a)-Number(b),rate=v=>String(v??'').replace(/\D/g,'');
-export function openPipeStrip({host,hud,getEngine,resolver,status}){
+export function openPipeStrip({selected,host,hud,getEngine,resolver,status}){
  const run=hud().getState().mode==='polyline-draw',names=activeSettings().tools.model.names[run?'polyline':'line'],strip=openStrip({host,name:names?.[1]||names?.[0]||'Pipe',image:run?'run':'pipe',close:()=>hud().cancel(),changed});let ready=false,key='',closed=false,stepMm='',stepping=false;
  const last=()=>lastOptions('pipe',{size:'',schedule:'',rating:'',cornerMode:'',elbowSubtype:'',elbowEndType:''}),rows=f=>resolver().library.rows(f)||[],draft=()=>hud().getState().draft||{};
- const end=()=>getEngine().getActiveRoute?.()||null,route=()=>{const d=draft();return run||d.newLine||!d.routeId?null:getEngine().getRoutes().find(r=>r.id===d.routeId)||null;};
+ /** The line that can go on: the active one, else the one whose pipe is picked, as in a project that was just opened. */
+ const picked=()=>{const id=selected?.()?.attributes?.ROUTE_ID;return id&&getEngine().getRoutes().find(r=>r.id===id&&!isSteelRoute(r))||null;};
+ const end=()=>getEngine().getActiveRoute?.()||picked(),route=()=>{const d=draft();return run||d.newLine||!d.routeId?null:getEngine().getRoutes().find(r=>r.id===d.routeId)||null;};
  const values=()=>{const r=route(),l=last(),d=draft(),defaults=getEngine().getProjectDefaults?.()||{};return r?pipeValues(r,r.segments.at(-1)):{size:dnText(run?(l.size||defaults.size):(d.size||l.size||defaults.size)),schedule:run?(l.schedule||defaults.schedule||''):(d.schedule||l.schedule||defaults.schedule||''),rating:rate(run?(l.rating||defaults.rating):(d.rating||l.rating||defaults.rating))};};
  const schedules=size=>[...new Set(rows('PIPE').filter(r=>dnText(r.size)===size&&r.wallThicknessMm>0).map(r=>String(r.schedule)))].sort(comparePipeSchedules);
  function corner(){const d=draft();return d.cornerMode!=='catalogue'?'manual':d.elbowSubtype==='SR'?'SR':'LR';}

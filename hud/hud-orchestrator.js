@@ -454,12 +454,14 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     else if (state.mode === 'planar-guide' && !pathOwner(state)) void finishGuide();
     else if (pathOwner(state)) void finishPath();
   };
+  let pointer=null; // the last movement; the preview is drawn a frame later
   const onPointerMove = (ev) => {
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
     if (pathOwner(state)?.pointer) return state.pathOwner.pointer(ev, 'move');
     const basePt = state.draft?.anchorPoint || (state.draftPoints?.length ? state.draftPoints[state.draftPoints.length - 1] : null);
     const rawHit = pickForState(ev,state,pickReference(basePt,state));
+    pointer={ev,raw:rawHit};
     if (isPipeDraw(state)) return pipeDrawing.move(ev, state, rawHit, basePt);
     const snapResult = snapController.resolveSnap(rawHit, basePt,snapOptions(ev,state));
     let hit = snappedForState(rawHit,snapResult,state);if(pathOwner(state))hit=ownPoint(ev,state,hit,snapResult);
@@ -492,7 +494,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   }) || (() => {});
 
   // A typed point enters the same draft as a clicked point. A typed length goes towards the mouse.
-  const typedPoint = (text, last, elevation, state) => parseTypedPoint(text, last, elevation) ?? parseTypedStep(text, last, { toward: state.currentPreviewPoint || state.draft?.previewPoint, axis: state.lockedAxis, sign: state.draft?.sign });
+  const pointedAt = (state, last) => isPipeDraw(state) && pointer?.raw && last ? snapController.resolveSnap(pointer.raw, last, snapOptions(pointer.ev, state))?.point || pointer.raw : null;
+  const typedPoint = (text, last, elevation, state) => parseTypedPoint(text, last, elevation) ?? parseTypedStep(text, last, { toward: pointedAt(state, last) || state.currentPreviewPoint || state.draft?.previewPoint, axis: state.lockedAxis, sign: state.draft?.sign });
   const submitTypedPoint = (text) => {
     const state = store.getState();
     if (isPipeDraw(state) && pipeSnaps.busy()) return {ok:false,error:'Apply or cancel the pipe connection before entering another point.'};

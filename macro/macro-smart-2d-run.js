@@ -185,7 +185,7 @@ async function change(s,parts,to,opts){
 /** Move, copy, turn, stretch and delete, as the selection bar does it. */
 async function edit(s,{opts,values},kind){
  const operand={move:t=>isPoint(t),copy:t=>isPoint(t),stretch:t=>isPoint(t),rotate:t=>Number.isFinite(Number(t))&&t!=='',delete:()=>false}[kind],named=values.length&&!(values.length===1&&operand(values[0])),parts=s.parts(named?list(values[0]):[],opts),given=values[named?1:0],model=s.model(),refs=partRefs(model,parts);
- const name=parts.length===1?parts[0].type==='GUIDE'?'Guide':kindName(parts[0].type,{subtype:parts[0].attributes?.SUBTYPE}):plural(parts.length,'part'),usage={move:'MOVE_PART id dx,dy,dz',copy:'COPY_PART id dx,dy,dz',rotate:'ROTATE_PART id degrees [PIVOT=x,y,z AXIS=Z]',stretch:'STRETCH_PART id dx,dy,dz [END=0|1]',delete:'DELETE_PART id'}[kind];
+ const name=parts.length===1?parts[0].type==='GUIDE'?'Guide':kindName(parts[0].type,{subtype:parts[0].attributes?.SUBTYPE}):plural(parts.length,'part'),usage={move:'MOVE_PART id dx,dy,dz',copy:'COPY_PART id dx,dy,dz',rotate:'ROTATE_PART id degrees [PIVOT=x,y,z AXIS=Z]',stretch:'STRETCH_PART id dx,dy,dz [END=0|1]',delete:'DELETE_PART id [HEAL=YES]'}[kind];
  if(kind!=='delete'&&!has(given))throw Error('Usage: '+usage);
  const intent={kind,...(kind==='rotate'?{angle:num(given,'The angle'),axis:(opts.AXIS||'Z').toUpperCase(),...(has(opts.PIVOT)?{pivot:vector(opts.PIVOT,'PIVOT')}:{})}:kind==='delete'?{}:{delta:vector(String(given).replace(/^@/,''),'the distance')}),...(kind==='stretch'?{end:has(opts.END)?num(opts.END,'END'):1}:{})},text=name+' '+{move:'moved',copy:'copied',rotate:'turned',stretch:'stretched',delete:'deleted'}[kind];
  if(kind==='rotate'&&!['X','Y','Z'].includes(intent.axis))throw Error('AXIS must be X, Y or Z');if(kind==='stretch'&&![0,1].includes(intent.end))throw Error('END must be 0, the start, or 1, the end');
@@ -194,6 +194,8 @@ async function edit(s,{opts,values},kind){
   return s.send(CommandTypes.EDIT_SOLIDS,kind==='rotate'?{operation:'rotate',ids,pivot:intent.pivot||middle,axis:intent.axis,angle:intent.angle}:kind==='delete'?{operation:'delete',ids}:kind==='copy'?{operation:'copy',ids,delta:intent.delta,count:1,copyId:globalThis.crypto.randomUUID()}:kind==='stretch'?{operation:'stretch',ids,end:intent.end?'end':'start',delta:intent.delta}:{operation:'translate',ids,delta:intent.delta},text);
  }
  const target=editablePart(model,parts,refs);if(!target?.can[kind])throw Error(name+' cannot be '+{move:'moved',copy:'copied',rotate:'turned',stretch:'stretched',delete:'deleted'}[kind]+' by itself'+(target?.kind==='attachment'?'. It belongs to its pipe':''));
+ // One fitting leaves its pipe open, as Delete on the screen does. HEAL=YES closes the pipe.
+ if(kind==='delete'&&target.kind==='attachment'&&!/^(YES|TRUE|1)$/i.test(opts.HEAL||''))return s.send(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId:refs[0].routeId,id:refs[0].id,heal:false},text);
  if(kind==='delete'&&!target.steel&&target.kind!=='guide')return s.network({type:'deleteParts',routeId:refs[0].routeId,parts:refs},text);
  const c=partEditCommand(target,intent,{source:'macro-smart-2d'});return c.network?s.network(c.network,text):s.send(c.command.type,c.command.payload,text);
 }
