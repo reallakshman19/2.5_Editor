@@ -9,7 +9,7 @@ import {el,select,number,text,readNumber} from '../ui/steel-fields.js';
 import {materialChoices} from './tool-panel.js';
 let focus=null;
 // Only a field reached with Tab keeps the focus; a click elsewhere or Enter lets go of it.
-window.addEventListener('pointerdown',()=>{focus=null;},true);
+globalThis.window?.addEventListener('pointerdown',()=>{focus=null;},true);
 const round=v=>Math.round(v*1000)/1000;
 export function appendShapeEditor(root,component,engine,{isCurrent=()=>true,onChange,onStatus,getSelectionIds,openTool}={}){
  const model=engine.getState().model,part=model.components.find(c=>c.id===component.id);if(!part||!isSolidRecord(part))return;
