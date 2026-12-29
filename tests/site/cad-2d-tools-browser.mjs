@@ -69,7 +69,8 @@ class Hand extends Person{
  /** Waits until the drawing stands still on the screen: a slow computer still moves it when the next step comes. */
  async still(limit=6000){const look=async()=>JSON.stringify([await this.at(0,0),await this.at(400,100)].map(p=>[Math.round(p.x*10),Math.round(p.y*10)]));let last=await look(),same=0;for(const t=Date.now();same<3&&Date.now()-t<limit;){await this.page.waitForTimeout(70);const now=await look();same=now===last?same+1:0;last=now;}}
  async fit(){await this.still();await this.type('FIT');await this.says(/View fitted/);await this.still();await this.wheel(120);await this.wheel(120);}
- async wheel(d){const p=await this.at(200,80),before=await this.unit();await this.page.mouse.move(p.x,p.y);await this.page.mouse.wheel(0,d);await this.until(()=>this.unit(),u=>Math.abs(u/before-1)>.005,'the wheel to zoom',4000);await this.still();}
+ /** Over the middle of the view: a point of the drawing can lie behind a panel, which then takes the wheel. */
+ async wheel(d){const p=await this.page.evaluate(()=>{const r=document.getElementById('hifi-viewer-canvas').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}),before=await this.unit();await this.page.mouse.move(p.x,p.y);await this.page.mouse.wheel(0,d);await this.until(()=>this.unit(),u=>Math.abs(u/before-1)>.005,'the wheel to zoom',4000);await this.still();}
  idle(){return this.page.waitForTimeout(700);}
  says(want){return this.until(()=>this.page.evaluate(()=>document.getElementById('hifi-status-text').textContent),t=>want.test(t),'a message like '+want,3000);}
  selected(n){return this.until(()=>this.page.evaluate(()=>window.__cadSession.selectionManager.getIds().length),c=>c===n,n+' picked objects',3000);}
