@@ -51,6 +51,8 @@ class Hand extends Person{
  async put(label,value,host=this.form){const f=host.getByLabel(label,{exact:true}).first();if(await f.evaluate(e=>e.tagName)==='SELECT')await f.selectOption(value);else{await f.fill(String(value));await f.dispatchEvent('change');}await this.page.waitForTimeout(40);}
  async fill(values,button){const host=this.page.locator('.shared-engineering-edit-panel');await host.waitFor();for(const [k,v] of Object.entries(values))await this.put(k,v,host);if(button){await host.getByRole('button',{name:button,exact:true}).click();await this.page.waitForTimeout(150);await this.settle();}}
  async bar(name){await this.page.locator('.edit-bar:visible').getByRole('button',{name,exact:true}).click();await this.page.waitForTimeout(150);}
+ /** Move, Copy, Rotate and Stretch ask for their values beside the part; the bar loads on first use. */
+ values(){return this.until(()=>this.page.evaluate(()=>Boolean(document.activeElement?.matches('.edit-box input'))),v=>v,'the fields beside the part',6000);}
  async change(values,button='Apply'){const p=this.page.locator('.change-panel');await p.waitFor();for(const [k,v] of Object.entries(values)){const f=p.getByLabel(k,{exact:true});await f.waitFor();if(await f.evaluate(e=>e.tagName)==='SELECT')await f.selectOption(v);else{await f.fill(v);await f.press('Tab');}await this.page.waitForTimeout(80);}
   const b=p.getByRole('button',{name:button,exact:true});await this.until(()=>b.isEnabled(),v=>v,'the button '+button+' ('+await p.locator('footer p').textContent()+')');await b.click();await p.waitFor({state:'detached'});await this.settle();}
  async says(want){return this.until(()=>this.said(),t=>want.test(t),'a message like '+want,4000);}
