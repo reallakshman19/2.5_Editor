@@ -1,4 +1,4 @@
-name: 2D Draw tools, on screen and by macro
+name: Drawing tools, on screen and by macro
 on:
   pull_request:
     paths:
@@ -11,12 +11,23 @@ on:
       - 'runtime/cad/**'
       - 'index.html'
       - 'tests/site/cad-2d-tools-*'
+      - 'tests/site/smart-2d-tools-*'
       - '.github/workflows/cad-2d-tools.yml'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too'
+        default: ''
+      report:
+        description: 'Write every result and do not fail'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   tools:
+    name: 2D Draw
+    if: ${{ !inputs.only && !inputs.report }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -43,3 +54,35 @@ jobs:
         with:
           name: cad-2d-tools
           path: reports/cad-2d-tools
+  model:
+    name: Smart 2D Model ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - name: Every Smart 2D Model tool with real clicks, undo, redo, 3D, MTO, save and open, then by macro
+        env:
+          ONLY: ${{ inputs.only }}
+        run: node tests/site/smart-2d-tools-browser.mjs --site reports/site --part ${{ matrix.part }}/3 --shots reports/smart-2d-tools ${ONLY:+--only "$ONLY"} ${{ inputs.report && '--report' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smart-2d-tools-${{ matrix.part }}
+          path: reports/smart-2d-tools
