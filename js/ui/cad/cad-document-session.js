@@ -155,7 +155,7 @@ export class CadDocumentSession {
     for(const id of this.selectionManager?.getIds?.()||[])if(!this.document.entityIndex.has(id)||this.document.entityIndex.get(id).state?.deleted)this.selectionManager.remove(id);
     this._lastBlockCount=this.document.blockRecords?.length||0;this._lastLayerCount=this.document.layerRecords?.length||0;this._syncDirtyFlag();
     record('worker-lease',output.publication,output.phaseMs);
-    this._notify(kind,{changeSet:result.changeSet,dirty:this.dirty,execution:'worker-lease',publication:output.publication});
+    this._notify(kind,{command,changeSet:result.changeSet,dirty:this.dirty,execution:'worker-lease',publication:output.publication});
     return {changeSet:result.changeSet,renderModel:this.renderModel,document:this.document,execution:'worker-lease',publication:output.publication,changedCount:output.changedCount,checkpointPublication:output.checkpointPublication,checkpointNodes:output.checkpointNodes,transferredNodes:output.transferredNodes,spatialPublication:output.spatialPublication,phaseMs:output.phaseMs};
   }
   submitSave(fileName,options={}){const captured=snapshotSubmission(options);return this._enqueueLocal(()=>this._submitNativeSave(fileName,captured));}
@@ -330,7 +330,7 @@ export class CadDocumentSession {
     const wrapped = wrapWithImplicitLayerClosure(this.document, command, this.activeLayer);
     const changeSet = this.authority.executeLocalCommand(wrapped);
     this._reconcileAfterMutation(changeSet);
-    this._notify('execute', { changeSet, dirty: this.dirty });
+    this._notify('execute', { command, changeSet, dirty: this.dirty });
     return { changeSet, renderModel: this.renderModel, document: this.document };
   }
 

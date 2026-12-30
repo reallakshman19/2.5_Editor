@@ -3,7 +3,7 @@
 // in Smart 2D Model (model) and in 3D Edit (edit). A mode that is left out doesn't have the command.
 //   tool:x    a tool of the left rail        place:X/TYPE  a fitting on the pipe      steel:X   a steel member
 //   button:x  the button with that id        pick:x        change what is picked      bar:x     Change, Match or Swap
-//   aid:x     a help while drawing, on or off
+//   aid:x     a help of the page itself: values at the cursor, macros, the gesture ring, the last command
 //   word:X    a word of the drawing's own command line     3d:x    a command of 3D Edit
 // A short name has one meaning everywhere. Macros keep their own older names, see macro/macro-utils.js.
 const all=x=>({draw:'tool:'+x,model:'tool:'+x,edit:'3d:common.'+x}),rail=x=>({draw:'tool:'+x,model:'tool:'+x}),button=(id,...modes)=>Object.fromEntries((modes.length?modes:['draw','model','edit']).map(m=>[m,'button:'+id])),model=x=>({model:x}),pair=x=>({model:x,edit:x});
@@ -91,7 +91,12 @@ const GROUPS=[
   ['ortho','ORTHO','Ortho','Right angles only (F8)',{draw:'word:ORTHO',model:'button:hifi-ortho-mode'}],
   ['grid','GRID SNAP','Grid','In steps (F9)',{draw:'word:GRID',model:'button:hifi-grid-mode'}],
   ['polar','POLAR','Angle guide','Every 45° (F10)',{draw:'word:POLAR',model:'button:hifi-polar-mode'}],
-  ['cursor-values','DYN DYNINPUT','Values at the cursor','Length, angle and what comes next, beside the mouse',{draw:'aid:cursor',model:'aid:cursor'}]]],
+  ['cursor-values','DYN DYNINPUT','Values at the cursor','Length, angle and what comes next, beside the mouse',{draw:'aid:cursor',model:'aid:cursor'}],
+  ['gestures','GESTURES GES','Mouse gestures','What a pull with the right button starts',{draw:'aid:gestures',model:'aid:gestures'}]]],
+ ['Macros',[
+  ['macro-record','RECORD MR','Record a macro','What you do on the screen, as a macro; again to stop',{draw:'aid:record',model:'aid:record'}],
+  ['macro-list','MACROS MAC','My macros','Run or change saved macros',{draw:'aid:macros',model:'aid:macros'}],
+  ['repeat','REPEAT RR','Repeat the last command','',{draw:'aid:repeat',model:'aid:repeat'}]]],
  ['Check and lists',[
   ['check','CHECK CK','Check','Warnings, contacts and analysis',button('hifi-menu-check-button','model','edit')],
   ['mto','MTO','Material take-off','Counts, lengths and weights',button('hifi-btn-engineering-inventory','model','edit')],

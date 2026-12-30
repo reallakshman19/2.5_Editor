@@ -20,7 +20,7 @@ export function hintFor(query){const mode=commands.mode(),found=mode&&findComman
 // Buttons that do the same as a command of the list and are left out.
 const SAME={'bar:match':['hifi-tool-matchprop'],'button:hifi-snap-mode':['hifi-btn-snap-toggle'],'button:hifi-btn-fit-main':['hifi-btn-fit-viewbar'],'word:OSNAP':['hifi-btn-snap-toggle'],'word:FIT':['hifi-btn-fit-main','hifi-btn-fit-viewbar']};
 function rowsNow(){
- const mode=commands.mode(),own=mode?commandsFor(mode).filter(c=>commands.offered(c,mode)):[],taken=new Set(own.flatMap(c=>[elements.get(c.runs[mode])||/^button:(.*)/.exec(c.runs[mode])?.[1],...(SAME[c.runs[mode]]||[])])),rows=own.map(c=>commandRow(c,mode));
+ const mode=commands.mode(),own=mode?commandsFor(mode).filter(c=>commands.offered(c,mode)):[],taken=new Set(own.flatMap(c=>[elements.get(c.runs[mode])||/^button:(.*)/.exec(c.runs[mode])?.[1],...(SAME[c.runs[mode]]||[])])),rows=[...own.map(c=>commandRow(c,mode)),...(commands.macros?.()||[])];
  for(const b of document.querySelectorAll('#hifi-topbar .hifi-menu button,#hifi-left-palette .hifi-rail-content button,#hifi-viewer-toolbar button')){
   const menu=b.closest('.hifi-menu');if(b.hasAttribute('popovertarget')||taken.has(b.id)||!isShown(b))continue;
   const opener=menu&&document.querySelector(`[popovertarget="${menu.id}"]`);if(opener&&getComputedStyle(opener).display==='none')continue;

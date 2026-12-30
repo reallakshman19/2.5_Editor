@@ -77,6 +77,16 @@ export function tokenize(line) {
   return [...cleaned.matchAll(re)].map(m => m[0].replace(/^"|"$/g, ''));
 }
 
+/** PICKED stands for all parts of the last PICK, PICKED1 for the first one; without a PICK for what is picked on the screen. */
+function pickedNames(token, context) {
+  if (!/PICKED/i.test(token)) return token;
+  return token.replace(/^((?:[A-Z_]+=)?)PICKED(\d*)$/i, (all, key, n) => {
+    const ids = context?.pickedIds?.length ? context.pickedIds : context?.getCadCoordinator?.()?.session?.selectionManager?.getIds?.() ?? context?.getSelection?.() ?? [];
+    if (!ids.length || (n && !ids[n - 1])) throw new Error(`${token}: ${ids.length ? `only ${ids.length} picked` : 'nothing is picked'}`);
+    return key + (n ? ids[n - 1] : ids.join(','));
+  });
+}
+
 export function executeMacro(line, context) {
   ensureBuiltins();
   const tokens = tokenize(line);
@@ -84,8 +94,9 @@ export function executeMacro(line, context) {
   const cmd = tokens[0].toUpperCase();
   const handler = getCommandHandler(cmd);
   if (!handler) throw new Error(`Unknown command: ${cmd}`);
-  requirePositiveDimensions(cmd, tokens.slice(1));
-  return handler(tokens.slice(1), context || {});
+  const args = tokens.slice(1).map((t) => pickedNames(t, context));
+  requirePositiveDimensions(cmd, args);
+  return handler(args, context || {});
 }
 
 // Session values a script line can change. A rolled-back script must not leave the next command
@@ -113,6 +124,7 @@ function describeTransaction(report,outcome,rollback){
 export function executeMacroScriptReport(script, context, options = {}) {
   ensureBuiltins();
 
+  if (context) context.pickedIds = null;
   const executableLines = splitMacroScript(script);
   const stopOnError = options.stopOnError !== false;
   const throwOnError = options.throwOnError === true;
@@ -223,7 +235,7 @@ async function executeMacroInContext(line,context){
 export function executeMacroScriptReportAsync(script,context={},options={}){return orderedMacro(context,()=>executeMacroScriptInContext(script,context,options));}
 async function executeMacroScriptInContext(script,context,options){
  const entries=splitMacroScript(script),report=createMacroScriptReport(options);
- report.linesTotal=entries.length;
+ report.linesTotal=entries.length;context.pickedIds=null;
  const restoreSession=captureSession(context),transaction=await scriptEngine(context)?.beginMacroScript?.();
  let settled=false;
  const settle=async undo=>{

@@ -188,7 +188,7 @@ export function registerBuiltinCommands() {
     return afterRouteOperation(createMacroPolyline(routeEngine,ctx,points,spec,{source:'macro-polyline'}),routeId=>{
       const route=routeEngine.getRoutes?.().find(r=>r.id===routeId)||null;
       if(!route)throw Error('Failed to create POLYLINE route');updateRouteMacroContext(ctx,points,route);
-      return {message:`POLYLINE created route ${routeId} with ${(route.segments||[]).length} segments`,routeId,points,segments:routeSegmentRefs(route)};
+      return {...(ctx.pipeWarnings?{warnings:ctx.pipeWarnings}:{}),message:`POLYLINE created route ${routeId} with ${(route.segments||[]).length} segments`,routeId,points,segments:routeSegmentRefs(route)};
     });
   });
   register('SPLINE_GUIDE', (args, ctx) => {
@@ -402,7 +402,7 @@ export function registerBuiltinCommands() {
     return afterRouteOperation(createMacroPolyline(routeEngine,ctx,resolved.points,spec,{source:'macro-line',token:resolved.token,mode:resolved.mode}),routeId=>{
       const route=routeEngine.getRoutes?.().find(r=>r.id===routeId)||null;
       if(!route)throw Error('Failed to create LINE route');updateRouteMacroContext(ctx,resolved.points,route);
-      return {message:`LINE created route ${routeId} from ${summarizePoint(resolved.startPoint)} to ${summarizePoint(resolved.endPoint)}`,routeId,points:resolved.points,segments:routeSegmentRefs(route)};
+      return {...(ctx.pipeWarnings?{warnings:ctx.pipeWarnings}:{}),message:`LINE created route ${routeId} from ${summarizePoint(resolved.startPoint)} to ${summarizePoint(resolved.endPoint)}`,routeId,points:resolved.points,segments:routeSegmentRefs(route)};
     });
   });
   register('RUN', (args, ctx) => {

@@ -15,5 +15,7 @@ export function registerSmart2dCommands(register,getHandler){
   if(SMART_2D_ONLY.includes(name)&&ctx.getCadCoordinator?.()?.hasDocument?.())throw Error(name+' works in Smart 2D Model, not on a flat drawing');
   return run(name,args,ctx);
  });
+ // PICK and SET work in both modes.
+ for(const [name,does] of [['PICK','runPick'],['SET','runSet']])register(name,(args,ctx)=>{if(!ctx?.[ASYNC_ROUTE_CONTEXT])throw Error(name+' runs in the macro terminal, one line after the other');return import('../js/edit/index.js').then(m=>m[does](args,ctx));});
  for(const name of CHANGED){const before=getHandler(name);if(before)register(name,(args,ctx)=>ctx?.[ASYNC_ROUTE_CONTEXT]&&ctx.getRouteEngine?.()?.executeAsync?run(name.replace('AUTOBEND','AUTO_BEND').replace('AUTOTEE','AUTO_TEE'),args,ctx,before):before(args,ctx));}
 }

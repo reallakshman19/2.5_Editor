@@ -23,3 +23,6 @@ export {createPropertyGrid} from '../properties/grid.js';
 export {modelSubject,defaultsSubject,allRoomParts} from '../properties/model-rows.js';
 export {drawSubject,drawingSettings} from '../properties/draw-rows.js';
 export {createCursorInput} from '../cursor/cursor-input.js';
+export {createMacroTools} from '../macros/panel.js';
+export {runPick,runSet} from '../macros/run-pick.js';
+export {createGestureRing,openGestureSettings} from '../gestures/ring.js';

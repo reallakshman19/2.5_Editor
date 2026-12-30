@@ -4,6 +4,8 @@ import {readNumber,showNumber} from './number-input.js';
 import {SOURCES,kindsOf,mergeGroups,search} from './rows.js';
 import {gridStyle} from './grid-style.js';
 import {lastOptions,keepOptions} from '../ui/last-options.js';
+import {during} from '../macros/live.js';
+import {setLine} from '../macros/words.js';
 import {commands} from '../commands/index.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const VARIES='varies',plural=(n,w)=>n+' '+w+(n===1?'':'s'),sameSet=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -30,7 +32,7 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
   const id=v.row.id,at=subject?.key;problem(v,'');v.sent=input.text??null;running++;root.setAttribute('aria-busy','true');
   queue=queue.then(async()=>{
    const row=rows.get(id);if(gone||!row||subject?.key!==at)return;
-   const done=await subject.apply(row,input);if(done===false)throw Error('Nothing was changed');
+   const s=subject,done=await during(()=>setLine(row,input),row.parts.map(p=>p.at?.id||p.part),()=>s.apply(row,input));if(done===false)throw Error('Nothing was changed');
    const text=typeof done==='string'?done:done?.text||row.label+(row.parts.length>1?' changed on '+plural(row.parts.length,'part'):' changed');if(done!==null){say(text+' · Ctrl+Z undoes it');status(text+' · Ctrl+Z undoes it');}
   }).catch(e=>{problem(v,e.message);}).finally(()=>{v.sent=null;if(!--running)root.removeAttribute('aria-busy');v.dirty=false;if(!gone)draw(v.root.classList.contains('is-problem')?v:null);});
   return queue;
@@ -126,5 +128,5 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
  /** A value that was typed and not left yet still counts when the selection changes. */
  function flush(){for(const v of views.values())if(v.dirty&&v.input&&v.sent===null&&!v.row.fixed&&v.input.tagName!=='SELECT')commitNow(v);}
  function commitNow(v){const row=v.row,s=subject;if(!s)return;const text=v.input.value.trim();v.dirty=false;if(!text)return;let input={value:text};if(row.type==='number'){const read=readNumber(text,{unit:row.unit==='mm'?'mm':'',min:row.min??null,max:row.max??null,above:row.above??null,integer:row.integer});if(read.error||read.empty)return;input=read;}
-  if(!input.each&&!row.varies&&String(input.value)===String(row.value??''))return;queue=queue.then(()=>s.apply(row,input)).catch(e=>status(e.message,'error'));}
+  if(!input.each&&!row.varies&&String(input.value)===String(row.value??''))return;queue=queue.then(()=>during(()=>setLine(row,input),row.parts.map(p=>p.at?.id||p.part),()=>s.apply(row,input))).catch(e=>status(e.message,'error'));}
 }

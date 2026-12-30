@@ -12,6 +12,8 @@ import {partRefs,pickText} from './pick-scope.js';
 import {editablePart,partEditCommand} from '../../core/engineering/part-edit.js';
 import {add} from './view-frame.js';
 import {canSetValveOperator,valveOperatorClock,valveOperatorCommand} from '../../core/engineering/valve-operator.js';
+import {during} from '../macros/live.js';
+import {partLine} from '../macros/words.js';
 const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite),xyz=p=>({x:p.x,y:p.y,z:p.z});
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const pointsOf=c=>[c.geometry?.ep1,c.geometry?.ep2,c.geometry?.origin,...(c.type==='GUIDE'?c.geometry?.points||[]:[])].filter(finite).map(xyz);
@@ -44,6 +46,17 @@ export function createModelSubject({engine,ids,components,renderer,pickId,remove
   try{const p=planSteelEdit(model,plan(intent).steel),own=new Set(intent.kind==='move'?routeIds:[]),changed=p.routes.filter(r=>!own.has(r.id));ghost.follow(routeModelToComponents(changed,[]));note=changed.length&&intent.kind==='move'?plural(changed.length,'joined member')+' follow':'';}catch{ghost.follow([]);}
   last=performance.now();cost=last-now;
  }
+ async function commit(intent){
+   if(intent.kind==='delete'&&kind==='mixed'){
+    const refs=partRefs(model,parts),r=await engine.executeNetwork({type:'deleteParts',routeId:refs[0].routeId,parts:refs},{isCurrent:()=>engine.getState().model===model});if(!r)throw Error('Not changed: the model changed meanwhile');
+    return {text:[pickText(model,parts).replace(/ picked$/,'')+' deleted',...(engine.getState().diagnostics?.networkWarnings||[])].join('; '),warning:false};
+   }
+   if(intent.kind==='delete'&&!steel&&kind!=='guide'){remove(part);return null;}
+   const p=plan(intent),notes=p.steel?planSteelEdit(model,p.steel).notes:[],done=await p.run({isCurrent:()=>engine.getState().model===model});copyId=null;
+   if(!done)throw Error('Not changed: the model changed meanwhile');
+   const warnings=kind==='guide'?[]:engine.getState().diagnostics?.networkWarnings||[],verb={copy:'copied',move:'moved',rotate:'rotated',stretch:'stretched',delete:'deleted'}[intent.kind];
+   const text=[...(notes.length?notes:[name+' '+verb+(note&&intent.kind==='move'?' · '+note.replace('move','moved'):'')]),...warnings].join('; ');return {text,warning:Boolean(warnings.length)};
+  }
  return {native:false,name,along:slide&&{axis:slide.axis,note:sides},changeable:parts.some((p,i)=>!owners[i].equipment&&!['SUPPORT','GUIDE'].includes(p.type)&&!isSolidRecord(p)&&!isVisualRouteCorner(p)),min,max,anchor,points:ends||extent.slice(0,40),ends,part,can,kind,get note(){return note||(slide?sides(0):'');},
   why:kind==='corner'?asCornerPoint(part).label:kind==='attachment'?'It sits on its pipe. Use Position on pipe to move it.':kind==='mixed'?pickText(model,parts):kind==='inline'&&!can.move?'It is connected. Move the pipe it belongs to.':'',
   ...(one&&kind==='attachment'&&canSetValveOperator(part)?{async rotateOperator(){
@@ -63,17 +76,7 @@ export function createModelSubject({engine,ids,components,renderer,pickId,remove
    followers(intent);if(slide)note=sides(intent.delta.x*slide.axis.x+intent.delta.y*slide.axis.y+intent.delta.z*slide.axis.z);
   },
   clear(){ghost.clear();if(slide)note='';},
-  async commit(intent){
-   if(intent.kind==='delete'&&kind==='mixed'){
-    const refs=partRefs(model,parts),r=await engine.executeNetwork({type:'deleteParts',routeId:refs[0].routeId,parts:refs},{isCurrent:()=>engine.getState().model===model});if(!r)throw Error('Not changed: the model changed meanwhile');
-    return {text:[pickText(model,parts).replace(/ picked$/,'')+' deleted',...(engine.getState().diagnostics?.networkWarnings||[])].join('; '),warning:false};
-   }
-   if(intent.kind==='delete'&&!steel&&kind!=='guide'){remove(part);return null;}
-   const p=plan(intent),notes=p.steel?planSteelEdit(model,p.steel).notes:[],done=await p.run({isCurrent:()=>engine.getState().model===model});copyId=null;
-   if(!done)throw Error('Not changed: the model changed meanwhile');
-   const warnings=kind==='guide'?[]:engine.getState().diagnostics?.networkWarnings||[],verb={copy:'copied',move:'moved',rotate:'rotated',stretch:'stretched',delete:'deleted'}[intent.kind];
-   const text=[...(notes.length?notes:[name+' '+verb+(note&&intent.kind==='move'?' · '+note.replace('move','moved'):'')]),...warnings].join('; ');return {text,warning:Boolean(warnings.length)};
-  },
+  commit:intent=>during(()=>partLine(intent),ids,()=>commit(intent)),
   destroy(){ghost.clear();},
  };
 }

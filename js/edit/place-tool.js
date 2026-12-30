@@ -1,5 +1,7 @@
 // Puts valves, flanges, tees, reducers, supports and elbows onto a pipe. The pointer finds the axis of the pipe; a
 // preview and the distance to both ends show the place. A click breaks the pipe and inserts, as one undo step.
+import {during} from '../macros/live.js';
+import {opt,pt} from '../macros/words.js';
 import {createRecordFinder} from '../../core/engineering/part-change-records.js';
 import {PLACE_KINDS,FIRST_OPTIONS,placeFamilies,placeChoices,pipeFrames,pipeValues,placeCommands,tryOnPipe,freeRange,freeFitting,nextSupportName} from '../../core/engineering/place-on-pipe.js';
 import {isVisualRouteCorner} from '../../core/engineering/visual-route-corner.js';
@@ -108,6 +110,11 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
   load();if(kind==='ELBOW'){const T=renderer.getThree(),r=renderer._renderer.domElement.getBoundingClientRect(),v=new T.Vector3();let best=null;for(const c of corners){const q=scenePoint(c.geometry.cp);v.set(q.x,q.y,q.z).project(renderer._camera);const px=Math.hypot(r.left+(v.x+1)/2*r.width-ev.clientX,r.top+(1-v.y)/2*r.height-ev.clientY);if(px<20&&!(best?.px<=px))best={corner:c,point:c.geometry.cp,px};}return best;}
   const list=pipesUnder(renderer,frames,ev);if(!list.length)return null;const hit=list[turn%list.length];return {...hit,list,partId:'route:'+hit.frame.route.id+':seg:'+hit.frame.segment.id};
  }
+ /** The same placing as a macro line: by the point on the pipe, so that it also fits another drawing. */
+ function placeLine(s){
+  const key={type:'TYPE',ends:'ENDS',joint:'JOINT',branch:'BRANCH',flat:'FLAT',shoe:'SHOE'},d=s.direction;
+  return 'PLACE '+kind+' '+pt(s.nodeId?along(s.frame,s.stationMm):s.point)+s.c.fields.filter(f=>key[f.key]&&!f.fixed).map(f=>opt(key[f.key],f.key==='shoe'&&!f.value?'NO':f.value)).join('')+(d&&kind==='TEE'?opt('DIRECTION',Math.abs(d.z)>.999?d.z>0?'UP':'DOWN':pt(d)):'')+(kind==='SUPPORT'&&tag?opt('NAME',tag):'');
+ }
  async function place(t,isCurrent=()=>!closed){
   if(busy)return false;const engine=getEngine();busy=true;
   try{
@@ -115,7 +122,7 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
    if(!finder)throw Error('The catalogue is still loading.');if(!t)throw Error('No pipe here. Point at a pipe, or choose “Free, without a pipe”.');
    const s=solve(t);if(s.problem)throw Error(s.problem);const before=model();if(!before.routes.includes(s.frame.route))throw Error('The pipe changed meanwhile. Point at it again.');
    const commands=commandsFor(s,'part:'+crypto.randomUUID()),trial=tryOnPipe(s.frame,commands);if(trial.problem)throw Error(readable(trial.problem));
-   if(!await engine.executePrepared(commands,{isCurrent}))return false;
+   if(!await during(()=>placeLine(s),[],()=>engine.executePrepared(commands,{isCurrent})))return false;
    const line=pipeText(s.frame),fresh=addedFindings(before,model(),{routeIds:[s.frame.route.id]}).filter(f=>f.kind!=='SUPPORT'&&f.level!=='note');
    keepOptions('place.'+kind.toLowerCase(),Object.fromEntries(s.c.fields.filter(f=>!f.fixed).map(f=>[f.key,f.value])));made++;typed=tag='';target=null;failure='';const field=strip.input('distance');if(field){field.value='';field.blur();}
    const far=s.right<s.left;

@@ -31,12 +31,12 @@ const named=label=>{const m=UNIT.exec(label);return m&&/^(mm|kg|kg\/m³|°C|kPa|
 const text=(key,label,value,more={})=>({key,label,type:'text',value:value??'',...more}),number=(key,label,value,more={})=>({key,label,type:'number',value:given(value)?Number(value):null,...more}),fixed=(key,label,value,more={})=>({key,label,type:typeof value==='number'?'number':'text',value:value??'',fixed:true,...more});
 
 /** Several commands as one undo step. A single line takes them at once; more lines go through one script transaction. */
-export async function commitTogether(engine,{commands=[],networks=[],sends=[]}){
- const byRoute=new Map(),count=new Set(commands.map(c=>c.payload.routeId)).size+networks.length+sends.length,by='macro-properties',mine=c=>count>1?{...c,meta:{...c.meta,source:by}}:c;
+export async function commitTogether(engine,{commands=[],networks=[],sends=[]},from=''){
+ const byRoute=new Map(),count=new Set(commands.map(c=>c.payload.routeId)).size+networks.length+sends.length,by=from||'macro-properties',many=count>1||Boolean(from),mine=c=>many?{...c,meta:{...c.meta,source:by}}:c;
  for(const c of commands.map(mine)){const k=c.payload.routeId;if(!byRoute.has(k))byRoute.set(k,[]);byRoute.get(k).push(c);}
- const steps=[...[...byRoute.values()].map(list=>()=>engine.executePrepared(list)),...networks.map(n=>()=>engine.executeNetwork(count>1?{...n,by}:n)),...sends.map(mine).map(c=>()=>engine.executeAsync(c))];
+ const steps=[...[...byRoute.values()].map(list=>()=>engine.executePrepared(list)),...networks.map(n=>()=>engine.executeNetwork(many?{...n,by}:n)),...sends.map(mine).map(c=>()=>engine.executeAsync(c))];
  if(!steps.length)throw Error('There is nothing to change');const run=async f=>{const r=await f();if(!r)throw Error('The model changed meanwhile. Try again');return r;};
- if(steps.length===1)return run(steps[0]);
+ if(steps.length===1)return run(steps[0]);if(from){for(const f of steps)await run(f);return true;}
  const script=await engine.beginMacroScript();try{for(const f of steps)await run(f);}catch(e){await script.rollback();throw e;}await script.commit({sourceName:'Properties',lines:steps.length});return true;
 }
 const uniqueLines=row=>[...new Set(row.parts.map(p=>p.at.routeId))];
@@ -137,7 +137,7 @@ const edit=(target,intent)=>{if(!target)throw Error('This part can not be moved 
  * What the grid shows for picked parts of the model. `change(want)` opens the list of what follows from another size,
  * class or section; every other value is used at once.
  */
-export function modelSubject({engine,components,resolver,change,pick,refresh=()=>{},basisCache={}}){
+export function modelSubject({engine,components,resolver,change,pick,refresh=()=>{},basisCache={},by=''}){
  const model=engine.getState().model,routes=routeRecords(model.routes),index=partIndex(model,components),parts=components.map(c=>locate(model,routes,index,c)),ids=parts.map(p=>p.id),one=parts.length===1,key='model:'+ids.join(',');
  const piping=parts.filter(p=>p.route&&!p.steel&&p.c.type!=='SUPPORT').map(p=>p.ref),steel=[...new Set(parts.filter(p=>p.steel).map(p=>p.routeId))];
  let target,lines=null;const proposals=new Map();
@@ -156,7 +156,7 @@ export function modelSubject({engine,components,resolver,change,pick,refresh=()=
    const what=first.one?{commands:row.parts.map(x=>x.one(x.at,read(x.value)))}:first.all(row,read);
    if(what.nothing)return null;if(what.change){if(what.change.to&&!Object.values(what.change.to)[0])return null;if(change(what.change)===false)throw Error('Finish the open tool first');return null;}
    if(what.defaults){await useAsDefaults(engine,what.defaults);return 'Saved for new lines';}
-   await commitTogether(engine,what);const n=row.parts.length;return row.label+' changed'+(n>1?' on '+n+' parts':'');
+   await commitTogether(engine,what,by);const n=row.parts.length;return row.label+' changed'+(n>1?' on '+n+' parts':'');
   }};
 }
 export const allRoomParts=list=>list.every(isRoomPart);

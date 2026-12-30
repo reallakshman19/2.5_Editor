@@ -17,6 +17,9 @@ import {onKey} from '../commands/keys.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;},GHOST_PARTS=600;
 const keyOf=p=>(p.routeId||'')+'\n'+p.id,plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const SCOPE={PARTS:b=>b.one?'this part':'picked parts',TO_REDUCER:()=>'to next reducer',LINE:()=>'whole line',CLASS:()=>'whole class',PICKED:b=>b.one?'this '+b.name.toLowerCase():'picked parts',ALIKE:b=>'all alike',LEVEL:()=>'alike on this level',FRAME:()=>'alike in this frame'};
+import {during} from '../macros/live.js';
+import {opt} from '../macros/words.js';
+const changeLine=(kind,s)=>'CHANGE PICKED'+Object.entries(s.to).map(([k,v])=>opt({rating:'CLASS',subtype:'TYPE',specId:'SPEC'}[k]||k.toUpperCase(),v)).join('')+opt('SCOPE',s.scope)+(s.keep&&s.keep!=='CENTRE'?opt('KEEP',s.keep):'')+opt('ANSWER',Object.values(s.answers||{})[0]);
 
 /** want: {to, scope, keep, group, field} – values to start with. Returns {close, replan}. */
 export function openChangePanel({host,renderer,engine,resolver,components,ids,select,status,want={},onDone=()=>{},onClose=()=>{}}){
@@ -115,7 +118,7 @@ export function openChangePanel({host,renderer,engine,resolver,components,ids,se
  async function commit(){
   if(busy||!plan||apply.disabled)return;busy=true;apply.disabled=true;const p=plan,name=basis.kind==='STEEL'?basis.name+(p.count===1?'':'s'):basis.name,what=changes();
   try{
-   const done=await p.run({at:new Date().toISOString(),what:name,change:what,count:p.count,notes:p.rows.filter(r=>r.note).map(r=>r.note)});if(!done||done.applied===false)throw Error('Not changed: the model changed meanwhile');
+   const done=await during(()=>changeLine(basis.kind,state),ids,()=>p.run({at:new Date().toISOString(),what:name,change:what,count:p.count,notes:p.rows.filter(r=>r.note).map(r=>r.note)}));if(!done||done.applied===false)throw Error('Not changed: the model changed meanwhile');
    const kept=[...chosen],after=engine.getState(),added=p.rows.filter(r=>r.status==='ADD').reduce((n,r)=>n+r.count,0),notes=after.diagnostics?.networkWarnings||[],lines=basis.kind==='STEEL'?p.after.map(r=>r.id):p.routeIds;
    // Supports that were kept on purpose are in the notes already.
    const fresh=newFindings(model,after.model,{routeIds:lines}).filter(f=>f.kind!=='SUPPORT'&&f.level!=='note');
