@@ -143,11 +143,14 @@ export function deriveContinuations(scene, sheets) {
   }
 }
 
-/** What the rows weigh together. A row with an unknown weight makes the total partial, never zero. */
+/**
+ * What the rows weigh together. A row with an unknown weight makes the total partial, never zero. A weight that the
+ * catalogue gives but that cannot be right carries a star.
+ */
 export function mtoWeightTotal(rows) {
   const items = rows.filter(r => r.kind === 'item'), open = items.filter(r => r.wtOpen).length;
-  const kg = items.reduce((s, r) => s + r.wtVal, 0);
-  return { kg, open, text: !open ? `${kg.toFixed(1)} kg` : kg > 0 ? `${kg.toFixed(1)} kg + ${open} NOT STATED` : 'NOT STATED' };
+  const kg = items.reduce((s, r) => s + r.wtVal, 0), doubt = items.some(r => r.wtDoubt) ? ' (* NOT CONFIRMED)' : '';
+  return { kg, open, doubt, text: (!open ? `${kg.toFixed(1)} kg` : kg > 0 ? `${kg.toFixed(1)} kg + ${open} NOT STATED` : 'NOT STATED') + doubt };
 }
 
 /** "FLANGE WN", "GATE VALVE": a kind on its own does not say what to buy. */
@@ -202,6 +205,7 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
     if (Number.isFinite(mass) && (mass > 0 || (native && mass === 0))) {
       g.wt += mass;
       g.hasWt = true;
+      if (record?.massNote) g.wtDoubt = true;
     } else g.wtOpen = true;
     // Each canonical bolt-set occurrence belongs to its exact gasket, never
     // inferred from the rendered flange size or counted once per mesh.
@@ -226,7 +230,7 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
   const items = Array.from(map.values()).sort((a, b) => a.secOrd - b.secOrd || a.ord - b.ord || b.nb - a.nb || a.desc.localeCompare(b.desc)).map((g, i) => ({
     kind: 'item', pt: String(i + 1), cat: g.section, qty: g.qtyOpen?(g.qty?String(g.qty)+' + ?':'?'):g.unit === 'm' ? `${g.qty.toFixed(2)}m` : String(g.qty), size: g.nbStr,
     desc: g.tags.length ? `${g.desc} [${g.tags.join(',')}]` : g.desc, class: g.pcls, sch: g.sch, mat: g.mat,
-    wt: g.hasWt ? g.wt.toFixed(1) : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen),
+    wt: g.hasWt ? g.wt.toFixed(1) + (g.wtDoubt ? ' *' : '') : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen), wtDoubt: Boolean(g.wtDoubt),
   }));
   if (!st.mtoSplitFabErect || !items.length) return items;
   const out = [];

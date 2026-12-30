@@ -407,7 +407,7 @@ export function buildActiveSheetMtoCsv(scene, state) {
     else lines.push(useCols.map(c => esc(r[c])).join(','));
   }
   const total = mtoWeightTotal(rows);
-  lines.push(`${esc('TOTAL WEIGHT (kg)')},${esc(total.open ? total.text : total.kg.toFixed(1))}`);
+  lines.push(`${esc('TOTAL WEIGHT (kg)')},${esc(total.open || total.doubt ? total.text : total.kg.toFixed(1))}`);
   return lines.join('\n') + '\n';
 }
 
