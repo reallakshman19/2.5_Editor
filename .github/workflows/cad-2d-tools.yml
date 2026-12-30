@@ -1,88 +1,52 @@
+# Audit probe branch only: not meant for main. Runs one audit script against main and against the interface branch.
 name: Drawing tools, on screen and by macro
 on:
-  pull_request:
-    paths:
-      - 'core/**'
-      - 'formats/**'
-      - 'geometry/**'
-      - 'hud/**'
-      - 'js/**'
-      - 'macro/**'
-      - 'runtime/cad/**'
-      - 'index.html'
-      - 'tests/site/cad-2d-tools-*'
-      - 'tests/site/smart-2d-tools-*'
-      - '.github/workflows/cad-2d-tools.yml'
   workflow_dispatch:
     inputs:
-      only:
-        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too'
-        default: ''
-      report:
-        description: 'Write every result and do not fail'
+      script:
+        description: 'Script in tests/full-audit, with arguments'
+        default: 'node-tests.mjs'
+      targets:
+        description: 'JSON list of refs under test'
+        default: '["4aebd094a78594c9b12244e1e7a88cf5f972686d","claude/2d-industry-ux-p7yw4p"]'
+      browser:
         type: boolean
         default: false
 permissions:
   contents: read
 jobs:
-  tools:
-    name: 2D Draw
-    if: ${{ !inputs.only && !inputs.report }}
+  audit:
+    name: ${{ matrix.target }} ${{ inputs.script }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
-          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
-          path: .pcd-upstream
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci --no-audit --no-fund
-      - run: npm run prepare:runtime -- --source .pcd-upstream
-      - run: node tools/build-site.mjs --source . --out reports/site
-      - run: npx playwright install chromium --with-deps
-      - name: Every 2D tool with real clicks, undo, redo, save and open, then by macro
-        run: node tests/site/cad-2d-tools-browser.mjs --site reports/site --shots reports/cad-2d-tools
-      - name: The page says so when the browser has no 3D graphics
-        run: node tests/site/start-problem-browser.mjs --site reports/site
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cad-2d-tools
-          path: reports/cad-2d-tools
-  model:
-    name: Smart 2D Model ${{ matrix.part }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        target: ${{ fromJSON(inputs.targets) }}
     steps:
       - uses: actions/checkout@v4
+        with: {path: probe}
+      - uses: actions/checkout@v4
+        with: {path: app, ref: '${{ matrix.target }}'}
       - uses: actions/checkout@v4
         with:
           repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
           ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
-          path: .pcd-upstream
+          path: app/.pcd-upstream
           persist-credentials: false
       - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+        with: {node-version: 24}
       - run: npm ci --no-audit --no-fund
+        working-directory: app
       - run: npm run prepare:runtime -- --source .pcd-upstream
-      - run: node tools/build-site.mjs --source . --out reports/site
-      - run: npx playwright install chromium --with-deps
-      - name: Every Smart 2D Model tool with real clicks, undo, redo, 3D, MTO, save and open, then by macro
+        working-directory: app
+      - if: ${{ inputs.browser }}
+        run: node tools/build-site.mjs --source . --out reports/site && npx playwright install chromium --with-deps
+        working-directory: app
+      - run: cp -r ../probe/tests/full-audit tests/full-audit
+        working-directory: app
+      - name: AUDIT
         env:
-          ONLY: ${{ inputs.only }}
-        run: node tests/site/smart-2d-tools-browser.mjs --site reports/site --part ${{ matrix.part }}/3 --shots reports/smart-2d-tools ${ONLY:+--only "$ONLY"} ${{ inputs.report && '--report' || '' }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: smart-2d-tools-${{ matrix.part }}
-          path: reports/smart-2d-tools
+          SCRIPT: ${{ inputs.script }}
+        run: node tests/full-audit/$SCRIPT
+        working-directory: app
