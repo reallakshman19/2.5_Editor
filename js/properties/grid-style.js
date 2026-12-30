@@ -23,6 +23,8 @@ const CSS=`
 .prop-value:has(.prop-extra){flex-wrap:wrap;padding-bottom:3px}#hifi-viewer-inspector .prop-value:has(.prop-extra) input{flex:1 0 100%}
 /* What stands below the grid uses the same letters. */
 #hifi-viewer-inspector .property-panel-rest{font:normal 12.5px var(--font-inter)}#hifi-viewer-inspector .property-panel-rest :is(button,input,select,textarea,summary,table,th,td,dt,dd,span,div,strong,h3,h4){font-family:inherit}
+#hifi-viewer-inspector .property-panel-rest .panel-section-title{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text-secondary)}#hifi-viewer-inspector .property-panel-rest .panel-label{color:var(--text-secondary)}#hifi-viewer-inspector .property-panel-rest .row-highlight td{color:var(--text-primary)}
+.prop-grid{--red-err:#f87171}
 [data-theme=light] .prop-grid{--yellow-warn:#92400e;--red-err:#b91c1c}
 #hifi-viewer-inspector .prop-source,.prop-source{max-width:66px;min-height:0;height:auto;padding:1px 5px;border:0;border-radius:8px;background:var(--bg-3);color:var(--text-secondary);font:inherit;font-size:10.5px;line-height:1.35;cursor:pointer}
 .prop-source:disabled{cursor:default}.prop-source:not(:disabled):hover{text-decoration:underline}
