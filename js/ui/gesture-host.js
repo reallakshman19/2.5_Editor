@@ -19,6 +19,6 @@ export function createGestureHost({shell,mode,macros,say}){
  // A quick pull works without waiting for the ring.
  const up=e=>{if(!pull||e.button!==2)return;const {far,at,mode:m}=pull;end();if(!far)return;e.stopPropagation();if(at>=0)void load().then(()=>{if(mode()===m)ring?.run(m,at);});};
  const key=e=>{if(pull&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end();}},menu=e=>{if(mine()&&e.target===canvas())e.preventDefault();};
- const all=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',end],['blur',end],['keydown',key],['contextmenu',menu]];for(const [n,f] of all)window.addEventListener(n,f,true);
+ const all=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',end],['blur',e=>{if(e.target===window)end();}],['keydown',key],['contextmenu',menu]];for(const [n,f] of all)window.addEventListener(n,f,true);
  return {settings(){void load().then(m=>m?.openGestureSettings({mode:mode()==='draw'?'draw':'model',macros,changed:()=>keepOptions('gestures')}));return true;},destroy(){for(const [n,f] of all)window.removeEventListener(n,f,true);ring?.destroy();}};
 }
