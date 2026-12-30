@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [zz-debug, damaged-files, picking, safe-changes, older]
+        test: [change-panel, damaged-files, picking, dwf-export, older]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

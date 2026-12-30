@@ -22,7 +22,7 @@ async function refused(kind){
  for(const [name,buffer,says,left] of files){
   await page.setInputFiles('#hifi-input-pcf',{name,mimeType:'application/octet-stream',buffer});
   if(kind==='drawing'&&/\.dxf$/.test(name))await page.locator('.unsaved-work-dialog').getByRole('button',{name:"Don't save"}).click();
-  await page.waitForFunction(n=>{const t=document.getElementById('hifi-status-text').textContent;return t.includes(n)&&!/^Loading/.test(t);},name,{timeout:20000}).catch(async()=>assert.fail(name+': '+await status(page)));
+  await page.waitForFunction(n=>{const t=document.getElementById('hifi-status-text').textContent;return t.includes(n)&&/^Load failed|was not opened/.test(t);},name,{timeout:20000}).catch(async()=>assert.fail(name+': '+await status(page)));
   const text=await status(page);assert.match(text,says,name);assert.match(text,/Your open work was not changed/,name);assert.equal(await state(),before,name);
   if(/\.(dxf|pcf)$/.test(name)){
    const dialog=page.locator('.damaged-file-dialog');await dialog.waitFor();assert.ok((await dialog.innerText()).includes(name+' was not opened'));

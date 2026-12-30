@@ -73,9 +73,12 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
     window.__cadSession.selectionManager.select([id]);
     window.__cadCoordinator.inspectorController.renderSelection([window.__cadSession.getEntity(id)]);
   }, mtPt.id);
+  // At this width the inspector starts closed.
+  await page.click('#hifi-inspector-toggle');
   await expect(page.locator('#hifi-viewer-inspector')).toContainText('Text Content');
   await expect(page.locator('#hifi-viewer-inspector [data-field="text"], #hifi-viewer-inspector input').first()).toBeVisible();
   await expect(page.locator('#hifi-viewer-inspector')).toContainText('Font Family');
+  await page.click('#hifi-inspector-toggle');
 
   // Double-click again -> test Strip Formatting chip
   await page.mouse.dblclick(mtPt.x + 12, mtPt.y);

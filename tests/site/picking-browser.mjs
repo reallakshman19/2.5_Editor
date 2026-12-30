@@ -50,6 +50,8 @@ async function journey(three){
 
  // Del takes everything that is picked, in one step.
  await me.key('Escape');await wait([],'Esc lets go');const start=await me.model();await me.double(await at([3900,0,2500]));await wait(lineParts,'whole line');
+ // The inspector opened with the line and lies over the place where the rectangle starts.
+ const inspector=page.locator('#hifi-inspector-shell:not(.collapsed) #hifi-inspector-toggle');if(!three&&await inspector.count())await me.press(inspector,'close the inspector');
  await me.drag(...await across(),{keys:['Shift']});await me.until(()=>me.picked(),ids=>assert.equal(ids.length,lineParts.length+10),'line and beams');
  await me.key('Delete');const left=await me.until(()=>me.model(),m=>assert.equal(m.routes.length,start.routes.length-11),'one step deletes the line and ten beams');assert.equal(left.routes.some(r=>r.id==='L-101'),false);
  await me.key('Control+z');await me.until(()=>me.model(),m=>assert.ok(isDeepStrictEqual(m,start)),'undo');done(name+': Del and one undo step for 34 parts');

@@ -241,10 +241,11 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
 
   // Idle keyboard shortcut 'm' -> MOVE active tool -> Esc cancel -> idle Delete removes new entity!
   await page.keyboard.press('Escape');
+  const entityCount = () => page.evaluate(() => window.__cadSession.document.entities.length), without = await entityCount();
   await page.fill('#hifi-cad-cmd-input', 'LINE 5,5 80,80');
   await page.press('#hifi-cad-cmd-input', 'Enter');
-  await page.waitForTimeout(120);
-  const beforeCount = await page.evaluate(() => window.__cadSession.document.entities.length);
+  await expect.poll(entityCount).toBe(without + 1);
+  const beforeCount = without + 1;
   await page.evaluate(() => {
     document.getElementById('hifi-cad-cmd-input')?.blur();
     const ents = window.__cadSession.document.entities;
@@ -255,8 +256,7 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
   expect(await page.evaluate(() => window.__cadModifyController?.transformController?.activeTool)).toBe('MOVE');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Delete');
-  await page.waitForTimeout(150);
-  expect(await page.evaluate(() => window.__cadSession.document.entities.length)).toBe(beforeCount - 1);
+  await expect.poll(() => page.evaluate(() => window.__cadSession.document.entities.length)).toBe(beforeCount - 1);
 
   await page.click('#hifi-btn-lock-view');
   const lockCheck = await page.evaluate(() => window.__cadSelfCheck());
