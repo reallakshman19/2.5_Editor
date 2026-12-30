@@ -1,5 +1,6 @@
 import {applyView,parkDrawing,readView,resumeDrawing,drawingDirty} from './drawing-park.js';
 import {mayCloseDrawing} from '../ui/unsaved-work-dialog.js';
+import {noteRecovery} from '../ui/recovery-marks.js';
 import {saveDrawing,saveModel} from './save-work.js';
 import {canOpen,chooseFile,fileName,isProjectFile,rememberFile} from '../ui/work-files.js';
 // Which of the two open documents is on screen, and one Open, New and Save for both.
@@ -18,16 +19,18 @@ export function createWorkModes({cad,engine,workspace,beginSourceIntent,hasShown
  const mayReplaceDrawing=async()=>!drawingDirty(cad)||mayClose(cad);
  async function newDrawing(){if(drawingDirty(cad)&&!await mayReplaceDrawing())return;beginSourceIntent();cad.newBlankDocument('drawing-2d.dxf');changed();}
  async function newModel(){if(await workspace().newProject())status('New model','ok');changed();}
+ /** The loader has already said on screen why a file was refused. */
+ const opened=file=>Promise.resolve(openText(file,file.name)).then(()=>true,()=>false);
  /** Opens any file the app knows. The drawing or the model it replaces is asked about, the other stays open. */
  async function openFile(file,handle=null){
   if(!canOpen(file.name)){status('This file type cannot be opened: '+file.name,'error');return;}
   const type=file.name.toLowerCase().split('.').pop();
   if(type==='dxf'||type==='dwg'){
    if(!await mayReplaceDrawing())return;
-   await openText(file,file.name);if(cad.session.sourceName===file.name)rememberFile('drawing',type==='dxf'?handle:null);
+   if(!await opened(file)){const kept=cad.parked?.kept||cad.session;noteRecovery('draw',kept.recoveryRecordKey,kept.sourceName,drawingDirty(cad));return;}if(cad.session.sourceName===file.name)rememberFile('drawing',type==='dxf'?handle:null);
   }else if(isProjectFile(file.name)){if(await workspace().openProject(file))rememberFile('model',handle);}
   else if(type==='glb'||type==='gltf')await openGlb(file);
-  else await openText(file,file.name);
+  else await opened(file);
   changed();
  }
  async function open(){if(typeof globalThis.showOpenFilePicker!=='function')return showOpen();const picked=await chooseFile();if(picked)await openFile(picked.file,picked.handle);}

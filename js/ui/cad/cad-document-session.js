@@ -1,3 +1,4 @@
+import {noteRecovery} from '../recovery-marks.js';
 import {useColdLocalDelete} from '../../../runtime/cad/native-cold-delete-policy.js';
 import {NativeRecoveryJournal,captureRecoveryRecord,restoreRecoveryAuthority,restoreDwgBinding,recoveryEnabled,recoveryKey} from '../../../runtime/cad/native-recovery-journal.js';
 import {NativeTransactionLease} from '../../../runtime/cad/native-transaction-lease.js';
@@ -190,7 +191,7 @@ export class CadDocumentSession {
 
   _notify(reason, detail = {}) {
     if(this.recoveryJournal.factory&&recoveryEnabled()&&this.document&&(['execute','undo','redo','recovery-restored'].includes(reason)||reason==='save'&&this.recoveryRecordKey)){
-      try{this.recoveryRecordKey??=recoveryKey();this.recoveryJournal.enqueue(captureRecoveryRecord(this,this.recoveryRecordKey));}catch(error){this._notify('recovery-status',{status:'warning',warning:'Native recovery not captured: '+error.message});}
+      try{this.recoveryRecordKey??=recoveryKey();this.recoveryJournal.enqueue(captureRecoveryRecord(this,this.recoveryRecordKey));noteRecovery('draw',this.recoveryRecordKey,this.sourceName,this.isDirty());}catch(error){this._notify('recovery-status',{status:'warning',warning:'Native recovery not captured: '+error.message});}
     }
     this._listeners.forEach((fn) => {
       try { fn({ reason, document: this.document, renderModel: this.renderModel, ...detail }); } catch (_) {}
@@ -215,7 +216,7 @@ export class CadDocumentSession {
   }
 
   cancelPendingLoad(){this._loadTicket++;this._sourcePreparation?.abort();this._sourcePreparation=null;}
-  async loadDxfAsync(input,fileName='untitled.dxf',{onProgress,yieldControl,clock,prepareView,sourceWorkerFactory=nativeSourceWorker,isCurrent:sourceCurrent=()=>true,bindSource=null,stableSource=false}={}){
+  async loadDxfAsync(input,fileName='untitled.dxf',{onProgress,yieldControl,clock,prepareView,sourceWorkerFactory=nativeSourceWorker,isCurrent:sourceCurrent=()=>true,bindSource=null,stableSource=false,accept=null}={}){
     this.cancelPendingLoad();
     const ticket=this._loadTicket,previous=this.document,revision=previous?.revision;
     const abort=new AbortController();this._sourcePreparation=abort;
@@ -227,7 +228,7 @@ export class CadDocumentSession {
     const isCurrent=()=>sameRequest()&&sourceCurrent()&&this.document===previous&&previous?.revision===revision;
     const self=this;
     let preparedSource=null;
-    function* prepare(){yield* candidate.openSteps({source,options:{fileName,preparedSource}});return yield* candidate.localViewSteps();}
+    function* prepare(){yield* candidate.openSteps({source,options:{fileName,preparedSource}});accept?.(candidate.document);return yield* candidate.localViewSteps();}
     let prepared;
     try{
       try{preparedSource=await prepareSourceInWorker(source,{signal:abort.signal,onProgress,workerFactory:sourceWorkerFactory});}
