@@ -22,3 +22,4 @@ export {planPartChange} from '../../core/engineering/part-change-plan.js';
 export {createPropertyGrid} from '../properties/grid.js';
 export {modelSubject,defaultsSubject,allRoomParts} from '../properties/model-rows.js';
 export {drawSubject,drawingSettings} from '../properties/draw-rows.js';
+export {createCursorInput} from '../cursor/cursor-input.js';

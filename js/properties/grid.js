@@ -4,6 +4,7 @@ import {readNumber,showNumber} from './number-input.js';
 import {SOURCES,kindsOf,mergeGroups,search} from './rows.js';
 import {gridStyle} from './grid-style.js';
 import {lastOptions,keepOptions} from '../ui/last-options.js';
+import {commands} from '../commands/index.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const VARIES='varies',plural=(n,w)=>n+' '+w+(n===1?'':'s'),sameSet=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 let ids=0;
@@ -58,7 +59,11 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
    v.input=el(row.type==='long'?'textarea':'input');if(row.type!=='long'){v.input.type='text';v.input.inputMode=row.type==='number'?'decimal':'text';}else v.input.rows=row.lines||3;v.input.autocomplete='off';v.input.spellcheck=false;
    v.input.oninput=()=>{v.dirty=true;problem(v,'');};v.input.onfocus=()=>{if(row.type==='number'||v.row.varies)v.input.select?.();};
    v.input.onchange=()=>commit(v);v.input.onblur=()=>commit(v);
-   v.input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Escape'){if(v.dirty){e.preventDefault();e.stopPropagation();v.dirty=false;problem(v,'');draw();v.input.select?.();}return;}if(e.key==='Enter'&&(row.type!=='long'||e.ctrlKey)){e.preventDefault();e.stopPropagation();v.dirty=true;commit(v);}};
+   v.input.onkeydown=e=>{if(e.isComposing)return;
+    // With nothing typed yet, Undo and Redo mean the model, not the text of the field.
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)&&!v.dirty){e.preventDefault();e.stopPropagation();v.input.blur();return void queue.then(()=>commands.run(e.key.toLowerCase()==='y'||e.shiftKey?'redo':'undo'));}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(v.dirty){v.dirty=false;problem(v,'');draw();v.input.select?.();}else v.input.blur();return;}
+    if(e.key==='Enter'&&(row.type!=='long'||e.ctrlKey)){e.preventDefault();e.stopPropagation();v.dirty=true;commit(v);}};
    if(row.options){v.list=el('datalist');v.list.id=me+'-'+row.id.replace(/\W/g,'-');v.input.setAttribute('list',v.list.id);v.box.append(v.list);}
   }
   if(v.input){v.input.setAttribute('aria-describedby',v.error.id);v.box.prepend(v.input);}

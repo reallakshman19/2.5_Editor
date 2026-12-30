@@ -4,6 +4,7 @@ import {typedKeys} from './keys.js';
 import {belongsElsewhere} from '../../core/workspaces/index.js';
 import {keepOptions} from '../ui/last-options.js';
 import {openingTool} from '../ui/tool-opening.js';
+import {createCursorHost} from '../ui/cursor-input-host.js';
 const SWITCH={draw:'hifi-mode-draw',model:'hifi-btn-piping',edit:'hifi-tab-three-edit'};
 /** Its button is there and shown; one inside a closed menu counts. */
 export const isShown=b=>Boolean(b&&!b.disabled&&!b.closest('[hidden]')&&getComputedStyle(b).display!=='none');
@@ -22,10 +23,11 @@ export function attachCommands({shell,edit,members,startDrawing}){
   bar:kind=>bar()?.change(kind)??false,
   pick(kind){const at=mode()==='edit'?edit():shell.selectionBar();at?.widen(kind);return Boolean(at);},
   word:word=>shell.drawing().commandBar?.submit(word),
+  aid:name=>name==='cursor'&&cursor.toggle(),
   '3d':id=>{void edit().run(id);return true;},
  };
  const running=()=>{if(openingTool())return true;const cad=shell.drawing();if(cad.hasDocument())return cad.isAnyToolActive();const h=shell.getHudApi()?.getState?.();return Boolean(h&&!['idle','cad-tool',undefined].includes(h.mode));};
- const type=text=>{if(mode()==='edit')edit().openCommands(text);else shell.drawing().commandBar?.type(text);};
+ const type=text=>{if(mode()==='edit')edit().openCommands(text);else if(!cursor.type(text))shell.drawing().commandBar?.type(text);},cursor=createCursorHost({shell,running,mode});
  const off=[commands.attach(page),typedKeys({mode,running,type,run:id=>commands.run(id),goTo:m=>el(SWITCH[m]).click()})];
- return {destroy(){for(const f of off)f();}};
+ return {destroy(){for(const f of off)f();cursor.destroy();}};
 }

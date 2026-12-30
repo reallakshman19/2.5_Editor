@@ -23,6 +23,7 @@ const CSS=`
 .change-record-list{flex:1;overflow:auto;border-block:1px solid var(--line);min-height:120px}.change-record-list>p{margin:0;padding:24px 16px;color:var(--text-secondary);max-width:60ch}.change-record table{width:100%;border-collapse:collapse}.change-record th{position:sticky;top:0;background:var(--bg-1);text-align:left;font-weight:600;color:var(--text-secondary)}.change-record :is(td,th){padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}.change-record :is(td,th):first-child{padding-left:16px;white-space:nowrap}
 .is-matching canvas{cursor:copy!important}
 .edit-strip{position:absolute;z-index:20;left:12px;top:10px;box-sizing:border-box;background:color-mix(in srgb,var(--bg-1) 96%,transparent);color:var(--text-primary);border:1px solid var(--steel-light);border-radius:10px;box-shadow:0 6px 18px #0006;font-size:13px;pointer-events:auto}
+.strip-source{padding:0 6px 0 2px;color:var(--text-secondary);font-size:10.5px;font-weight:400}
 .edit-strip-in-flow{position:static;box-shadow:none}
 .edit-strip-row{display:flex;align-items:flex-start;gap:6px;padding:5px 4px 5px 8px}.edit-strip-row>strong{display:flex;align-items:center;gap:7px;height:30px;font-weight:600;white-space:nowrap}.edit-strip-row>strong svg{color:#f59e0b}
 .edit-strip-row>button{flex:none;width:30px;height:30px;margin-left:auto;border:0;border-radius:7px;background:transparent;color:inherit;font-size:17px;cursor:pointer}.edit-strip-row>button:hover{background:var(--bg-3)}

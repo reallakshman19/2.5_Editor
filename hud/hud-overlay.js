@@ -1,4 +1,5 @@
 import {hudIconKey} from './hud-command-icons.js';
+import {lastOptions,keepOptions} from '../js/ui/last-options.js';
 import {candidateOptions} from './engineering-elevation-selection.js';
 import { formatMm, formatPt, formatProvenanceLabel } from './hud-format.js';
 import { polylineSegmentTableRows } from './hud-polyline-professional.js';
@@ -39,6 +40,8 @@ const TOOL_TITLE = {
   'modify-tool':      'MODIFY',
   'idle':             'MESSAGE',
 };
+/** What is rarely changed waits behind one line, so that the form is short; it stays open for whoever opens it. */
+const moreHtml=rows=>rows?`<details class="hud-more"${lastOptions('hud',{more:false}).more?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
 const INSERT_TITLE  = { VALVE:'VALVE', FLANGE:'FLANGE', ELBOW:'ELBOW', TEE:'TEE', REDUCER:'REDUCER', SUPPORT:'SUPPORT' };
 const MODIFY_TITLE  = { MOVE:'MOVE', STRETCH:'STRETCH', ROTATE:'ROTATE', BREAK:'BREAK', DELETE:'DELETE' };
 
@@ -67,13 +70,15 @@ function lineDraftHtml(state) {
     '<div class="hud-fields-section">',
     fieldRow([{ id:'axis', label:'Axis', type:'seg', opts:['X','Y','Z'], val: draft.axis || 'X', flex:1 }, { id:'sign', label:'Dir', type:'seg', opts:['+','−'], val: (draft.sign >= 0 ? '+' : '−'), flex:1 }]),
     fieldRow([{ id:'lengthMm', label:'Length mm', type:'number', val: String(draft.lengthMm || ''), flex:2 }, { id:'routeId', label:'Pipeline', type:'text', val: draft.routeId || 'new', flex:3 }]),
-    fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }]),
-    fieldRow([{id:'cornerMode',label:'Corner',type:'select',opts:[{value:'manual',label:'No elbow yet'},{value:'catalogue',label:'Catalogue elbow'}],val:draft.cornerMode||'manual',flex:2},{id:'elbowSubtype',label:'Elbow subtype',type:'text',val:draft.elbowSubtype||'',flex:1},{id:'elbowEndType',label:'End type',type:'text',val:draft.elbowEndType||'',flex:1}]),
-    fieldRow([{id:'elbowRecordId',label:'Explicit catalogue ID (optional)',type:'text',val:draft.elbowRecordId||'',flex:1}]),
-    fieldRow([{id:'riseMm',label:'Signed rise mm',type:'number',val:draft.riseMm??'',flex:1},{id:'lateralMm',label:'Lateral left + mm',type:'number',val:draft.lateralMm??'',flex:1},{id:'runMm',label:'Parallel run mm',type:'number',val:draft.runMm??'',flex:1}]),
-    fieldRow([{id:'offsetAngle',label:'Offset angle',type:'select',opts:[{value:'90',label:'90°'},{value:'45',label:'45°'}],val:String(draft.offsetAngle??90),flex:1},{id:'offsetMode',label:'Offset input',type:'select',opts:[{value:'relative',label:'Relative rise / lateral / run'},{value:'target',label:'Absolute destination XYZ'}],val:draft.offsetMode||'relative',flex:2}]),
-    fieldRow([{id:'targetX',label:'Target X mm',type:'number',val:draft.targetX??'',flex:1},{id:'targetY',label:'Target Y mm',type:'number',val:draft.targetY??'',flex:1},{id:'targetZ',label:'Target Z mm',type:'number',val:draft.targetZ??'',flex:1}]),
     '</div>',
+    moreHtml([
+     fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }]),
+     fieldRow([{id:'cornerMode',label:'Corner',type:'select',opts:[{value:'manual',label:'No elbow yet'},{value:'catalogue',label:'Catalogue elbow'}],val:draft.cornerMode||'manual',flex:2},{id:'elbowSubtype',label:'Elbow subtype',type:'text',val:draft.elbowSubtype||'',flex:1},{id:'elbowEndType',label:'End type',type:'text',val:draft.elbowEndType||'',flex:1}]),
+     fieldRow([{id:'elbowRecordId',label:'Explicit catalogue ID (optional)',type:'text',val:draft.elbowRecordId||'',flex:1}]),
+     fieldRow([{id:'riseMm',label:'Signed rise mm',type:'number',val:draft.riseMm??'',flex:1},{id:'lateralMm',label:'Lateral left + mm',type:'number',val:draft.lateralMm??'',flex:1},{id:'runMm',label:'Parallel run mm',type:'number',val:draft.runMm??'',flex:1}]),
+     fieldRow([{id:'offsetAngle',label:'Offset angle',type:'select',opts:[{value:'90',label:'90°'},{value:'45',label:'45°'}],val:String(draft.offsetAngle??90),flex:1},{id:'offsetMode',label:'Offset input',type:'select',opts:[{value:'relative',label:'Relative rise / lateral / run'},{value:'target',label:'Absolute destination XYZ'}],val:draft.offsetMode||'relative',flex:2}]),
+     fieldRow([{id:'targetX',label:'Target X mm',type:'number',val:draft.targetX??'',flex:1},{id:'targetY',label:'Target Y mm',type:'number',val:draft.targetY??'',flex:1},{id:'targetZ',label:'Target Z mm',type:'number',val:draft.targetZ??'',flex:1}]),
+    ].join('')),
     ...(state.notice?[infoStrip(['Typed', state.notice])]:[]),
     infoStrip(['Mode', draft.inputMode || draft.lastParsed?.mode || 'Length', 'Anchor', formatPt(draft.anchorPoint), 'Preview', formatPt(draft.previewPoint), 'Last', formatMm(state.lastLengthMm), 'Offset', draft.offsetSummary||'Enter offset values; target XYZ is a destination, not an inferred connection']),
     actionsBar([{ label:'↵ Commit', action:'commit-line', primary:true }, { label:'Repeat', action:'repeat-line' }, { label:'↑ Rise', action:'rise' }, { label:'↓ Drop', action:'drop' }, { label:'Offset + run', action:'riser-run' }, { label:'Esc', action:'cancel', danger:true }], ac),
@@ -113,10 +118,11 @@ function insertDraftHtml(state) {
   if(ctx.candidates?.length>1)rows+=fieldRow([{id:'selectedCandidate',label:'Elevation stack',type:'select',opts:candidateOptions(ctx.candidates),val:ctx.selectedCandidate,flex:2}]);
   if(ctx.segmentId)rows+=fieldRow([{id:'stationMm',label:'Station mm',type:'number',val:String(ctx.stationMm??''),flex:2},{id:'elevationMm',label:'Elevation mm',type:'number',val:String(ctx.elevationMm??ctx.point?.z??''),flex:2}])+infoStrip(['Pipe length',formatMm(ctx.pipeLength),'Target',ctx.segmentId]);
   else rows+=infoStrip(['Target','Select a pipe for connected insertion; otherwise free placement']);
+  if(comp==='SUPPORT')rows+=fieldRow([{id:'supportName',label:'Support tag',type:'text',val:ctx.supportName||'',flex:2}]);
+  const main=rows;rows='';
   if(['VALVE','FLANGE','TEE','REDUCER'].includes(comp))rows+=fieldRow([{id:'length',label:'Face-to-face mm',type:'number',val:String(ctx.length||''),flex:2}]);
   if(comp==='TEE')rows+=fieldRow([{id:'branchLength',label:'Branch length mm',type:'number',val:String(ctx.branchLength||''),flex:2},{id:'branchDirection',label:'Radial XYZ or AXIS:x,y,z',type:'text',val:ctx.branchDirection||'',flex:2}]);
   if(comp==='ELBOW')rows+=infoStrip(['Connection','Use Auto Bend on a pipe corner for connected elbows']);
-  if(comp==='SUPPORT')rows+=fieldRow([{id:'supportName',label:'Support tag',type:'text',val:ctx.supportName||'',flex:2}]);
   rows+=fieldRow([{id:'schedule',label:'Schedule',type:'text',val:ctx.schedule||'',flex:1},{id:'pipingClass',label:'Piping class',type:'text',val:ctx.pipingClass||'',flex:1}])
     +fieldRow([{id:'insulation',label:'Insulation',type:'text',val:ctx.insulation||'',flex:1},{id:'isonote',label:'ISONOTE',type:'text',val:ctx.isonote||'',flex:2}]);
   const numericFields={odMm:'Outside diameter mm',wallThicknessMm:'Wall mm',branchOdMm:'Branch OD mm',branchWallThicknessMm:'Branch wall mm',reducerSmallOdMm:'Small OD mm',reducerSmallWallThicknessMm:'Small wall mm',flangeOdMm:'Flange OD mm',flangeBoreMm:'Flange bore mm',flangeThicknessMm:'Plate thickness mm',flangeHubBaseOdMm:'Hub base OD mm',flangeHubEndOdMm:'Hub end OD mm',flangeHubLengthMm:'Hub length mm',flangeBoltCircleMm:'Bolt circle mm',flangeBoltHoleMm:'Bolt hole mm',flangeBoltCount:'Bolt count',flangeBoltClockDeg:'Bolt clock deg',faceToFaceMm:'Face length mm',valveBodyOdMm:'Body OD mm',valveEndOdMm:'End OD mm',valveBoreMm:'Valve bore mm',valveBodyLengthMm:'Body length mm',valveEndLengthMm:'End length mm'};
@@ -125,7 +131,7 @@ function insertDraftHtml(state) {
   if(comp==='REDUCER'&&ctx.subtype==='ECCENTRIC')rows+=fieldRow([{id:'eccentricFacing',label:'Flat side (shift downstream)',type:'select',opts:[{value:'',label:'Not specified'},'X+','X-','Y+','Y-','Z+','Z-'],val:ctx.eccentricFacing||'',flex:2},{id:'eccentricDirection',label:'Custom radial XYZ (optional)',type:'text',val:ctx.eccentricDirection||'',flex:2}]);
   for(let i=0;i<ids.length;i+=2)rows+=fieldRow(ids.slice(i,i+2).map(id=>({id,label:numericFields[id],type:'number',val:String(ctx[id]??''),step:'any',flex:1})));
   const warnHtml = (ctx.warnings || []).length ? `<div class="hud-warn-row">${esc((ctx.warnings || []).join(', '))}</div>` : '';
-  return `<div class="hud-fields-section">${rows}</div>`
+  return `<div class="hud-fields-section">${main}</div>`+moreHtml(rows)
     + infoStrip(['At', formatPt(ctx.point), 'Match', ctx.resolvedMatchKey || '—', 'Prov.', formatProvenanceLabel(ctx.provenance)])
     + warnHtml
     + (state.placementPreview?infoStrip(['Placement preview',state.placementPreview.portCount?`${state.placementPreview.portCount} physical ports`:'No pipe cut / no resolved run ports'])+((state.placementPreview.warnings||[]).length?`<div class="hud-warn-row">${esc(state.placementPreview.warnings.join('; '))}</div>`:''):'')
@@ -295,6 +301,7 @@ export function createHudOverlay(container, handlers = {}) {
     const field = ev.target?.dataset?.field;
     if (field) handlers.updateField?.(field, ev.target.value);
   };
+  root.addEventListener('toggle',ev=>{if(ev.target.matches?.('.hud-more'))keepOptions('hud',{more:ev.target.open});},true);
   root.addEventListener('input', onFieldChange);
   root.addEventListener('change', onFieldChange);
   root.addEventListener('keydown', (ev) => {
