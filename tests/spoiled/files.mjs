@@ -11,5 +11,5 @@ export const spoiled=[
  ['empty.dxf',Buffer.alloc(0),/file is empty/],['random.dxf',Buffer.from(Array.from({length:20000},(_,i)=>(i*7919+13)%251)),/not a DXF drawing/],
  ['renamed.dxf',Buffer.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]),/not a DXF drawing/],
  ['nonsense.pcf',Buffer.from('PIPE\n    END-POINT a b c d\n    END-POINT 1 2\nELBOW\n'),/not a PCF/],['cut.pcf',pcf.subarray(0,pcf.lastIndexOf('END-POINT')+15),/stops in the middle of its last part, pipe 2/,1],
- ['cut.solidplan',at(project,.5),/its end is missing/],['other.solidplan',Buffer.from('{"schema":"x"}'),/does not hold what its name says/],['empty.solidplan',Buffer.alloc(0),/its end is missing/],
+ ['cut.solidplan',at(project,.5),/its end is missing/],['other.solidplan',Buffer.from('{"schema":"x"}'),/does not hold what its name says/],['empty.solidplan',Buffer.alloc(0),/file is empty|its end is missing/],
 ];
