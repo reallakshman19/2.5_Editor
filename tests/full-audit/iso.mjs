@@ -1,0 +1,15 @@
+// The numbers the isometric sheet prints against lengths known from the points that were typed.
+import {open,PIPE} from './lib.mjs';import {captureEditorSelectionToIsoScene} from '../../js/popups/iso/iso-scene-ingest.js';import {buildDimensionChains} from '../../js/popups/iso/iso-annotations.js';
+import {EngineeringInventory} from '../../core/engineering/inventory.js';
+// The sheet reads the end points of the parts; the solids are boxes round them, as only their limits matter here.
+const boxes=cs=>{const geometries=[],entities=[];for(const c of cs){const g=c.geometry,q=[g.ep1,g.ep2].filter(Boolean),r=c.type==='FLANGE'||c.type==='VALVE'?170:110;if(!q.length)continue;const P=q.map(v=>[v.x/1000,v.z/1000,-v.y/1000]),ax=[0,1,2].map(k=>P.every(p=>Math.abs(p[k]-P[0][k])<1e-9));const lo=[0,1,2].map(k=>Math.min(...P.map(p=>p[k]))-(ax[k]?r/1000:0)),hi=[0,1,2].map(k=>Math.max(...P.map(p=>p[k]))+(ax[k]?r/1000:0));const v=[];for(const z of [lo[2],hi[2]])for(const [x,y] of [[lo[0],lo[1]],[hi[0],lo[1]],[hi[0],hi[1]],[lo[0],hi[1]]])v.push(x,y,z);geometries.push({positions:new Float32Array(v),indices:new Uint16Array([0,1,2,0,2,3,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7])});entities.push({id:c.id,ownerId:c.id,type:c.type,parts:[{geometry:geometries.length-1,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]});}return {geometries,entities};};
+const T=async(n,want,...l)=>{const j=open();for(const x of l){const id=j.m().routes[0]?.id;const [o]=await j.run(x.replaceAll('$R',id));if(/^ERROR/.test(o))console.log('   ',o);}
+ const inv=new EngineeringInventory();for(const r of j.m().routes)inv.updateRoute(r);inv.updateInline(j.m().components||[]);const s=captureEditorSelectionToIsoScene({components:j.engine.getDerivedComponents(),snapshot:boxes(j.engine.getDerivedComponents()),selectionIds:[],title:'t'});
+ console.log('\n# '+n+'\n  drawn: '+want);for(const c of buildDimensionChains(s))console.log('  sheet: axis '+'xyz'[c.ax]+' overall '+c.overallMm+' parts '+c.stations.slice(1).map((v,i)=>+(v-c.stations[i]).toFixed(1)).join(' + '));};
+await T('valve centre at 2503, straight pipe with open ends','8000 overall; 2503 to valve centre, 5497 from it','POLYLINE 0,0,0 8000,0,0'+PIPE('L',200),'PLACE VALVE 2503,0,0 ROUTE=$R');
+await T('valve at 2505 and valve at 5996','2505 + 3491 + 2004','POLYLINE 0,0,0 8000,0,0'+PIPE('L',200),'PLACE VALVE 2505,0,0 ROUTE=$R','PLACE VALVE 5996,0,0 ROUTE=$R');
+await T('end flanges, face to face 8000','8000 face to face','POLYLINE 0,0,0 8000,0,0'+PIPE('L',200),'PLACE FLANGE 0,0,0 TYPE=END ROUTE=$R','PLACE FLANGE 8000,0,0 TYPE=END ROUTE=$R');
+await T('45 degree pipe','5000 along the pipe (3000 x 4000 offset)','POLYLINE 0,0,0 3000,4000,0'+PIPE('L',200));
+await T('elbow at 3000 then 2000 up','3000 and 2000 centre to end','POLYLINE 0,0,0 3000,0,0 3000,0,2000'+PIPE('L',200),'AUTO_BEND ROUTE=$R');
+await T('short pipe 240','240','POLYLINE 0,0,0 240,0,0'+PIPE('L',200));
+await T('two parallel lines of one line number 1500 apart','4000 and 4000','POLYLINE 0,0,0 4000,0,0'+PIPE('L',200),'POLYLINE 0,1500,0 4000,1500,0'+PIPE('L',200));
