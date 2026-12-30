@@ -40,8 +40,9 @@ const TOOL_TITLE = {
   'modify-tool':      'MODIFY',
   'idle':             'MESSAGE',
 };
-/** What is rarely changed waits behind one line, so that the form is short; it stays open for whoever opens it. */
-const moreHtml=rows=>rows?`<details class="hud-more"${lastOptions('hud',{more:false}).more?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
+/** What is rarely changed waits behind one line, so that the form is short; it stays open for whoever opens it. The insert
+ * form is opened to enter sizes by hand, so there the sizes are shown until somebody folds them away. */
+const moreHtml=(rows,key='more')=>rows?`<details class="hud-more" data-keep="${key}"${lastOptions('hud',{more:false,sizes:true})[key]?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
 const INSERT_TITLE  = { VALVE:'VALVE', FLANGE:'FLANGE', ELBOW:'ELBOW', TEE:'TEE', REDUCER:'REDUCER', SUPPORT:'SUPPORT' };
 const MODIFY_TITLE  = { MOVE:'MOVE', STRETCH:'STRETCH', ROTATE:'ROTATE', BREAK:'BREAK', DELETE:'DELETE' };
 
@@ -131,7 +132,7 @@ function insertDraftHtml(state) {
   if(comp==='REDUCER'&&ctx.subtype==='ECCENTRIC')rows+=fieldRow([{id:'eccentricFacing',label:'Flat side (shift downstream)',type:'select',opts:[{value:'',label:'Not specified'},'X+','X-','Y+','Y-','Z+','Z-'],val:ctx.eccentricFacing||'',flex:2},{id:'eccentricDirection',label:'Custom radial XYZ (optional)',type:'text',val:ctx.eccentricDirection||'',flex:2}]);
   for(let i=0;i<ids.length;i+=2)rows+=fieldRow(ids.slice(i,i+2).map(id=>({id,label:numericFields[id],type:'number',val:String(ctx[id]??''),step:'any',flex:1})));
   const warnHtml = (ctx.warnings || []).length ? `<div class="hud-warn-row">${esc((ctx.warnings || []).join(', '))}</div>` : '';
-  return `<div class="hud-fields-section">${main}</div>`+moreHtml(rows)
+  return `<div class="hud-fields-section">${main}</div>`+moreHtml(rows,'sizes')
     + infoStrip(['At', formatPt(ctx.point), 'Match', ctx.resolvedMatchKey || '—', 'Prov.', formatProvenanceLabel(ctx.provenance)])
     + warnHtml
     + (state.placementPreview?infoStrip(['Placement preview',state.placementPreview.portCount?`${state.placementPreview.portCount} physical ports`:'No pipe cut / no resolved run ports'])+((state.placementPreview.warnings||[]).length?`<div class="hud-warn-row">${esc(state.placementPreview.warnings.join('; '))}</div>`:''):'')
@@ -301,7 +302,7 @@ export function createHudOverlay(container, handlers = {}) {
     const field = ev.target?.dataset?.field;
     if (field) handlers.updateField?.(field, ev.target.value);
   };
-  root.addEventListener('toggle',ev=>{if(ev.target.matches?.('.hud-more'))keepOptions('hud',{more:ev.target.open});},true);
+  root.addEventListener('toggle',ev=>{if(ev.target.matches?.('.hud-more'))keepOptions('hud',{[ev.target.dataset.keep]:ev.target.open});},true);
   root.addEventListener('input', onFieldChange);
   root.addEventListener('change', onFieldChange);
   root.addEventListener('keydown', (ev) => {

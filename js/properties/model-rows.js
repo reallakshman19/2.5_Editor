@@ -91,7 +91,8 @@ function groupsOf(p,env){
   ...(b?.classes.length?[{key:'specId',label:'Class table',type:'list',value:route.specTemplateId||'',options:list(b.classes),none:'None',source:{id:'line'},fixed:support,...change('specId')}]:[]),
   ...(b?.types.length&&['VALVE','ELBOW'].includes(c.type)?[{key:'subtype',label:c.type==='VALVE'?'Valve type':'Elbow type',type:'list',value:record?.payload?.subtype||'',shown:kindName(c.type,record?.payload),options:b.types,source:from('subtype'),...change('subtype')}]:[]),
   ...(p.pipe?[fixed('odMm','Outside diameter',s.odMm,{unit:'mm',source:table('odMm')}),fixed('wallThicknessMm','Wall thickness',s.wallThicknessMm,{unit:'mm',source:table('wallThicknessMm')})]:[]),
-  ...(record?.payload?.catalogueRecordId?[fixed('catalogueRecordId','Catalogue record',record.payload.catalogueRecordId)]:[])];
+  ...(record?.payload?.catalogueRecordId?[fixed('catalogueRecordId','Catalogue record',record.payload.catalogueRecordId)]:[]),
+  ...(a['CATALOGUE-SOURCE']??record?.payload?.catalogueSource?[fixed('catalogueSource','Source',a['CATALOGUE-SOURCE']??record.payload.catalogueSource)]:[])];
  out.push({id:'size',title:'Size and class',rows:sizeRows.filter(Boolean)});
  /* The line: one value for all its parts. */
  out.push({id:'line',title:env.lines===1?'Line '+(named0||'without a number'):'Lines ('+env.lines+')',rows:[...linePropertyFields.map(([key,label,kind])=>{const base={...named(label),key,name:/^Line /.test(label)?label:'Line '+label,source:given(spec[key])?{id:'line',text:'Set on the line; it holds for all its parts'}:{id:'none'},empty:true};
@@ -118,6 +119,8 @@ function groupsOf(p,env){
 function place(p,env){
  const {c,route,record}=p,g=c.geometry||{},rows=[],one=env.one,target=one?env.target():null,move=(kind,more)=>()=>{const t=env.target();if(!t)throw Error('This part can not be moved here');return edit(t,{kind,...more});};
  const point=(key,label,q,set)=>KEYS.map(k=>({key:key+'.'+k,label:label+' '+k.toUpperCase(),axis:k,type:'number',digits:3,value:q[k],unit:undefined,fixed:!set,...(set?{all:(row,read)=>set(k,read(q[k])-q[k])}:{})}));
+ // Without a known height the coordinates are only a proposal; whoever reads them has to see that.
+ if(c.attributes?.['ENGINEERING-ELEVATION-STATUS']==='UNRESOLVED')rows.push(fixed('elevation','Elevation','Unresolved datum (provisional XYZ)'));
  const ends=p.steel?[route.nodes[0],route.nodes.at(-1)]:p.pipe?[routeNode(route,record.from),routeNode(route,record.to)]:null;
  if(ends?.every(n=>n&&KEYS.every(k=>Number.isFinite(n[k])))){
   const [a,b]=ends,d={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},len=Math.hypot(d.x,d.y,d.z),sure=!ends.some(n=>n.elevationBasis==='UNRESOLVED'),shift=end=>(k,by)=>edit(env.target(),{kind:'stretch',end,delta:{x:0,y:0,z:0,[k]:by}}),can=target?.can.stretch;

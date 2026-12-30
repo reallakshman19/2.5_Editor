@@ -8,6 +8,7 @@ import {nextName,nextLineNumber} from '../../core/engineering/next-number.js';
 import {drawSubject} from '../../js/properties/draw-rows.js';
 import {modelSubject,defaultsSubject} from '../../js/properties/model-rows.js';
 import {newEngine} from '../designer/models.mjs';
+import {createCommand} from '../../editor/command-types.js';
 import {CadDocumentSession} from '../../js/ui/cad/cad-document-session.js';
 import {DxfEntity} from '../../formats/dxf/model/dxf-entity.js';
 import {AddEntityCommand,CreateLayerCommand} from '../../core/commands/cad/index.js';
@@ -77,6 +78,12 @@ const pipe=c=>c.type==='PIPE',of=type=>c=>c.type===type;
 test('every value of a pipe says where it comes from',async()=>{
  const {subject}=await model(),r=rowsOf(subject(c=>pipe(c)&&c.attributes.ROUTE_ID==='L2'));assert.equal(r.get('pipeline').hint,'CW-102 ?');assert.equal(r.get('pipeline').value,'');assert.equal(r.get('size').source.id,'line');assert.equal(r.get('odMm').value,168.3);assert.equal(r.get('odMm').source.id,'catalogue');assert.equal(r.get('length').value,6000);assert.equal(r.get('length').source.id,'calculated');
  const v=rowsOf((await model()).subject(of('VALVE')));assert.equal(v.get('faceToFaceMm').value,267);assert.equal(v.get('faceToFaceMm').source.id,'catalogue');assert.match(v.get('faceToFaceMm').source.text,/VLV1150\.csv, row 15/);assert.equal(v.get('valveBodyOdMm').source.id,'none');
+});
+test('a pipe whose height is not known says so until it is, and a part names its catalogue',async()=>{
+ const {engine,subject}=await model(),row=()=>rowsOf(subject(c=>pipe(c)&&c.attributes.ROUTE_ID==='H1')).get('elevation');
+ await engine.executePrepared([createCommand('ROUTE_POLYLINE_CREATE',{routeId:'H1',points:[{x:0,y:9000},{x:1000,y:9000,z:0}],spec:{size:'100'}},{source:'test'})]);assert.equal(row().value,'Unresolved datum (provisional XYZ)');
+ await engine.executePrepared([createCommand('ROUTE_NODE_MOVE',{routeId:'H1',nodeId:engine.getRoutes().find(r=>r.id==='H1').nodes[0].id,absolute:{x:0,y:9000,z:125}},{source:'test'})]);assert.equal(row(),undefined);
+ assert.ok(String(rowsOf(subject(of('VALVE'))).get('catalogueSource').value).length>3);
 });
 test('a value of the line, a value of one part, and the way back to the line',async()=>{
  const {engine,subject,undo}=await model(),L=()=>engine.getRoutes().find(r=>r.id==='L1'),mine=c=>pipe(c)&&c.attributes.ROUTE_ID==='L1',get=(key,pick=mine)=>{const s=subject(pick),r=mergeGroups(s.parts.map(p=>s.groups(p)));for(const g of r)for(const x of g.rows)x.id=g.id+'/'+x.key;return {s,row:r.find(g=>g.id===key.split('/')[0]).rows.find(x=>x.key===key.split('/')[1])};};
