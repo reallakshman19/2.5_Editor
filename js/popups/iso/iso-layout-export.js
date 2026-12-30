@@ -2,7 +2,8 @@
 import { DEFAULT_COMP_COLORS, SUPPORT_CATS } from './iso-scene-ingest.js';
 import { sanitizeSpreadsheetCell } from '../../../core/spreadsheet-cell.js';
 import { DEFAULT_PAGE_STYLE, MTO_COL_SPECS, PAPER_SIZES, buildSolidLine2D, dot3, getProjectedSegments, northDirection, scoreCamera } from './iso-hlr-math.js';
-import { approxWMm, boundsOfSegs, buildDimensionChains, buildMtoRows, mtoWeightTotal, clipSegToCirclesUnion, clipSegToRect2D, evalTemplate, niceScaleBar, solveSheetAnnotations, truncateForCol } from './iso-annotations.js';
+import { approxWMm, boundsOfSegs, buildMtoRows, mtoWeightTotal, clipSegToCirclesUnion, clipSegToRect2D, evalTemplate, niceScaleBar, solveSheetAnnotations, truncateForCol } from './iso-annotations.js';
+import { buildDimensionChains } from './iso-dimension-chains.js';
 
 const MM_TO_PT = 72 / 25.4;
 const hexToRgb = hex => { const h = String(hex || '#2e7dc7').replace('#', ''); return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; };
@@ -124,7 +125,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
         let b = actB.get(k); if (!b) { b = { color: col, lw, pts: [] }; actB.set(k, b); }
         b.pts.push(px0, py0, px1, py1); actXs.push(px0, px1); actYs.push(py0, py1);
         if ((px1 - px0) ** 2 + (py1 - py0) ** 2 >= 1.5) allGeoPaper.push([px0, py0, px1, py1]);
-        const lg = legend.get(comp) || { color: col, count: 0 }; lg.count++; legend.set(comp, lg);
+        const lg = legend.get(comp) || { color: col, parts: new Set() }; lg.parts.add(eid); legend.set(comp, lg);
       } else if (showGhost && (st.ghostShowSupports || !SUPPORT_CATS.has(comp))) rawGhost.push([px0, py0, px1, py1, Math.max(0.16, state.lwGhost)]);
     }
     for (const s of solidData.segs) {
@@ -137,7 +138,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
         let b = actB.get(k); if (!b) { b = { color: col, lw, pts: [] }; actB.set(k, b); }
         b.pts.push(px0, py0, px1, py1); actXs.push(px0, px1); actYs.push(py0, py1);
         if ((px1 - px0) ** 2 + (py1 - py0) ** 2 >= 1.5) allGeoPaper.push([px0, py0, px1, py1]);
-        const lg = legend.get(comp) || { color: col, count: 0 }; lg.count++; legend.set(comp, lg);
+        const lg = legend.get(comp) || { color: col, parts: new Set() }; lg.parts.add(eid); legend.set(comp, lg);
       } else if (showGhost) rawGhost.push([px0, py0, px1, py1, Math.max(0.28, solidLw * 0.55)]);
     }
   } else {
@@ -151,7 +152,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
         const k = `${col.join(',')}|${lw.toFixed(2)}`; let b = actB.get(k); if (!b) { b = { color: col, lw, pts: [] }; actB.set(k, b); }
         b.pts.push(px0, py0, px1, py1); actXs.push(px0, px1); actYs.push(py0, py1);
         if ((px1 - px0) ** 2 + (py1 - py0) ** 2 >= 1.5) allGeoPaper.push([px0, py0, px1, py1]);
-        const lg = legend.get(comp) || { color: col, count: 0 }; lg.count++; legend.set(comp, lg);
+        const lg = legend.get(comp) || { color: col, parts: new Set() }; lg.parts.add(eid); legend.set(comp, lg);
       } else if (showGhost && (st.ghostShowSupports || !SUPPORT_CATS.has(comp))) rawGhost.push([px0, py0, px1, py1, state.lwGhost]);
     }
   }
@@ -179,7 +180,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
     }
   }
 
-  const dimChains = buildDimensionChains(scene, incIds), calloutSpecs = [];
+  const dimChains = buildDimensionChains(scene, incIds, state.lineVisible), calloutSpecs = [];
   const asc = Math.max(0.6, Math.min(2.2, Number(st.annoScale) || 1)), active = idSet ? scene.instances.filter(x => idSet.has(x.id)) : scene.instances;
   const lf = Math.max(1.4, (Number(st.lineFontSizeMm) || 2.8) * asc), sf = Math.max(1.4, (Number(st.suppFontSizeMm) || 2.6) * asc), ff = Math.max(1.4, (Number(st.fitFontSizeMm) || 2.4) * asc), cf = Math.max(1.4, (Number(st.contFontSizeMm) || 2.5) * asc);
   if (st.showLineLabels) {
@@ -207,7 +208,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
   const reserved = []; if (mtoRect) reserved.push(mtoRect);
   if (state.optNorthArrow) reserved.push([vp.x + vp.w - 30, vp.y + vp.h - 26, vp.x + vp.w - 2, vp.y + vp.h - 2]);
   if (state.optScaleBar) reserved.push([vp.x + vp.w - 70, vp.y + 2, vp.x + vp.w - 2, vp.y + 14]);
-  const lgList = Array.from(legend.entries()).sort((a, b) => a[0].localeCompare(b[0])).slice(0, 8);
+  const lgList = Array.from(legend.entries()).sort((a, b) => a[0].localeCompare(b[0])).slice(0, 14);
   let legendRect = null;
   if (state.optLegend && lgList.length) {
     const lx = st.mtoPos === 'bl' ? vp.x + vp.w - 58 : vp.x + 3, ly = vp.y + 3, lh = 5.5 + lgList.length * 3.8;
@@ -223,6 +224,11 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
     target.line(d.d0[0], d.d0[1], d.d1[0], d.d1[1], c, dimLw);
     if (st.dimTerminator === 'arrow') { target.arrow(d.d0[0], d.d0[1], -d.ux, -d.uy, d.tickSz * 0.55, c); target.arrow(d.d1[0], d.d1[1], d.ux, d.uy, d.tickSz * 0.55, c); }
     else { const hx = (d.ux + d.nx) * d.tickSz * 0.35, hy = (d.uy + d.ny) * d.tickSz * 0.35; target.line(d.d0[0] - hx, d.d0[1] - hy, d.d0[0] + hx, d.d0[1] + hy, c, dimLw * 1.3); target.line(d.d1[0] - hx, d.d1[1] - hy, d.d1[0] + hx, d.d1[1] + hy, c, dimLw * 1.3); }
+    if (d.leader) target.line(...d.leader, c, dimLw * 0.72);
+  }
+  // The numbers come last, so that no line runs through one.
+  for (const d of anno.placedDims) {
+    const c = resolveCol('PIPE', d.color);
     target.fillRect(d.rect[0], d.rect[1], d.rect[2] - d.rect[0], d.rect[3] - d.rect[1], pal.boxFill);
     target.strokeRect(d.rect[0], d.rect[1], d.rect[2] - d.rect[0], d.rect[3] - d.rect[1], c, 0.22);
     target.text(d.mx, d.my - d.dimFz * 0.35, d.txt, d.dimFz, pal.ink, 'center', true);
@@ -234,6 +240,11 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
     target.fillRect(bx0, by0, bx1 - bx0, by1 - by0, pal.boxFill);
     target.strokeRect(bx0, by0, bx1 - bx0, by1 - by0, pc.color, pc.isSup ? 0.36 : 0.24);
     for (let li = 0; li < sp.lines.length; li++) target.text((bx0 + bx1) / 2, by1 - 1.4 - (li + 0.82) * sp.fzMm * 1.18, sp.lines[li], sp.fzMm, pc.color, 'center', pc.isSup);
+  }
+  if (anno.notes) {
+    const { rect: [nx0, ny0, nx1, ny1], lines, fz, lh } = anno.notes;
+    target.fillRect(nx0, ny0, nx1 - nx0, ny1 - ny0, pal.boxFill); target.strokeRect(nx0, ny0, nx1 - nx0, ny1 - ny0, pal.ink, 0.25);
+    lines.forEach((l, i) => target.text(nx0 + 2, ny1 - 1.2 - (i + 0.85) * lh, l, fz, pal.ink, 'left', false));
   }
   target.popClip();
 
@@ -279,7 +290,7 @@ export function renderSheetToTarget(scene, hlrCache, state, sheet, sIdx, totalSh
     lgList.forEach(([comp, info], idx) => {
       const ry = ly1 - 5.2 - (idx + 1) * 3.8;
       target.fillRect(lx0 + 2, ry + 0.6, 3.2, 2.2, info.color);
-      target.text(lx0 + 6.5, ry + 0.9, `${comp} (${info.count})`, 2.0, pal.ink, 'left', false);
+      target.text(lx0 + 6.5, ry + 0.9, `${comp} (${info.parts.size})`, 2.0, pal.ink, 'left', false);
     });
   }
   if (state.optNorthArrow) {
