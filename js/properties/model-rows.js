@@ -94,7 +94,7 @@ function groupsOf(p,env){
   ...(record?.payload?.catalogueRecordId?[fixed('catalogueRecordId','Catalogue record',record.payload.catalogueRecordId)]:[])];
  out.push({id:'size',title:'Size and class',rows:sizeRows.filter(Boolean)});
  /* The line: one value for all its parts. */
- out.push({id:'line',title:env.lines===1?'Line '+(named0||'without a number'):'Lines ('+env.lines+')',rows:[...linePropertyFields.map(([key,label,kind])=>{const base={...named(label),key,name:'Line '+label,source:given(spec[key])?{id:'line',text:'Set on the line; it holds for all its parts'}:{id:'none'},empty:true};
+ out.push({id:'line',title:env.lines===1?'Line '+(named0||'without a number'):'Lines ('+env.lines+')',rows:[...linePropertyFields.map(([key,label,kind])=>{const base={...named(label),key,name:/^Line /.test(label)?label:'Line '+label,source:given(spec[key])?{id:'line',text:'Set on the line; it holds for all its parts'}:{id:'none'},empty:true};
    const all=(row,read)=>{const by=new Map();for(const x of row.parts){const v=read(x.value);if(!by.has(v))by.set(v,new Set());by.get(v).add(x.at.routeId);}return {networks:[...by].map(([value,ids])=>({type:'editLineProperties',routeId:[...ids][0],routeIds:[...ids],values:[{key,value}]}))};};
    if(kind==='number')return {...base,type:'number',value:given(spec[key])?Number(spec[key]):null,...(key==='insulationThickness'?{min:0}:{}),all};
    if(kind==='basis')return {...base,type:'list',value:spec[key]??'',options:basisList,all};
