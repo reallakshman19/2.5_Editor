@@ -1,0 +1,4 @@
+// Outside diameter that the MTO file gives for parts behind a reducer, with a pipe that has its own diameter.
+import {open,csv} from './lib.mjs';const j=open({routes:[{id:'R1',spec:{pipeline:'L-1',size:'150',schedule:'40',rating:'150',odMm:168.3,wallThicknessMm:7.11},nodes:[{id:'A',x:0,y:0,z:0},{id:'B',x:6000,y:0,z:0}],segments:[{id:'S',from:'A',to:'B',kind:'PIPE'}]}]});
+for(const x of ['PLACE REDUCER 3000,0,0 BRANCH=100 ROUTE=R1','PLACE FLANGE 6000,0,0 TYPE=END ROUTE=R1','PLACE VALVE 1500,0,0 ROUTE=R1'])console.log((await j.run(x))[0].slice(0,120));
+const r=csv(j.exp('mto').text),h=r.findIndex(x=>x.length>20),H=r[h];for(const x of r.slice(h+1))console.log(x[0],'DN'+x[1],'OD',x[H.indexOf('Actual OD (mm)')]||'-','wall',x[H.indexOf('Actual wall (mm)')]||'-','kg',x[H.indexOf('Dry mass (kg)')]||'-');
