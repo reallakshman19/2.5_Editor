@@ -14,12 +14,13 @@ export function createPanelFollow({isOpen,open,busy=()=>false,renderer=()=>null}
  }
  function step(){
   timer=0;if(down)return later();
-  if(now&&!isOpen()&&!busy()&&kept().follow&&innerWidth>760){mine=true;since=performance.now();open(true);uncover();}
+  if(now&&!isOpen()&&!busy()&&kept().follow&&innerWidth>760){mine=true;since=Infinity;open(true);uncover();requestAnimationFrame(()=>requestAnimationFrame(()=>{since=performance.now();}));}
   else if(!now&&mine){mine=false;if(isOpen())open(false);}
  }
  /** A part that was clicked where the panel opens now is moved beside it. */
  function uncover(){const r=shell()?.getBoundingClientRect(),c=renderer()?._renderer?.domElement.getBoundingClientRect();if(press&&r&&c&&r.left<c.right-30&&press.x>r.left-ROOM&&press.y>r.top)panView(renderer(),r.left-ROOM-press.x,0);press=null;}
- // Who picks a part and goes for the button at once wants the panel, although it came by itself a moment before the press.
+ // Who picks a part and goes for the button at once wants the panel, although it came by itself a moment before
+ // the press. The moment counts from when the panel can be seen.
  return {picked(count){if(typeof window==='undefined'||count===now&&!timer)return;listen();now=count;later();},
   hand(on){if(!on&&mine&&performance.now()-since<700){mine=false;queueMicrotask(()=>open(true));return;}mine=false;if(on||now)keepOptions('panel',{follow:on});}};
 }
