@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [change-panel, damaged-files, picking, dwf-export, older]
+        test: [change-panel, damaged-files, picking, dwf-export, cad-f01-source-only, designer, older]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -26,7 +26,9 @@ jobs:
       - run: npm run prepare:runtime -- --source .pcd-upstream
       - run: node tools/build-site.mjs --source . --out reports/site
       - run: npx playwright install chromium --with-deps
-      - if: matrix.test != 'older'
+      - if: matrix.test == 'designer'
+        run: for i in 1 2 3; do timeout 500 node tests/designer/run.mjs --site reports/site || echo "RESULT failed"; done
+      - if: matrix.test != 'older' && matrix.test != 'designer'
         run: timeout 600 node tests/site/${{ matrix.test }}-browser.mjs --site reports/site || echo "RESULT failed"
       - if: matrix.test == 'older'
         run: for c in cad-hardening ocr-remediation; do timeout 700 npx playwright test --config tests/playwright.$c.config.js --reporter=line || echo "RESULT failed $c"; done
