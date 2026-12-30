@@ -96,6 +96,9 @@ test('Alpha Phase 1: Exact-byte DXF file input, drag-drop, dirty guard, and live
         },
         contains: (cls) => classes.has(cls),
       },
+      attributes: {},
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      getAttribute(name) { return this.attributes[name] ?? null; },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, new Set());
         listeners.get(type).add(fn);
