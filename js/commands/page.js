@@ -7,6 +7,7 @@ import {openingTool} from '../ui/tool-opening.js';
 import {createCursorHost} from '../ui/cursor-input-host.js';
 import {createMacroHost} from '../ui/macro-host.js';
 import {createGestureHost} from '../ui/gesture-host.js';
+import {createTouchView} from '../ui/touch-view.js';
 import {COMMON_PALETTE} from '../ui/shared-palette-intents.js';
 import {commandOf} from './list.js';
 const SWITCH={draw:'hifi-mode-draw',model:'hifi-btn-piping',edit:'hifi-tab-three-edit'};
@@ -32,9 +33,9 @@ export function attachCommands({shell,edit,members,startDrawing}){
  };
  const running=()=>{if(openingTool())return true;const cad=shell.drawing();if(cad.hasDocument())return cad.isAnyToolActive();const h=shell.getHudApi()?.getState?.();return Boolean(h&&!['idle','cad-tool',undefined].includes(h.mode));};
  const type=text=>{if(mode()==='edit')edit().openCommands(text);else if(!cursor.type(text))shell.drawing().commandBar?.type(text);},cursor=createCursorHost({shell,running,mode});
- const macros=createMacroHost({shell,mode,say}),gestures=createGestureHost({shell,mode,macros,say}),byButton=new Map(COMMON_PALETTE.map(d=>[d.elementId,'tool:'+d.id]));commands.macros=()=>mode()==='edit'?[]:macros.list().map(m=>({id:'macro:'+m.id,label:m.name,from:'Macros',also:'Saved macro',run:()=>macros.play(m.id)}));
+ const macros=createMacroHost({shell,mode,say}),gestures=createGestureHost({shell,mode,macros,say}),touch=createTouchView({shell,running,grabbed:()=>Boolean(shell.selectionBar()?.isOpen()||shell.drawing().gripController?.isDragging)}),byButton=new Map(COMMON_PALETTE.map(d=>[d.elementId,'tool:'+d.id]));commands.macros=()=>mode()==='edit'?[]:macros.list().map(m=>({id:'macro:'+m.id,label:m.name,from:'Macros',also:'Saved macro',run:()=>macros.play(m.id)}));
  // Repeat also knows the tools that were started from their buttons.
  const pressed=e=>{const id=e.target.closest?.('button[id]')?.id,m=id&&mode();if(m)commands.note(commandOf(byButton.get(id)||'button:'+id,m));};document.addEventListener('click',pressed,true);
  const off=[()=>document.removeEventListener('click',pressed,true),commands.attach(page),typedKeys({mode,running,type,run:id=>commands.run(id),goTo:m=>el(SWITCH[m]).click()})];
- return {destroy(){for(const f of off)f();cursor.destroy();macros.destroy();gestures.destroy();}};
+ return {destroy(){for(const f of off)f();cursor.destroy();macros.destroy();gestures.destroy();touch.destroy();}};
 }

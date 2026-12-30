@@ -188,6 +188,8 @@ export class CadHoverController {
     }
     const ent = this.cadSession?.getEntity?.(id);
     if (!this._badgeEl || !ent || !ev || !rect) return;
+    // What is picked is named in the panel; its tag would only cover it.
+    if (this.cadSession?.selectionManager?.getIds?.().includes(id) && this.hits.length < 2) { this._badgeEl.style.display = 'none'; return; }
     const cycleNote = this.hits.length > 1 ? ` · [Tab ${this.cycleIndex + 1}/${this.hits.length}]` : '';
     const handle = ent.handle ? ` #${ent.handle}` : '';
     this._badgeEl.textContent = `${ent.type} · ${ent.layerId || '0'}${handle}${cycleNote}`;

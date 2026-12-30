@@ -21,9 +21,14 @@ export function createDrawingSubject({session,ids,renderer,container,commit}){
  if(!Number.isFinite(min.x))min=max={x:0,y:0,z:0};
  const chosen=new Set(ids),types=new Set(entities.map(e=>e.type)),word=types.size===1?(WORDS[entities[0].type]||String(entities[0].type).toLowerCase()):'object';
  const points=entities.slice(0,40).flatMap(e=>{try{return spatialSnapFeatures(e).filter(f=>OWN_KINDS.has(f.kind)).slice(0,24).map(f=>f.point);}catch{return [];}});
+ /** Where the text of the picked dimensions stands, so that nothing of the page is put over it. */
+ function texts(){
+  if(entities.length>12||!entities.some(e=>e.type==='DIMENSION'))return null;const T=renderer.getThree?.(),root=renderer._meshGroup;if(!T||!root)return null;const box=new T.Box3();
+  root.traverse(n=>{if(chosen.has(n.userData?.sourceEntityId))n.traverse(m=>{if(m.isMesh&&m.userData?.isCadLabel)box.expandByObject(m);});});return box.isEmpty()?null:{min:box.min,max:box.max};
+ }
  const preview=createThreeEditPreview(renderer),name=entities.length+' '+word+(entities.length===1?'':'s'),editable=entities.length<=MANY;
  const command=intent=>makeNativeCommand(ids,intent.kind==='rotate'?{...intent,axis:AXIS[intent.axis]}:intent);
- return {native:true,name,min,max,anchor:{x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2},points:points.length?points:[min,max],entities,session,
+ return {native:true,name,min,max,anchor:{x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2},points:points.length?points:[min,max],entities,session,texts,
   can:{move:true,rotate:true,copy:true,stretch:false,delete:true},
   hit(ev){const e=pickCadEntityAtEvent({ev,container,renderer,cadSession:session,fallbackWorldPt:null});return e&&chosen.has(e.id)?e.id:null;},
   *targets(){for(const f of snapRows(document))if(!chosen.has(f.entityId))yield f;},

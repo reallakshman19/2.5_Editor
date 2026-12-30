@@ -7,12 +7,14 @@ import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {openBrowser,openEditor,option,serve} from './harness.mjs';
 import {Hand,open,project} from './hand.mjs';
-import {JOBS} from './workbench-jobs.mjs';
+import {JOBS as TOOLS} from './workbench-jobs.mjs';
+import {PAGE_JOBS} from './workbench-page-jobs.mjs';
+const JOBS=[...TOOLS,...PAGE_JOBS];
 const after=name=>{const i=process.argv.indexOf(name);return i<0?null:process.argv[i+1];},only=after('--only')?.split(','),shots=option('--shots','reports/workbench'),report=process.argv.includes('--report');
 const site=await serve(option('--site','_site')),browser=await openBrowser(),queue=JOBS.filter(j=>!only||only.some(o=>j.name.includes(o))),results=[];mkdirSync(shots,{recursive:true});
 
 async function start(job){
- const e=await openEditor(browser,site.url,{width:job.width||1600,height:1000}),{page}=e,t=new Hand(page,{seed:5,shake:0});page.setDefaultTimeout(8000);Object.assign(t,{errors:e.errors,context:e.context});
+ const e=await openEditor(browser,site.url,{width:job.width||1600,height:job.height||1000,asNew:Boolean(job.asNew),hasTouch:Boolean(job.touch)}),{page}=e,t=new Hand(page,{seed:5,shake:0});page.setDefaultTimeout(8000);Object.assign(t,{errors:e.errors,context:e.context});
  let n=0;t.shot=async(name=job.name)=>page.screenshot({path:`${shots}/${String(job.at+1).padStart(2,'0')}-${name.replace(/\W+/g,'-').slice(0,60)}${n++?'-'+n:''}.png`});
  if(job.mode==='model'){await open(t,project({setup:job.setup},'workbench'));await page.locator('#hifi-btn-piping').click();await page.waitForFunction(()=>document.getElementById('hifi-shell').dataset.mode==='model');await t.view('plan');await t.fit();await t.wheel(240,...(job.centre||[3000,0]));}
  else{await page.locator('#hifi-btn-mode-draft2d').click();for(const line of job.drawing||[]){const n=await page.evaluate(()=>window.__cadCoordinator.session.document?.entities.length??0);const bar=page.locator('#hifi-cad-cmdbar input').first();await bar.fill(line);await bar.press('Enter');await page.waitForFunction(n=>(window.__cadCoordinator.session.document?.entities.length??0)>n,n);}await t.fit();

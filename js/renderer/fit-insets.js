@@ -16,7 +16,17 @@ export function insetFit(heightPx,insets){
  const visible=Math.max(heightPx-insets.top-insets.bottom,heightPx*0.4);
  return {scale:heightPx/visible,shiftPx:(insets.bottom-insets.top)/2};
 }
-export function stageOverlayRects(container){
- const stage=container?.closest?.('#hifi-viewer-stage')||container?.parentElement;
- return [...(stage?.querySelectorAll?.('#hifi-stage-bottom-dock')||[])].map(e=>e.getBoundingClientRect());
+const EDGE=8;
+/** The part of the canvas that nothing covers: below the view buttons, left of an open side panel, above the dock. */
+export function stageInsets(container){
+ const stage=container?.closest?.('#hifi-viewer-stage')||container?.parentElement,c=container?.getBoundingClientRect?.();if(!c)return {top:0,bottom:0,left:0,right:0};
+ const seen=e=>{const r=e?.getBoundingClientRect?.();return r&&r.width>0&&r.height>0&&r.bottom>c.top&&r.top<c.bottom&&r.right>c.left&&r.left<c.right?r:null;},find=q=>seen(stage?.querySelector?.(q));
+ const out={...overlapInsets(c,[...(stage?.querySelectorAll?.('#hifi-stage-bottom-dock')||[])].map(e=>e.getBoundingClientRect())),left:0,right:0},buttons=find('#hifi-viewer-toolbar'),side=seen(stage?.closest?.('#hifi-viewer-workspace')?.querySelector('#hifi-inspector-shell:not(.collapsed)'));
+ if(buttons)out.top=Math.max(out.top,buttons.bottom-c.top+EDGE);if(side&&side.left>c.left+(c.right-c.left)*.4)out.right=c.right-side.left+EDGE;
+ return out;
+}
+/** Half the height of the view for a box of w by h, and how far the box moves from the middle (px, right and up). */
+export function fitInside(width,height,insets,w,h,margin=0.04){
+ const vw=Math.max(width-insets.left-insets.right,width*.4),vh=Math.max(height-insets.top-insets.bottom,height*.4);
+ return {radius:Math.max(h/2*height/vh,w/2*height/vw)*(1+margin),right:(insets.left-insets.right)/2,up:(insets.bottom-insets.top)/2};
 }

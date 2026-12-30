@@ -91,7 +91,7 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
    if(!v.dirty||force){input.value=row.varies?'':value;if(document.activeElement===input&&row.type==='number')input.select?.();}input.placeholder=row.varies?'*'+VARIES+'*':row.hint||'';
   }
   if(v.dot){v.dot.style.background=row.varies?'transparent':row.dot||'transparent';v.dot.hidden=row.varies||!row.dot;}
-  const s=row.source,known=s&&(SOURCES[s.id]||[s.id]);source.hidden=!s&&!count;source.textContent=(s?.text&&s.id==='mixed'?'mixed':known?.[0]||'')+count;source.disabled=!row.clear||row.fixed;source.dataset.source=s?.id||'';source.title=(s?.text||known?.[1]||'')+(row.clear&&!row.fixed?'\nPress to '+row.clear:'')+(row.varies?'\n'+row.values.slice(0,8).map(x=>x||'not set').join(', ')+(row.values.length>8?' …':''):'');
+  const s=row.source,known=s&&(SOURCES[s.id]||[s.id]);source.hidden=(!s||s.id==='none')&&!count;source.textContent=(s?.text&&s.id==='mixed'?'mixed':known?.[0]||'')+count;source.disabled=!row.clear||row.fixed;source.dataset.source=s?.id||'';source.title=(s?.text||known?.[1]||'')+(row.clear&&!row.fixed?'\nPress to '+row.clear:'')+(row.varies?'\n'+row.values.slice(0,8).map(x=>x||'not set').join(', ')+(row.values.length>8?' …':''):'');
   if(row.clear&&!row.fixed)source.setAttribute('aria-label',row.label+': '+(known?.[0]||'')+'. Press to '+row.clear);else source.removeAttribute('aria-label');
   const on=kept().pinned.includes(row.id);v.pin.textContent=on?'★':'☆';v.pin.setAttribute('aria-label',(on?'Unpin ':'Pin ')+row.label);v.pin.setAttribute('aria-pressed',String(on));v.pin.title=on?'Take it off the top':'Keep it at the top';
  }

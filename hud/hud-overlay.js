@@ -40,9 +40,11 @@ const TOOL_TITLE = {
   'modify-tool':      'MODIFY',
   'idle':             'MESSAGE',
 };
+// The tools whose values are typed beside the mouse: js/cursor.
+const ASKED_AT_CURSOR=new Set(['draw:line','draw:polyline','draw:rectangle','draw:circle','line-draw','polyline-draw']);
 /** What is rarely changed waits behind one line, so that the form is short; it stays open for whoever opens it. The insert
  * form is opened to enter sizes by hand, so there the sizes are shown until somebody folds them away. */
-const moreHtml=(rows,key='more')=>rows?`<details class="hud-more" data-keep="${key}"${lastOptions('hud',{more:false,sizes:true})[key]?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
+const moreHtml=(rows,key='more')=>rows?`<details class="hud-more" data-keep="${key}"${lastOptions('hud',{more:false,sizes:true,box:false})[key]?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
 const INSERT_TITLE  = { VALVE:'VALVE', FLANGE:'FLANGE', ELBOW:'ELBOW', TEE:'TEE', REDUCER:'REDUCER', SUPPORT:'SUPPORT' };
 const MODIFY_TITLE  = { MOVE:'MOVE', STRETCH:'STRETCH', ROTATE:'ROTATE', BREAK:'BREAK', DELETE:'DELETE' };
 
@@ -263,13 +265,15 @@ export function createHudOverlay(container, handlers = {}) {
     drag = { startX: ev.clientX, startY: ev.clientY, baseLeft: r.left - s.left, baseTop: r.top - s.top };
   });
 
+  // The state of a tool whose values are asked for at the cursor, while its box can be folded.
+  let last=null;
   root.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-action]');
     if (!el) return;
     const action = el.dataset.action;
 
-    if (action === 'hide')          return handlers.hide?.();
-    if (action === 'open')          return handlers.open?.();
+    if (action === 'hide')          { if(!last)return handlers.hide?.(); keepOptions('hud',{box:false}); return render(last); }
+    if (action === 'open')          { if(!last||last.visible===false)return handlers.open?.(); keepOptions('hud',{box:true}); return render(last); }
     if (action === 'cancel')        return handlers.cancel?.();
     if (action === 'commit-line')   return handlers.commitLine?.();
     if (action === 'repeat-line')   return handlers.repeatLine?.();
@@ -325,7 +329,9 @@ export function createHudOverlay(container, handlers = {}) {
     // These are the options of the tool in use. Without a tool there is nothing to show: commands go
     // on the command line, and a selection has its own bar.
     const idle = mode === 'planar-guide' && Boolean(state.pathOwner) || (isCad ? cadTool === 'idle' : mode === 'idle') && !(state.errors || []).length;
-    const visible = state.visible !== false && !idle;
+    // Where the values are asked for at the cursor, the box with the same values is folded to its button.
+    const asked=ASKED_AT_CURSOR.has(isCad?(state.cadToolState.family==='draft'?'draw:':'-')+String(cadTool).toLowerCase():mode)&&lastOptions('cursor',{on:true}).on,folded=asked&&!lastOptions('hud',{more:false,sizes:true,box:false}).box&&!(state.errors||[]).length;last=asked?state:null;
+    const visible = state.visible !== false && !idle && !folded;
     root.hidden = idle;
     const activeToolOpen = visible && (isCad ? cadTool !== 'idle' : mode !== 'idle');
     root.classList.toggle('is-hidden', !visible);

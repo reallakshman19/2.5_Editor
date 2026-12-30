@@ -137,8 +137,8 @@ function selectComponent(component, mesh = null, reason = 'select-component', id
 }
 function openCommonGeometryEdit(component,operation){try{if(!_viewerActive||_cad.hasDocument())throw Error('Select engineering geometry in the active view');if(operation==='elbow')return Boolean(autoBendRoute({source:'corner'}));_sharedEdit?.open(component,operation);return true;}catch(e){setViewerStatus(e.message,'error');return false;}}
 function applySharedSelection(ids,primary){if(_cad.hasDocument()){const next=sharedSelection.set(ids,primary,id=>Boolean(_cad.getEntity(id)));if(_viewerActive){_cad.syncSelectionIds(next);_selectionBar?.refresh();}return next;}if(!_viewerActive)return sharedSelection.set(ids,primary);const prior=sharedSelection.read(),byId=new Map(getSceneComponents().map(c=>[c.id,c])),next=sharedSelection.set(ids,primary,id=>byId.has(id));if(prior.length!==next.length||prior.some((id,i)=>id!==next[i]))_sharedEdit?.close();selectComponent(byId.get(next.at(-1))||null,null,'cross-view-selection',next);return next;}
-const _propertyPanel=createPropertyPanel({status:setViewerStatus,pick:ids=>applySharedSelection(ids,ids.at(-1)),change:want=>_selectionBar?.changeTo(want)});
-function showInspector(){_viewerUiStore?.dispatch({type:VIEWER_UI_ACTIONS.setPanelVisibility,panelKey:'inspector',open:true});}
+const _propertyPanel=createPropertyPanel({status:setViewerStatus,pick:ids=>applySharedSelection(ids,ids.at(-1)),change:want=>_selectionBar?.changeTo(want),side:{isOpen:()=>_viewerUiStore?.getState().panelVisibility?.inspector!==false,open:showSide,renderer:()=>_sceneRenderer,busy:()=>!_viewerActive||(_cad.hasDocument()?_cad.isAnyToolActive():!['idle','cad-tool',undefined].includes(_hudApi?.getState?.()?.mode))}});
+function showSide(open){_viewerUiStore?.dispatch({type:VIEWER_UI_ACTIONS.setPanelVisibility,panelKey:'inspector',open});}function showInspector(){_propertyPanel.byHand(true);showSide(true);}
 function canDesignerPick(){if(!_viewerActive||_sharedEdit?.isAcquiring())return false;const mode=_hudApi?.getState?.()?.mode;return Boolean(_sceneRenderer&&!_cad.hasDocument()&&!_cad.isAnyToolActive()&&!_cad.shouldSuppressCanvasClick?.()&&(!mode||mode==='idle'));}
 function pickDesigner(ev){const rect=_sceneRenderer?._renderer?.domElement?.getBoundingClientRect();if(!rect?.width||!rect.height)return null;const x=((ev.clientX-rect.left)/rect.width)*2-1,y=1-((ev.clientY-rect.top)/rect.height)*2;return pickUpright(_sceneRenderer,x,y,_sceneRenderer.pick(x,y))||pickInsideOutline(_sceneRenderer,x,y);}
 const sourceOpen = createViewerSourceOpen(() => {
@@ -304,7 +304,7 @@ function buildViewerUiBindingsConfig() {
       const tone = open ? 'active' : 'idle';
       if (panelKey === 'layers') { _cad.layerManager?.toggle(open); setViewerStatus(open ? 'Layer manager open' : 'Layer manager closed', tone); return; }
       if (panelKey === 'macro') { if (open) _macroTerminalApi?.updateBadges?.(); setViewerStatus(open ? 'Macro tray open' : 'Macro tray closed', tone); return; }
-      if (panelKey === 'inspector') { setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
+      if (panelKey === 'inspector') { _propertyPanel.byHand(open); setViewerStatus(open ? 'Inspector open' : 'Inspector collapsed', tone); return; }
       if (panelKey === 'leftPalette') { setViewerStatus(open ? 'Left tools expanded' : 'Left tools collapsed', tone); return; }
       if (panelKey === 'rightViewbar') { setViewerStatus(open ? 'View bar expanded' : 'View bar collapsed', tone); return; }
       if (panelKey === 'viewLock') _sceneRenderer?.setLocked?.(open, setViewerStatus);

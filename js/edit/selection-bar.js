@@ -40,8 +40,10 @@ export function createSelectionBar(options){
  }
  /** The screen rectangle around the selection, cut to the canvas. */
  function area(){
-  const {min,max}=subject,r=frame.rect(),pts=[];for(let i=0;i<8;i++){const s=frame.screen({x:i&1?max.x:min.x,y:i&2?max.y:min.y,z:i&4?max.z:min.z},r);if(s)pts.push(s);}
-  if(!pts.length)return null;return {left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y)),canvas:r,anchor:frame.screen(subject.anchor,r)};
+  const r=frame.rect(),spread=({min,max})=>{const pts=[];for(let i=0;i<8;i++){const s=frame.screen({x:i&1?max.x:min.x,y:i&2?max.y:min.y,z:i&4?max.z:min.z},r);if(s)pts.push(s);}
+   return pts.length?{left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y))}:null;};
+  const box=spread(subject),words=subject.texts?.();if(!box)return null;
+  return {...box,keep:words&&spread(words),canvas:r,anchor:frame.screen(subject.anchor,r)};
  }
  function place(){
   if(!subject||!frame)return;const a=area();view.place(a,subject.ends?.map(p=>frame.screen(p,a?.canvas))||[],clicked);if(mode&&!drag?.moved)box.place(a?.anchor&&{x:a.anchor.x,y:a.anchor.y},a?.canvas);

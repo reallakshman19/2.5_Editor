@@ -44,8 +44,8 @@ export function qualificationRequest(site,denied,route){
 }
 export const openBrowser=({plain=false,downloadsPath,deployed=false}={})=>(plain?chromium:throughMenus(chromium)).launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,downloadsPath,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader',...(deployed?[]:['--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1:9,EXCLUDE 127.0.0.1'])]});
 export const ready=page=>page.waitForFunction(()=>Boolean(window.__viewerShell?.getRouteEngine?.()),null,{timeout:30000});
-export async function openEditor(browser,url,{width=1440,height=900,deviceScaleFactor=1,filePickers=false}={}){
- const context=await browser.newContext({viewport:{width,height},deviceScaleFactor,filePickers,acceptDownloads:true}),page=await context.newPage(),errors=[],dialogs=[];
+export async function openEditor(browser,url,{width=1440,height=900,deviceScaleFactor=1,filePickers=false,asNew=false,hasTouch=false}={}){
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor,filePickers,...(asNew?{asNew}:{}),...(hasTouch?{hasTouch}:{}),acceptDownloads:true}),page=await context.newPage(),errors=[],dialogs=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{dialogs.push(d.message());d.accept();});
  await page.goto(url);await ready(page);return {context,page,errors,dialogs};
 }
