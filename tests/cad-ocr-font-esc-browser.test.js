@@ -200,7 +200,8 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
   await page.locator('.hud-overlay [data-action="seg-replaceMode"][data-val="Archive"]').click();
   await page.locator('.hud-overlay [data-action="cad-ocr-apply"]').click();
   await expect.poll(()=>page.evaluate(()=>window.__cadSession.document.entities.some(e=>e.type==='ELLIPSE')), { timeout: 30000 }).toBe(true);
-  expect(await page.evaluate(() => { window.__cadCoordinator.undo(); return window.__cadSession.document.entities.length; })).toBe(101);
+  await page.evaluate(() => { window.__cadCoordinator.undo(); });
+  await expect.poll(() => page.evaluate(() => window.__cadSession.document.entities.length), { timeout: 30000 }).toBe(101);
 
   // 3b. Optional local benchmark P132-valve-isometric-sheet-space.dxf when present
   const p132Path = process.env.OCR_BENCHMARK_DXF || 'C:\\Users\\reall\\Downloads\\P132-valve-isometric-sheet-space.dxf';

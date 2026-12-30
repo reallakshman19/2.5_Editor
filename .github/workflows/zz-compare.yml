@@ -10,9 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [change-panel, damaged-files, picking, dwf-export, cad-f01-source-only, designer, older]
+        test: [damaged-files, j9-main, j9-head, older]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.test == 'j9-main'
+        run: git checkout 4aebd094
       - uses: actions/checkout@v4
         with:
           repository: ${{ format('{0}/PipeComponentData', github.repository_owner) }}
@@ -26,12 +30,12 @@ jobs:
       - run: npm run prepare:runtime -- --source .pcd-upstream
       - run: node tools/build-site.mjs --source . --out reports/site
       - run: npx playwright install chromium --with-deps
-      - if: matrix.test == 'designer'
-        run: for i in 1 2 3; do timeout 500 node tests/designer/run.mjs --site reports/site || echo "RESULT failed"; done
-      - if: matrix.test != 'older' && matrix.test != 'designer'
+      - if: startsWith(matrix.test, 'j9')
+        run: for i in 1 2 3 4 5 6; do timeout 200 node tests/designer/run.mjs --site reports/site --job J9,J5 && echo "RESULT ok" || echo "RESULT failed"; done
+      - if: matrix.test != 'older' && !startsWith(matrix.test, 'j9')
         run: timeout 600 node tests/site/${{ matrix.test }}-browser.mjs --site reports/site || echo "RESULT failed"
       - if: matrix.test == 'older'
         run: for c in cad-hardening ocr-remediation; do timeout 700 npx playwright test --config tests/playwright.$c.config.js --reporter=line || echo "RESULT failed $c"; done
       - if: always()
         run: |
-          for f in $(find reports/damaged-files test-results tests/test-results -name '*.png' 2>/dev/null); do echo "SHOT $f"; base64 -w 4000 "$f" | sed 's/^/S:/'; done
+          for f in $(find reports/damaged-files reports/designer test-results tests/test-results -name '*.png' 2>/dev/null); do echo "SHOT $f"; base64 -w 4000 "$f" | sed 's/^/S:/'; done

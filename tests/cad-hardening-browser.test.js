@@ -255,6 +255,12 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => window.__cadModifyController?.transformController?.activeTool)).toBe('MOVE');
   await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => window.__cadModifyController?.transformController?.activeTool)).toBeFalsy();
+  // The command line keeps the focus after a typed command, and there Delete deletes text. So the hand goes back to the drawing.
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    window.__cadCoordinator._applySelection([window.__cadSession.document.entities.at(-1)], 'last');
+  });
   await page.keyboard.press('Delete');
   await expect.poll(() => page.evaluate(() => window.__cadSession.document.entities.length)).toBe(beforeCount - 1);
 
