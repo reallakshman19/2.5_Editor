@@ -18,6 +18,7 @@ import { DxfEntity } from '../../formats/dxf/model/dxf-entity.js';
 import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/index.js';
 import {nativeHatchBoundary,findHatchBoundary} from '../../geometry/cad/hatch-from-entity.js';
 import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../../geometry/cad/dimension-layout.js';
+import {followingText} from '../../geometry/cad/dimension-measure.js';
 import {formatDimensionLength} from '../../core/geometry/cad-unit-format.js';
 import { CadInlineTextPrompt } from '../ui/cad/cad-inline-text-prompt.js';
 
@@ -329,7 +330,7 @@ export class CadAnnotateController {
     return res;
   }
 
-  _dimensionStyle() { return { textHeight: this.textHeight, format: (value) => this._dimensionText(value) }; }
+  _dimensionStyle() { return { textHeight: this.textHeight, format: (value) => this._dimensionText(value), follow: followingText(this.cadSession?.document, this.unitExplicit ? this.unitSuffix : 'doc') }; }
   _computeDimGeometry(mode, p1, p2, p3) { return linearDimensionLayout(mode, p1, p2, p3, this._dimensionStyle()); }
   _computeRadiusDimGeometry(curve, p3) { return radiusDimensionLayout(curve, p3, this._dimensionStyle()); }
 
@@ -340,14 +341,14 @@ export class CadAnnotateController {
       return { ok: false, error: 'Zero-length measurement' };
     }
     const layerId = this.cadSession.activeLayer || '0';
-    const dim = linearDimensionEntity(mode, p1, p2, g, layerId);
+    const dim = linearDimensionEntity(mode, p1, p2, g, layerId, this._dimensionStyle().follow);
     return yield* this._commitEntity(dim, 'DIM_COMMIT', { mode, text: g.text, value: g.value, rotDeg: g.rotDeg });
   }
 
   *_commitRadiusDim(curve, p3) {
     const g = this._computeRadiusDimGeometry(curve, p3);
     const layerId = this.cadSession.activeLayer || '0';
-    const dim = radiusDimensionEntity(g, layerId);
+    const dim = radiusDimensionEntity(g, layerId, this._dimensionStyle().follow);
     return yield* this._commitEntity(dim, 'DIM_RADIUS_COMMIT', { text: g.text, radius: g.r });
   }
 

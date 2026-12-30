@@ -1,3 +1,5 @@
+import { linearDimension } from '../../../geometry/cad/linear-dimension.js';
+import { dimensionLabel } from '../../../geometry/cad/dimension-measure.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
@@ -239,15 +241,16 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
             const p13 = dp.p13 ? (transform ? transformPoint(dp.p13, transform, basePoint) : { ...dp.p13 }) : null;
             const p14 = dp.p14 ? (transform ? transformPoint(dp.p14, transform, basePoint) : { ...dp.p14 }) : null;
 
-            const dimPoints = [p13, p14, p10, p11].filter(Boolean);
+            const frame = linearDimension(entity), dimPoints = [p13, p14, p10, p11].filter(Boolean);
 
             addPrimitive({
               type: 'dimension',
               ...identity,
               layer: style.layerName,
               style,
-              text: entity.attributes?.text || '',
+              text: dimensionLabel(entity, document),
               dimType: entity.attributes?.dimType || 0,
+              ends: frame ? [frame.start, frame.end].map(p => transform ? transformPoint(p, transform, basePoint) : p) : null,
               defPoints: { p10, p11, p13, p14 },
               points: dimPoints,
               blockContext: blockContext || null,

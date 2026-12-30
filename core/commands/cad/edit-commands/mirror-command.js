@@ -3,6 +3,7 @@ import {transformPolylineCenterline} from '../../../../geometry/cad/polyline-aff
 import {isMeshEntity,transformMeshVertices} from '../../../../geometry/cad/native-mesh.js';
 import {affinePoint} from '../../../../geometry/cad/affine3d.js';
 import {transformHatch} from '../../../../geometry/cad/native-hatch.js';
+import { turnDimension } from '../../../../geometry/cad/dimension-measure.js';
 import { mirrorAffine, transformConic } from '../../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/edit-commands/mirror-command.js
@@ -78,6 +79,7 @@ function applyMirror(entity, p1, ux, uy, seen = new Set()) {
     g.scale = { ...(g.scale || { x: 1, y: 1, z: 1 }), y: -(g.scale?.y ?? 1) };
   }
   if (g.defPoints && typeof g.defPoints === 'object') {
+    turnDimension(entity, d => { const along = 2 * (d.x * ux + d.y * uy); return { x: along * ux - d.x, y: along * uy - d.y }; });
     for (const key of ['p10', 'p11', 'p13', 'p14']) {
       const pt = g.defPoints[key];
       if (pt && !seen.has(pt)) {

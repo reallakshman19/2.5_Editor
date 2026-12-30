@@ -155,6 +155,8 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
       if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbAlignedDimension'+newline);
       if(dimType===0) add(100,'AcDbRotatedDimension');
     }
+    // A dimension shown in another unit than the drawing carries its factor (DIMLFAC) as the usual style override.
+    if(entity.type==='DIMENSION' && entity.attributes.linearFactor>0 && doc.tables.appIds.hasRecord('ACAD')) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],[1070,144],[1040,entity.attributes.linearFactor],[1002,'}']]) add(code,value);
   }
   const raw=entity.source?.affinePayloadRelocated?[]:(preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || []);
   const originalType=preserveFrom?.type || raw.find(t=>t.code===0)?.value?.trim()?.toUpperCase() || entity.type;

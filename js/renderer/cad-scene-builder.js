@@ -157,9 +157,10 @@ function createPrimitiveObject(prim, THREE, options = {}) {
         const z = dp.p10.z ?? 0;
         const horiz = dt === 0 && Math.abs(dp.p10.x - dp.p14.x) < 1e-3 && Math.abs(dp.p10.y - dp.p14.y) >= 1e-3;
         const vert = dt === 0 && Math.abs(dp.p10.y - dp.p14.y) < 1e-3 && Math.abs(dp.p10.x - dp.p14.x) >= 1e-3;
-        const ext1 = horiz ? { x: dp.p13.x, y: dp.p10.y, z } : vert ? { x: dp.p10.x, y: dp.p13.y, z }
-          : { x: dp.p13.x + (dp.p10.x - dp.p14.x), y: dp.p13.y + (dp.p10.y - dp.p14.y), z };
-        const ext2 = dp.p10;
+        // A turned dimension measures along its own direction, which its corner points alone do not tell.
+        const ext1 = prim.ends?.[0] ?? (horiz ? { x: dp.p13.x, y: dp.p10.y, z } : vert ? { x: dp.p10.x, y: dp.p13.y, z }
+          : { x: dp.p13.x + (dp.p10.x - dp.p14.x), y: dp.p13.y + (dp.p10.y - dp.p14.y), z });
+        const ext2 = prim.ends?.[1] ?? dp.p10;
         const ddx = ext2.x - ext1.x, ddy = ext2.y - ext1.y;
         span = Math.hypot(ddx, ddy) || 500;
         const ux = ddx / span, uy = ddy / span, nx = -uy, ny = ux;

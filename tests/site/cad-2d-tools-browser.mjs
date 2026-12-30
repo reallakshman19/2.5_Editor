@@ -22,7 +22,7 @@ const read=page=>page.evaluate(()=>(window.__cadSession.document?.entities||[]).
  else if(e.type==='ELLIPSE')out.n=[...p(g.center),...p(g.majorAxis),g.ratio];
  else if(e.type==='INSERT')Object.assign(out,{name:a.blockName||g.blockName,n:[...p(g.insertionPoint),g.rotation||0]});
  else if(e.type==='MTEXT'||e.type==='TEXT')Object.assign(out,{text:a.text??g.text,n:[...p(g.insertionPoint)]});
- else if(e.type==='DIMENSION')Object.assign(out,{text:a.text,rotation:g.rotation??0,kind:(a.dimType||0)&7,n:['p10','p13','p14'].flatMap(k=>p(g.defPoints?.[k]))});
+ else if(e.type==='DIMENSION')Object.assign(out,{text:window.__cadSession.renderModel?.primitives.find(q=>q.sourceEntityId===e.id&&q.text!=null)?.text??a.text,rotation:g.rotation??0,kind:(a.dimType||0)&7,n:['p10','p13','p14'].flatMap(k=>p(g.defPoints?.[k]))});
  else if(e.type==='HATCH'){const b=g.boundaries?.[0]||{},pts=b.points||[];Object.assign(out,{edges:(b.edges||[]).map(x=>x.type).join(),corners:pts.length,bulged:pts.some(x=>x.bulge)});}
  if(Array.isArray(g.vertices)||Array.isArray(g.controlPoints))Object.assign(out,{closed:Boolean(g.closed),v:(g.vertices||g.controlPoints).map(q=>[q.x,q.y,q.bulge||0])});
  return out;}));

@@ -63,7 +63,7 @@ test('Mini-Phase 9: DIM_LINEAR builds *D block, expands primitives, selects spat
   const measurement = geomSec.rows.find((r) => r.label === 'Measurement');
   assert.equal(measurement?.rawValue, 5000);
   assert.equal(measurement.value, '5000.000');
-  assert.ok(geomSec.rows.some((r) => r.label === 'Dimension text' && r.value === '5000 mm'));
+  assert.ok(geomSec.rows.some((r) => r.label === 'Shown as' && r.value === '5000 mm'));
   assert.ok(geomSec.rows.some((r) => r.label === 'Dim Type' && r.value === 'Linear'));
 
   // DXF export preserves source document without resource-topology error

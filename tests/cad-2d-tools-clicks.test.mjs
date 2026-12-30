@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {dimensionLabel} from '../geometry/cad/dimension-measure.js';
 import assert from 'node:assert/strict';
 import {createCadDocumentSession} from '../js/ui/cad/cad-document-session.js';
 import {CadModifyController} from '../js/renderer/cad-modify-controller.js';
@@ -86,7 +87,7 @@ test('Hatch fills the smallest outline around the click, and nothing for a click
 });
 test('Macros give what the tools give: dimensions, true hatch edges, several objects, layers, alike and the aids',async()=>{
  const p=await page('CIRCLE 0,0 R=50','CIRCLE 200,0 R=50','LINE 0,100 200,100').start(),[c,,l]=p.ids(),last=()=>p.session.document.entities.at(-1);
- await p.macro('DIM_LINEAR 0,0 300,2000 1500,1000');assert.equal(last().geometry.rotation,90);assert.match(last().attributes.text,/2000/);
+ await p.macro('DIM_LINEAR 0,0 300,2000 1500,1000');assert.equal(last().geometry.rotation,90);assert.equal(dimensionLabel(last(),p.session.document),'2000 mm');
  await p.macro('HATCH '+c);assert.equal(last().geometry.boundaries[0].edges[0].type,2);
  await p.macro(`ROTATE ${c},${l} 90 0,0`);assert.ok(p.read().includes('LINE -100 0 -100 200'));
  assert.match((await p.macro('LAYERS')).message,/Layers: 1/);await p.macro('SELECTSIMILAR '+c);assert.equal(p.session.selectionManager.getIds().length,2);

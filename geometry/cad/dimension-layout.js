@@ -83,7 +83,9 @@ export function radiusDimensionLayout(curve, p3, { textHeight = 220, format }) {
 }
 
 const dimension = (layerId, geometry, attributes) => new DxfEntity({ type: 'DIMENSION', layerId, geometry, attributes, state: { generated: true, modified: true } });
-export const linearDimensionEntity = (mode, p1, p2, g, layerId) => dimension(layerId, {
-  defPoints: { p10: g.ext2, p11: g.midDim, p13: p1, p14: p2 }, ...(mode === 'DIM_LINEAR' ? { rotation: g.rotDeg } : {}),
-}, { dimType: mode === 'DIM_ALIGNED' ? 1 : 0, text: g.text });
-export const radiusDimensionEntity = (g, layerId) => dimension(layerId, { defPoints: { p10: g.center, p11: g.pOut, p13: g.pEdge, p14: g.pOut } }, { dimType: 4, text: g.text });
+/** The number is not stored: "<>" stands for the measurement, which the drawing shows as it is at that moment. */
+const following = (shown, { text = '<>', factor = 1, fixed = false } = {}) => (fixed ? { text: shown } : { text, ...(factor !== 1 ? { linearFactor: factor } : {}) });
+export const linearDimensionEntity = (mode, p1, p2, g, layerId, follow) => dimension(layerId, {
+  defPoints: { p10: g.ext2, p11: g.midDim, p13: p1, p14: p2 }, actualMeasurement: g.value, ...(mode === 'DIM_LINEAR' ? { rotation: g.rotDeg } : {}),
+}, { dimType: mode === 'DIM_ALIGNED' ? 1 : 0, ...following(g.text, follow) });
+export const radiusDimensionEntity = (g, layerId, follow) => dimension(layerId, { defPoints: { p10: g.center, p11: g.pOut, p13: g.pEdge, p14: g.pOut }, actualMeasurement: g.r }, { dimType: 4, ...following(g.text, follow) });

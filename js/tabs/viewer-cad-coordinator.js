@@ -1,4 +1,5 @@
 import {stepBack} from '../ui/cad/cad-step-back.js';
+import { typedNumberNotice } from '../../geometry/cad/dimension-measure.js';
 import {chooseDwgSave} from '../ui/cad/dwg-save.js';
 import {openPreparedViewerDxf} from './viewer-cad-source.js';
 import {showCoordinatorRecovery} from '../ui/cad/native-recovery-dialog.js';
@@ -437,7 +438,7 @@ export class ViewerCadCoordinator {
     this._syncLayerPill();
     ctx.getMacroTerminal?.()?.updateBadges?.();
     const count = cadDoc.entities.length;
-    ctx.setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)`, 'ok');
+    ctx.setViewerStatus(`${count} CAD entities loaded (${renderModel.primitives.length} primitives)${typedNumberNotice(cadDoc)}`, 'ok');
     ctx.emitModelLoaded('file-import', { sourceName, sourceType, entityCount: count, primitiveCount: renderModel.primitives.length });
     return { document: cadDoc, renderModel };
   }
