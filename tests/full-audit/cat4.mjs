@@ -1,0 +1,8 @@
+import {library} from './lib.mjs';const F=library.rows('FITTING'),P=new Map(library.rows('PIPE').map(r=>[r.size,r.odMm]));
+const imp=F.filter(r=>['SOCKET_WELD','THREADED'].includes(r.endType)&&['ELBOW','TEE'].includes(r.component)&&+r.angle!==45).map(r=>({r,c:r.component==='TEE'?r.length/2:(r.centerToEnd??r.length),od:P.get(r.size)})).filter(x=>x.c<x.od/2);
+console.log('90 deg elbows and tees whose centre-to-end is shorter than half the pipe OD:',imp.length);console.log(imp.map(x=>[x.r.component,x.r.endType,'CL'+x.r.schedule,'DN'+x.r.size,x.c,'pipe OD',x.od].join(' ')).join('\n'));
+console.log('ELBOW SW by class',['3000','6000','9000'].map(c=>c+': '+F.filter(r=>r.component==='ELBOW'&&r.endType==='SOCKET_WELD'&&r.schedule===c&&+r.angle===90).map(r=>'DN'+r.size+'='+(r.centerToEnd??r.length)).join(' ')).join('\n  '));
+const Fl=library.rows('FLANGE');const k=r=>[r.standard,r.rating,r.size,r.facing].join('|'),bl=new Map(Fl.filter(r=>r.subtype==='BLIND').map(r=>[k(r),r.weight]));const g={};for(const r of Fl.filter(r=>r.subtype==='WN'&&r.weight>0)){const s=r.standard+' CL'+r.rating;g[s]??=[0,0];g[s][1]++;if(bl.get(k(r))===r.weight)g[s][0]++;}
+console.log('WN weight equal to the blind of the same size:',Object.entries(g).filter(([,v])=>v[0]).map(([s,v])=>s+' '+v.join(' of ')).join('; '));
+console.log('A CL400/600 WN DN900',Fl.filter(r=>r.standard.includes('Series A')&&r.subtype==='WN'&&['400','600'].includes(r.rating)&&['800','900','1000'].includes(r.size)).map(r=>r.rating+' DN'+r.size+' '+r.weight).join(', '));
+console.log('RTJ gaskets sizes',[...new Set(library.rows('GASKET').filter(r=>r.subtype==='RTJ').map(r=>r.size))].slice(0,20).join(' '),'| example',JSON.stringify(library.rows('GASKET').filter(r=>r.subtype==='RTJ')[3]).slice(0,260));

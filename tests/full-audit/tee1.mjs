@@ -1,0 +1,3 @@
+import {open,PIPE,resolver,library} from './lib.mjs';import {row} from './lib.mjs';
+const j=open();await j.run('POLYLINE 0,0,0 6000,0,0'+PIPE('L-1',200),'PLACE TEE 2000,0,0 BRANCH=150 DIRECTION=0,1,0','PLACE REDUCER 4000,0,0 BRANCH=150');
+const t=j.m().routes[0].engineering.find(e=>e.type==='TEE');console.log(JSON.stringify(t.payload));const csv=j.exp('mto').text.split('\n');const h=csv[0].split('","');for(const l of csv.slice(1)){const c=l.split('","');if(/^"(TEE|PIPE|REDUCER)/.test(l))console.log(c[0],'record',c[h.indexOf('Catalogue record')],'| mass cols',h.map((x,i)=>/mass/i.test(x)&&c[i]&&c[i]!=='0'?x+'='+c[i]:'').filter(Boolean).join('; ')||'none');}

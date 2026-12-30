@@ -1,0 +1,3 @@
+import {C,doc,add} from './geom.mjs';
+for(const [n,A,B] of [['short of the corner',[[300,0],[10,0]],[[0,10],[0,400]]],['meets',[[300,0],[0,0]],[[0,0],[0,400]]],['crosses',[[300,0],[-50,0]],[[0,-60],[0,400]]]])for(const cmd of ['F','C']){const s=doc();const a=add(s,'LWPOLYLINE',{vertices:A.map(([x,y])=>({x,y,bulge:0})),closed:false}),b=add(s,'LINE',{start:{x:B[0][0],y:B[0][1],z:0},end:{x:B[1][0],y:B[1][1],z:0}});
+const p={entity1Id:a.id,entity2Id:b.id,radius:20,dist1:20,dist2:20,pick1:{x:240,y:0},pick2:{x:0,y:320}};try{s.executeCommand(cmd==='F'?new C.FilletCommand(p):new C.ChamferCommand(p));}catch(e){console.log(n,cmd,'REFUSED',e.message);continue;}console.log(n,cmd,s.document.entities.map(e=>e.type+JSON.stringify(e.geometry)).join('\n      '));}

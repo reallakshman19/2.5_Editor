@@ -1,0 +1,17 @@
+import {library} from './lib.mjs';
+const P=library.rows('PIPE');const by={};for(const r of P)(by[r.size]??={})[r.schedule]=r.wallThicknessMm??null;const od={};for(const r of P)(od[r.size]??=new Set()).add(r.odMm);
+console.log('OD',Object.entries(od).map(([k,v])=>k+':'+[...v].join('/')).join(' '));
+for(const s of [15,25,50,80,100,150,200,250,300,400,500,600,900])console.log('wall DN'+s,JSON.stringify(by[s]));
+const nw=P.filter(r=>!r.wallThicknessMm);console.log('no wall',nw.length,JSON.stringify(nw.slice(0,3)).slice(0,700));const o={};for(const r of nw)(o[r.schedule]??=[]).push(r.size);console.log(JSON.stringify(o).slice(0,1500));
+const F=library.rows('FITTING');const g=(f)=>F.filter(f);
+const sizes=[15,25,50,80,100,150,200,250,300,400,500,600];
+console.log('LR90 centre to end',sizes.map(s=>s+':'+[...new Set(g(r=>r.component==='ELBOW'&&r.subtype==='LR'&&r.endType==='BW'&&+r.angle===90&&+r.size===s).map(r=>r.centerToEnd??r.length))]).join(' '));
+console.log('LR45',sizes.map(s=>s+':'+[...new Set(g(r=>r.component==='ELBOW'&&r.subtype==='LR'&&r.endType==='BW'&&+r.angle===45&&+r.size===s).map(r=>r.centerToEnd??r.length))]).join(' '));
+console.log('SR90',sizes.map(s=>s+':'+[...new Set(g(r=>r.component==='ELBOW'&&r.subtype==='SR'&&+r.size===s).map(r=>r.centerToEnd??r.length))]).join(' '));
+console.log('TEE equal run length/branch',sizes.map(s=>s+':'+[...new Set(g(r=>r.component==='TEE'&&r.subtype==='EQUAL'&&r.endType==='BW'&&+r.size===s).map(r=>r.length+'/'+r.branchCenterToEnd))]).join(' '));
+console.log('TEE red 200x',[...new Set(g(r=>r.component==='TEE'&&r.subtype==='REDUCING'&&+r.size===200).map(r=>r.branchSize+':'+r.length+'/'+r.branchCenterToEnd))].join(' '));
+console.log('tee row',JSON.stringify(g(r=>r.component==='TEE'&&r.subtype==='REDUCING'&&+r.size===200&&+r.branchSize===150&&r.schedule==='40')[0]).slice(0,900));
+const R=library.rows('REDUCER');console.log('REDUCER length by large size',sizes.map(s=>s+':'+[...new Set(R.filter(r=>+r.size===s).map(r=>r.length))]).join(' '));
+const Fl=library.rows('FLANGE');for(const c of ['150','300','600'])console.log('WN length CL'+c,sizes.map(s=>s+':'+[...new Set(Fl.filter(r=>r.subtype==='WN'&&r.rating===c&&+r.size===s&&r.facing!=='RTJ').map(r=>r.length+' od'+r.flangeOdMm+' t'+r.flangeThicknessMm+' '+r.flangeBoltCount+'x'+(r.flangeBoltSizeUnc||'')+' kg'+r.weight))]).join(' | '));
+const V=library.rows('VALVE');for(const st of ['GATE','GLOBE','SWING_CHECK','BALL'])for(const c of ['150','300'])console.log(st,c,sizes.map(s=>s+':'+[...new Set(V.filter(r=>r.subtype===st&&r.rating===c&&+r.size===s&&r.endType==='FLANGED'&&r.facing!=='RTJ').map(r=>r.length))]).join(' '));
+const el=F.filter(r=>r.component==='ELBOW'&&r.subtype==='LR'&&r.endType==='BW'&&!r.weight);console.log('LR elbow without weight, sch40/STD/80:',[...new Set(el.filter(r=>['40','STD','80'].includes(r.schedule)).map(r=>r.size+'/'+r.schedule+'/'+r.angle))].join(' ').slice(0,900));
