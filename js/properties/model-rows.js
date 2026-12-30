@@ -41,7 +41,8 @@ export async function commitTogether(engine,{commands=[],networks=[],sends=[]},f
 }
 const uniqueLines=row=>[...new Set(row.parts.map(p=>p.at.routeId))];
 /** Values used in this project for a field, for the list under it. */
-function used(model,key){const out=new Set();for(const r of model.routes)if(!isSteelRoute(r)&&given(r.spec?.[key]))out.add(String(r.spec[key]));return [...out];}
+function used(model,key){let by=usedIn.get(model.routes);if(!by)usedIn.set(model.routes,by=new Map());if(!by.has(key)){const out=new Set();for(const r of model.routes)if(!isSteelRoute(r)&&given(r.spec?.[key]))out.add(String(r.spec[key]));by.set(key,[...out]);}return by.get(key);}
+const usedIn=new WeakMap();
 
 /** One part of the view with its record. */
 function locate(model,routes,index,c){

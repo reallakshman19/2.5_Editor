@@ -21,10 +21,15 @@ export function nextName(names,like,{size=''}={}){
  for(let n=Number(m[0])+1,i=0;i<100000;n++,i++){const next=before+String(n).padStart(m[0].length,'0')+after;if(!taken.has(next.toUpperCase()))return next;}
  return null;
 }
+// Every line is read once per state of the model, however often the form is drawn.
+const read=new WeakMap();
+function following(routes){
+ let v=read.get(routes);if(v)return v;const lines=routes.filter(r=>!isSteelRoute(r)&&routeLineNumber(r)),last=lines.at(-1),was=String(last?.spec?.size??'');
+ v={was,next:last?nextName(lines.map(routeLineNumber),routeLineNumber(last),{size:was}):null};read.set(routes,v);return v;
+}
 /** A line number for a line that has none: like the last line that got one, with the size of this line in it. */
 export function nextLineNumber(model,route=null){
- const lines=(model.routes||[]).filter(r=>!isSteelRoute(r)&&routeLineNumber(r)),last=lines.at(-1);if(!last)return null;
- const was=String(last.spec?.size??''),now=String(route?.spec?.size??''),names=lines.map(routeLineNumber),next=nextName(names,routeLineNumber(last),{size:was});if(!next)return null;
+ const {was,next}=following(model.routes||[]);if(!next)return null;const now=String(route?.spec?.size??'');
  // "150-CW-1002" for a DN 80 line becomes "80-CW-1002", when the size stands at the front.
  return was&&now&&was!==now&&new RegExp('^'+was.replace(/\W/g,'\\$&')+'(?=\\D)').test(next)?now+next.slice(was.length):next;
 }

@@ -114,7 +114,7 @@ function openComponentPanel(component, mesh = null) {
   const sidePanel = byId(VIEWER_UI_IDS.inspector);
   if (!sidePanel) return;
   if (_cad.syncPanel(component, mesh, sidePanel)) return;
-  const rest=_propertyPanel.attach(sidePanel),picked=component?[...sharedSelection.read().filter(id=>id!==component.id),component.id]:[];_propertyPanel.model({engine:_routeEngine,ids:picked,components:getSceneComponents,resolver:()=>_masterDbResolver});if(!component){rest.replaceChildren();return;}
+  const rest=_propertyPanel.attach(sidePanel),picked=component?[...sharedSelection.read().filter(id=>id!==component.id),component.id]:[];_propertyPanel.model({engine:_routeEngine,ids:picked,first:component,find:id=>{const c=_sceneRenderer?._compIndex.get(id);return c?.id===id?c:null;},resolver:()=>_masterDbResolver});if(!component){rest.replaceChildren();return;}
   const domain=getDomain(),opened=new Set([...rest.querySelectorAll('details[open]>summary')].map(n=>n.textContent));
   const engine=_routeEngine,id=component.id;
   const editOptions={querySpatial:(point,opts)=>_routeSpatial?.query(point,opts),

@@ -13,10 +13,12 @@ export function createPropertyPanel({status=()=>{},pick,change}={}){
  return {
   /** Takes the side panel over and gives the place for everything that is not a value. */
   attach(side){if(!top){top=document.createElement('div');rest=document.createElement('div');top.className='property-panel-grid';rest.className='property-panel-rest';}if(side.firstChild!==top||side.childNodes.length!==2){side.replaceChildren(top,rest);}side.classList.remove('empty');return rest;},
-  model({engine,ids,components,resolver}){
+  /** `find` looks up one part. The list of all parts is never asked for: a large plant takes a second to build it. */
+  model({engine,ids,find,first=null,resolver}){
    if(engine&&watched!==engine){watched=engine;engine.subscribe?.(later);}
-   want=!engine?null:lib=>{if(!ids.length)return lib.defaultsSubject({engine,resolver:resolver(),refresh:draw,cache:defaults});
-    const by=new Map(components().map(c=>[c.id,c])),own=ids.map(id=>by.get(id)).filter(Boolean);return !own.length||lib.allRoomParts(own)?null:lib.modelSubject({engine,components:own,resolver:resolver(),change,pick,refresh:draw,basisCache:cache});};
+   // The part that was just picked may not be drawn yet.
+   let fresh=true;want=!engine?null:lib=>{if(!ids.length)return lib.defaultsSubject({engine,resolver:resolver(),refresh:draw,cache:defaults});
+    const own=ids.map(id=>find(id)||(fresh&&first?.id===id?first:null)).filter(Boolean);fresh=false;return !own.length||lib.allRoomParts(own)?null:lib.modelSubject({engine,components:own,resolver:resolver(),change,pick,refresh:draw,basisCache:cache});};
    if(want)want.live=true;draw();
   },
   drawing(session,entities,commit){want=session?.document?lib=>entities.length?lib.drawSubject({session,entities,commit,pick}):lib.drawingSettings({session,refresh:draw}):null;draw();},
