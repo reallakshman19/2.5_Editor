@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {drawing,pcf,project,spoiled} from './spoiled/files.mjs';
 import {CadDocumentSession} from '../js/ui/cad/cad-document-session.js';
-import {plainReason,projectFault,refuseDamagedDrawing,refuseDamagedPcf,refuseEmptyModel} from '../js/ui/damaged-file.js';
+import {plainReason,projectFault,refuseDamagedDrawing,refuseDamagedPcf,refuseEmptyModel} from '../js/edit/damaged-file.js';
 import {copyName,rescue} from '../js/edit/damaged-file-dialog.js';
 import {parseProject} from '../core/engineering/project-format.js';
 import {pcfProblem} from '../formats/pcf/pcf-problem.js';
-import {viewingOnlyNotice} from '../formats/dxf/drawing-damage.js';
+import {viewingOnlyNotice} from '../formats/dxf/viewing-only.js';
 
 const open=(session,bytes,name)=>session.loadDxfAsync(new Uint8Array(bytes),name,{accept:refuseDamagedDrawing});
 const withLine=async()=>{const s=new CadDocumentSession();await open(s,drawing,'rack.dxf');return s;};

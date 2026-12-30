@@ -1,4 +1,3 @@
-import {projectFault} from './damaged-file.js';
 import {noteRecovery,settleRecovery} from './recovery-marks.js';
 import {attachExportReview} from './engineering-export-review.js';
 import {hasUnsavedEngineeringRecovery} from './engineering-recovery-dirty.js';
@@ -146,7 +145,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
    const text=await f.text();if(!valid())return false;
    const result=dxf?readEngineeringDxfProject(text):await client.parse(text,{allowFallback:f.size<=8*1024*1024});
    if(valid()){if(result.project)return await restore({...result,sourceCurrent:current});status(result.warnings.join('; '),'active');}
-  }catch(e){if(valid())status(projectFault(e,f.name),'error');}return false;
+  }catch(e){const {projectFault}=await import('../edit/index.js');if(valid())status(projectFault(e,f.name),'error');}return false;
  };
  on(file,'change',()=>{const f=file.files?.[0];file.value='';if(f)void openProject(f);});
  let retireRecovery;

@@ -6,18 +6,13 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        ref: [4aebd094be49, head]
-        test: [change-panel, dwf-export, picking, safe-changes, older]
+        test: [zz-debug, damaged-files, picking, safe-changes, older]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - if: matrix.ref != 'head'
-        run: git checkout 4aebd094
       - uses: actions/checkout@v4
         with:
           repository: ${{ format('{0}/PipeComponentData', github.repository_owner) }}
@@ -32,15 +27,9 @@ jobs:
       - run: node tools/build-site.mjs --source . --out reports/site
       - run: npx playwright install chromium --with-deps
       - if: matrix.test != 'older'
-        run: mkdir -p shots; for i in 1 2; do timeout 500 node tests/site/${{ matrix.test }}-browser.mjs --site reports/site --shots shots && echo "RESULT ok" || echo "RESULT failed"; done
+        run: timeout 600 node tests/site/${{ matrix.test }}-browser.mjs --site reports/site || echo "RESULT failed"
       - if: matrix.test == 'older'
         run: for c in cad-hardening ocr-remediation; do timeout 700 npx playwright test --config tests/playwright.$c.config.js --reporter=line || echo "RESULT failed $c"; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.ref }}-${{ matrix.test }}
-          path: |
-            shots
-            test-results
-            tests/test-results
-          if-no-files-found: ignore
+      - if: always()
+        run: |
+          for f in $(find reports/damaged-files test-results tests/test-results -name '*.png' 2>/dev/null); do echo "SHOT $f"; base64 -w 4000 "$f" | sed 's/^/S:/'; done

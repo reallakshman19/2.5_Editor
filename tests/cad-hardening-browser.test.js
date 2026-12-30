@@ -16,6 +16,9 @@ const { test, expect } = await loadPwTest();
 const DXF_FIXTURE = path.resolve('Comments/dxf-1/STD-98-103440-MP-2343-00001-0018-GG1000SR0523-01.dxf');
 const SHOT_DIR = path.resolve('reports/hardening');
 
+// The Check menu that holds this button belongs to the model, so it is closed while a drawing is open.
+const toggleBm1 = (page) => page.evaluate(() => document.getElementById('hifi-btn-bm1-dashboard').click());
+
 async function loadStd98Dxf(page) {
   await page.goto('http://127.0.0.1:3098/index.html?cadSelfCheck=1', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#hifi-input-pcf', { state: 'attached', timeout: 20000 });
@@ -39,7 +42,7 @@ test('Chromium 862x698 & 640x520: overlay non-overlap, Space/Left/Middle/Right m
   await page.setViewportSize({ width: 862, height: 698 });
   await loadStd98Dxf(page);
 
-  await page.click('#hifi-btn-bm1-dashboard');
+  await toggleBm1(page);
   await page.click('#hifi-btn-view-cube');
   await page.waitForTimeout(150);
 
@@ -66,7 +69,7 @@ test('Chromium 862x698 & 640x520: overlay non-overlap, Space/Left/Middle/Right m
   await page.screenshot({ path: path.join(SHOT_DIR, 'layout_640x520.png') });
 
   // Collapse BM1, ViewCube, and HUD before dragging across canvas center
-  await page.click('#hifi-btn-bm1-dashboard');
+  await toggleBm1(page);
   await page.click('#hifi-btn-view-cube');
   const hideHud = page.locator('.hud-overlay [data-action="hide"]');
   if (await hideHud.count()) await hideHud.first().click();
@@ -198,11 +201,11 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
   await page.fill('#hifi-cad-cmd-input', 'LINE 10,10 100,100');
   await page.press('#hifi-cad-cmd-input', 'Enter');
   await page.waitForTimeout(150);
-  const macroCount = await page.evaluate(() => {
+  // The edit is stored in the background, so its count follows a moment later.
+  await expect.poll(() => page.evaluate(() => {
     window.__cadCoordinator?._ctx?.getMacroTerminal?.()?.updateBadges?.();
     return Number(document.getElementById('macro-history-count')?.textContent || 0);
-  });
-  expect(macroCount).toBeGreaterThan(0);
+  })).toBeGreaterThan(0);
 
   const [std98Dl] = await Promise.all([
     page.waitForEvent('download', { timeout: 20000 }),
@@ -272,7 +275,7 @@ test('New 2D + MTEXT InlineTextPrompt Anchoring + Real GLB, DXF & UXML Downloads
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('http://127.0.0.1:3098/index.html?cadSelfCheck=1', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#hifi-btn-new-dxf', { state: 'visible', timeout: 20000 });
+  await page.waitForFunction(() => Boolean(window.__cadCoordinator && window._sceneRenderer), null, { timeout: 20000 });
 
   page.once('dialog', (d) => d.accept());
   await page.click('#hifi-btn-new-dxf');

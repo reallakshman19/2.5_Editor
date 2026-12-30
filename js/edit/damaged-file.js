@@ -1,3 +1,4 @@
+import {openDamagedFileDialog} from './damaged-file-dialog.js';
 import {drawingProblem} from '../../formats/dxf/drawing-damage.js';
 import {pcfProblem} from '../../formats/pcf/pcf-problem.js';
 // A damaged, empty or foreign file never replaces the open work. It is refused here, before anything on screen changes.
@@ -8,9 +9,9 @@ export function refuseDamagedDrawing(document,{converted=false}={}){
 }
 export function refuseDamagedPcf(text){const problem=pcfProblem(text);if(problem)refuse(problem,problem.code==='CUT_OFF'?{kind:'pcf',text}:null);}
 /** Offers what can still be read as a new copy, beside the message in the status line. */
-export function offerReadablePart(error,name,open,status){
+export function offerReadablePart(error,name,open){
  if(error?.code!=='DAMAGED_FILE'||!globalThis.document?.body)return;
- void import('../edit/index.js').then(m=>m.openDamagedFileDialog({error,name,open})).catch(e=>status?.('The readable part could not be prepared: '+e.message,'error'));
+ openDamagedFileDialog({error,name,open});
 }
 /** A UXML that holds no part at all does not replace the model. */
 export function refuseEmptyModel(model){if(!['routes','components','guides'].some(k=>model?.[k]?.length)&&!model?.reference?.components?.length)refuse({code:'NOTHING_IN_IT',reason:'the file has no piping parts'},null);}

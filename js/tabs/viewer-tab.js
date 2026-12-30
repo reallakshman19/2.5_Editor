@@ -21,7 +21,7 @@ import { appendEngineeringPropertyEditor } from '../ui/engineering-property-edit
 import {catalogueModelActions} from './catalogue-model-actions.js';
 import { appendEngineeringAttachmentEditor } from '../ui/engineering-attachment-lazy.js';
 import { uxmlToCegWithCatalogue, looksLikeUxml, exportModelToUXML, prepareModelUXML, cegToUxmlXml, pcfToUxmlCeg } from '../../formats/uxml/ceg-uxml-bridge.js';
-import {offerReadablePart,refuseDamagedPcf,refuseEmptyModel,plainReason} from '../ui/damaged-file.js'; import {offerRecoveryAtStart} from '../ui/recovery-marks.js'; import {hydrateEditableUxml} from '../../formats/uxml/editable-uxml-import.js'; import {readEditablePcfProject,pcfSourceHoldWarnings} from '../../formats/pcf/editable-pcf-project.js';
+import {offerRecoveryAtStart} from '../ui/recovery-marks.js'; import {hydrateEditableUxml} from '../../formats/uxml/editable-uxml-import.js'; import {readEditablePcfProject,pcfSourceHoldWarnings} from '../../formats/pcf/editable-pcf-project.js';
 import { getActiveDomain } from '../../core/domain-registry.js';
 import { emit } from '../../core/event-bus.js';
 import { appLogger } from '../debug/logger.js';
@@ -148,7 +148,7 @@ const sourceOpen = createViewerSourceOpen(() => {
 const beginSourceIntent = sourceOpen.begin;
 async function openTextModel(textOrBytes, sourceName = 'text-model') {
   const current=beginSourceIntent(),engine=_routeEngine,model=engine?.getState().model,modelRevision=engine?.getModelRevision?.();
-  const domain = getDomain();
+  const domain = getDomain(),damaged=()=>import('../edit/index.js');
   if (!domain) throw new Error('No active domain registered');
   setViewerStatus(`Loading ${sourceName}...`, 'active');
   appLogger.info('VIEWER_TAB_OPEN_TEXT_START', { sourceName });
@@ -166,13 +166,13 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
     if(file&&isUxml)text=file;
     if(!current())return [];
     if(isUxml){
-      const result=await uxmlToCegWithCatalogue(text,{name:sourceName},_masterDbResolver),hydrated=hydrateEditableUxml(result,sourceName,{takeOwnership:true});refuseEmptyModel(hydrated.project.model);
+      const result=await uxmlToCegWithCatalogue(text,{name:sourceName},_masterDbResolver),hydrated=hydrateEditableUxml(result,sourceName,{takeOwnership:true});(await damaged()).refuseEmptyModel(hydrated.project.model);
       if(!current()||!await _engineeringWorkspace.restoreProject({...hydrated,takeFreshUxmlModelOwnership:true,restoreMeta:{sourceName,sourceType:'uxml'},sourceCurrent:current})||!current())return [];
       const tag=rawContainer&&rawContainer.format!=='PLAIN'?` [${rawContainer.format}]`:'';
       setViewerStatus((hydrated.warnings.length?hydrated.warnings.join('; '):result.components.length+' UXML components loaded into editable model')+tag,hydrated.warnings.length?'active':'ok');
       appLogger.info('VIEWER_TAB_UXML_IMPORT',{sourceName,...result.enrichment,routes:hydrated.project.model.routes.length});return getSceneComponents();
     }
-    refuseDamagedPcf(text);const components=domain.parse(text,sourceName,appLogger),graph=pcfToUxmlCeg(components,sourceName);
+    (await damaged()).refuseDamagedPcf(text);const components=domain.parse(text,sourceName,appLogger),graph=pcfToUxmlCeg(components,sourceName);
     if(!current())return [];
     const editable=readEditablePcfProject(text,graph,sourceName);if(editable.project){if(!await _engineeringWorkspace.restoreProject({...editable,restoreMeta:{sourceName,sourceType:'pcf'},sourceCurrent:current})||!current())return [];return getSceneComponents();}
     await engine?.setReferenceAsync({kind:'pcf',name:sourceName,components,graph},{isCurrent:current});
@@ -186,9 +186,9 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
     return components;
   } catch (err) {
     if(!current()||err?.code==='CAD_LOAD_SUPERSEDED')return [];
-    const message=plainReason(err);
+    const {offerReadablePart,plainReason}=await damaged(),message=plainReason(err);
     setViewerStatus(`Load failed: ${sourceName} · ${message}`, 'error');
-    offerReadablePart(err,sourceName,openTextModel,setViewerStatus);appLogger.error('VIEWER_TAB_OPEN_TEXT_FAIL', { sourceName, message });
+    offerReadablePart(err,sourceName,openTextModel);appLogger.error('VIEWER_TAB_OPEN_TEXT_FAIL', { sourceName, message });
     throw err;
   }
 }

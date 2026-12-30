@@ -1,5 +1,5 @@
 import {stepBack} from '../ui/cad/cad-step-back.js';
-import { viewingOnlyNotice } from '../../formats/dxf/drawing-damage.js';
+import { viewingOnlyNotice } from '../../formats/dxf/viewing-only.js';
 import { typedNumberNotice } from '../../geometry/cad/dimension-measure.js';
 import {chooseDwgSave} from '../ui/cad/dwg-save.js';
 import {openPreparedViewerDxf} from './viewer-cad-source.js';

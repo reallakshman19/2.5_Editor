@@ -23,7 +23,9 @@ try{
  await page.evaluate(()=>window.__viewerShell.getRouteEngine().executeNetwork({type:'saveSpecification',specId:'BIG',values:{size:'200',schedule:'40',rating:'150',catalogueRules:[{component:'PIPE',size:'200',fields:{schedule:'40'}}]}}));
  await page.evaluate(()=>{const r=window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='L-101');window.__viewerShell.setSharedSelection(['route:'+r.id+':seg:'+r.segments[2].id]);});
  const panel=page.locator('details',{has:page.locator('summary',{hasText:'Project piping specifications'})}).last(),last=page.locator('summary',{hasText:'Class-wide source replacement preview'}).last();
- await last.waitFor({state:'attached'});await last.evaluate(e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true;});await last.waitFor();
+ await last.waitFor({state:'attached'});await last.evaluate(e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true;});
+ // At this width the inspector starts closed.
+ if(await page.locator('#hifi-inspector-shell.collapsed').count())await page.locator('#hifi-inspector-toggle').click();await last.waitFor();
  await panel.locator('select').filter({has:page.locator('option',{hasText:'BIG'})}).first().selectOption({label:await panel.locator('option',{hasText:'BIG'}).first().textContent()});
  const preview=page.locator('details',{has:page.locator('summary',{hasText:'Class-wide source replacement preview'})}).last();
  await preview.locator('select').selectOption('assignSpecification');await panel.getByLabel('Keep existing route overrides').uncheck();

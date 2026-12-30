@@ -1,7 +1,6 @@
 import {createDwgClient} from '../../runtime/dwg/client.js';
 import {bindProjection} from '../../formats/dwg/identity.js';
 import {requireDwg,signature,DWG_VERSIONS} from '../../formats/dwg/probe.js';
-import {refuseDamagedDrawing} from '../ui/damaged-file.js';
 import {appLogger} from '../debug/logger.js';
 import {createSourceIntent} from '../../core/source-intent.js';
 export {chooseDwgSave} from '../ui/cad/dwg-save.js';
@@ -58,6 +57,7 @@ export async function openPreparedViewerDxf(cad, input, sourceName, {
     showStage('First render');
     return ctx.renderer.prepareCadModel(model, { ...options, onProgress: step => showStage('First render', step) });
   } : null;
+  const { refuseDamagedDrawing } = await import('../edit/index.js');
   const result = await cad.session.loadDxfAsync(input, sourceName, {
     isCurrent, bindSource, stableSource, prepareView, accept: document => refuseDamagedDrawing(document, { converted: sourceType === 'dwg' }), onProgress: step => showStage('DXF parsing', step),
   });
