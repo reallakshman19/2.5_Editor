@@ -1,5 +1,6 @@
 // Fingers on the drawing: one moves the view, two move and zoom it, and a tap picks or places like a click. While a tool
 // runs, the point is placed where the finger is lifted, so that a second finger can still turn the touch into a zoom.
+import {openingTool} from './tool-opening.js';
 import {panView,zoomView} from '../renderer/view-move.js';
 const START=10;
 export function createTouchView({shell,running,grabbed}){
@@ -26,9 +27,9 @@ export function createTouchView({shell,running,grabbed}){
   if(own||!fingers.delete(e.pointerId))return;
   if(mode==='zoom'||mode==='move'){stop(e);if(fingers.size){mode='move';last=middle();}else{mode='';spent=e.timeStamp;}return;}
   mode='';if(!held)return;held=false;if(e.type!=='pointerup')return;
-  const far=Math.hypot(e.clientX-from.x,e.clientY-from.y)>START;if(far)send('mousemove',e,MouseEvent);send('pointerdown',e);
-  // After a longer way the browser makes no click of its own.
-  if(far)setTimeout(()=>send('click',e,MouseEvent),0);
+  const far=Math.hypot(e.clientX-from.x,e.clientY-from.y)>START,opening=openingTool(),place=()=>{if(far)send('mousemove',e,MouseEvent);send('pointerdown',e);if(far||opening)setTimeout(()=>send('click',e,MouseEvent),0);};
+  // A tool that is still loading gets the tap when it is ready. After a longer way the browser makes no click of its own.
+  if(opening){spent=e.timeStamp;opening.then(place,()=>{});}else place();
  }
  const click=e=>{if(!own&&e.target===canvas()&&e.timeStamp-spent<350)stop(e);};
  const all=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['click',click]];for(const [n,f] of all)window.addEventListener(n,f,true);

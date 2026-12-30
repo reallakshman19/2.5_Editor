@@ -13,8 +13,8 @@ const CSS=`
 .prop-row:hover{background:var(--bg-2)}.prop-row:focus-within{background:var(--bg-2)}
 #hifi-viewer-inspector .prop-row:is(:hover,:focus-within) .prop-value :is(input,select,textarea){border-color:var(--steel);background:var(--bg-0)}
 #hifi-viewer-inspector .prop-row .prop-value :is(input,select,textarea):focus-visible{outline:2px solid var(--amber);outline-offset:-1px}
-.prop-name{padding:2px 2px 2px 4px;color:var(--text-secondary);line-height:1.25;overflow-wrap:break-word;hyphens:auto}
-.prop-value{display:flex;align-items:center;gap:4px;min-width:0}.prop-value output{padding:0 7px;overflow-wrap:anywhere}
+.prop-name{padding:2px 2px 2px 4px;color:var(--text-secondary);line-height:1.25;overflow-wrap:break-word;hyphens:manual}
+.prop-value{display:flex;align-items:center;gap:4px;min-width:0}.prop-value output{display:block;min-height:20px;line-height:20px;padding:0 7px;overflow-wrap:anywhere}
 .prop-row.is-axis .prop-name{text-align:right;padding-right:6px}
 .prop-dot{flex:none;width:12px;height:12px;border-radius:3px;border:1px solid var(--steel-light)}
 .prop-row.is-varied .prop-value,.prop-row.is-varied ::placeholder{font-style:italic;color:var(--text-secondary);opacity:1}
