@@ -15,7 +15,9 @@ async function start(job){
  const e=await openEditor(browser,site.url,{width:job.width||1600,height:1000}),{page}=e,t=new Hand(page,{seed:5,shake:0});page.setDefaultTimeout(8000);Object.assign(t,{errors:e.errors,context:e.context});
  let n=0;t.shot=async(name=job.name)=>page.screenshot({path:`${shots}/${String(job.at+1).padStart(2,'0')}-${name.replace(/\W+/g,'-').slice(0,60)}${n++?'-'+n:''}.png`});
  if(job.mode==='model'){await open(t,project({setup:job.setup},'workbench'));await page.locator('#hifi-btn-piping').click();await page.waitForFunction(()=>document.getElementById('hifi-shell').dataset.mode==='model');await t.view('plan');await t.fit();await t.wheel(240,...(job.centre||[3000,0]));}
- else{await page.locator('#hifi-btn-mode-draft2d').click();for(const line of job.drawing||[]){const n=await page.evaluate(()=>window.__cadCoordinator.session.document?.entities.length??0);const bar=page.locator('#hifi-cad-cmdbar input').first();await bar.fill(line);await bar.press('Enter');await page.waitForFunction(n=>(window.__cadCoordinator.session.document?.entities.length??0)>n,n);}await t.fit();}
+ else{await page.locator('#hifi-btn-mode-draft2d').click();for(const line of job.drawing||[]){const n=await page.evaluate(()=>window.__cadCoordinator.session.document?.entities.length??0);const bar=page.locator('#hifi-cad-cmdbar input').first();await bar.fill(line);await bar.press('Enter');await page.waitForFunction(n=>(window.__cadCoordinator.session.document?.entities.length??0)>n,n);}await t.fit();
+  // In a drawing the points are its own coordinates; the model is drawn in metres with its height upwards.
+  t.at=p=>page.evaluate(p=>{const r=window.__viewerShell.renderer,c=r._renderer.domElement.getBoundingClientRect(),n=r.projectWorldToNdc(p[0],p[1],p[2]||0);return {x:c.left+(n.x+1)*c.width/2,y:c.top+(1-n.y)*c.height/2};},p);}
  return t;
 }
 await Promise.all(Array.from({length:3},async()=>{while(queue.length){

@@ -25,12 +25,12 @@ export function readTools({cad,hud,plan=true}){
 }
 /** The fields of a state, each with the value the mouse gives now. */
 export function fieldsOf(s){
- const len=length(s.from,s.to),n=v=>v===null||v===undefined?'':String(round(v));
+ const len=length(s.from,s.to),n=v=>v===null||v===undefined?'':String(round(v)),turn=v=>v===null?'':String(round(v,2)%360);
  if(s.kind==='point')return [{key:'x',label:'X',live:ok(s.to)?n(s.to.x):''},{key:'y',label:'Y',live:ok(s.to)?n(s.to.y):''}];
  if(s.kind==='size')return [{key:'w',label:'Width',live:ok(s.to)?n(s.to.x-s.from.x):''},{key:'h',label:'Height',live:ok(s.to)?n(s.to.y-s.from.y):''}];
  if(s.kind==='radius')return [{key:'r',label:'Radius',live:n(len)},{key:'d',label:'Diameter',live:len===null?'':n(2*len)}];
  if(s.kind==='turn')return [{key:'v',label:'Angle',unit:'°',live:''}];if(s.kind==='factor')return [{key:'v',label:'Factor',live:''}];
- return [{key:'l',label:'Length',live:n(len)},...(s.plan&&!s.axis?[{key:'a',label:'Angle',unit:'°',live:n(angle(s.from,s.to))}]:[])];
+ return [{key:'l',label:'Length',live:n(len)},...(s.plan&&!s.axis?[{key:'a',label:'Angle',unit:'°',live:turn(angle(s.from,s.to))}]:[])];
 }
 /** What the command line gets for the typed values, as {text}, or {error, key}. `typed` holds only what was typed. */
 export function compose(s,typed,{unit=''}={}){

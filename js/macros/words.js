@@ -21,11 +21,16 @@ export function anchorOf(part){
 export const typeOf=part=>String(part?.type||'').toUpperCase().replace(/\s+/g,'-');
 /** PICK with the kind and the place of every part, so that it also finds them in another drawing. */
 export function pickLine(parts,plan=false){const rows=parts.map(p=>[typeOf(p),anchorOf(p)]);if(!rows.length||rows.some(([,a])=>!a))throw Error('A picked part has no place');return 'PICK '+rows.map(([t,a])=>t+' '+pt(a,plan)).join(' ');}
+/** How far a place is from a part: from its middle, or for a pipe, a member or a line from its whole length, so that it is still found when a longer valve made it shorter. */
+function reach(c,a,p){
+ const g=c.geometry||{},[s,e]=ok(g.ep1)&&ok(g.ep2)?[flat(g.ep1),flat(g.ep2)]:ok(g.start)&&ok(g.end)?[flat(g.start),flat(g.end)]:[],z=p.z,far=Math.hypot(a.x-p.x,a.y-p.y,(a.z||0)-z);if(!s)return {off:far,far};
+ const d={x:e.x-s.x,y:e.y-s.y,z:e.z-s.z},l=d.x*d.x+d.y*d.y+d.z*d.z,k=l?Math.max(0,Math.min(1,((p.x-s.x)*d.x+(p.y-s.y)*d.y+(z-s.z)*d.z)/l)):0;return {off:Math.hypot(s.x+d.x*k-p.x,s.y+d.y*k-p.y,s.z+d.z*k-z),far};
+}
 /** The parts that a PICK line means. Every one has to be there; nothing near is taken instead. */
 export function findPicked(tokens,parts,{within=.5}={}){
  const out=[];for(let i=0;i<tokens.length;i+=2){
   const type=String(tokens[i]).toUpperCase(),at=String(tokens[i+1]||'').split(',').map(Number);if(at.length<2||!at.every(Number.isFinite))throw Error('Usage: PICK kind x,y,z – for example PICK VALVE 2000,0,0');
-  const p={x:at[0],y:at[1],z:at[2]||0};let best=null,d=Infinity;for(const c of parts){if(type!=='ANY'&&typeOf(c)!==type)continue;const a=anchorOf(c);if(!a||out.includes(c))continue;const l=Math.hypot(a.x-p.x,a.y-p.y,(a.z||0)-p.z);if(l<d){d=l;best=c;}}
+  const p={x:at[0],y:at[1],z:at[2]||0};let best=null,d=Infinity,m=Infinity;for(const c of parts){if(type!=='ANY'&&typeOf(c)!==type)continue;const a=anchorOf(c);if(!a||out.includes(c))continue;const {off,far}=reach(c,a,p),l=off<=within?0:off;if(l<d||l===d&&far<m){d=l;m=far;best=c;}}
   if(!best||d>within)throw Error('There is no '+type.toLowerCase()+' at '+tokens[i+1]+(best?'. The nearest one is '+num(d)+' away':''));out.push(best);
  }
  return out;

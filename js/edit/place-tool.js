@@ -113,7 +113,7 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
  /** The same placing as a macro line: by the point on the pipe, so that it also fits another drawing. */
  function placeLine(s){
   const key={type:'TYPE',ends:'ENDS',joint:'JOINT',branch:'BRANCH',flat:'FLAT',shoe:'SHOE'},d=s.direction;
-  return 'PLACE '+kind+' '+pt(s.nodeId?along(s.frame,s.stationMm):s.point)+s.c.fields.filter(f=>key[f.key]&&!f.fixed).map(f=>opt(key[f.key],f.key==='shoe'&&!f.value?'NO':f.value)).join('')+(d&&kind==='TEE'?opt('DIRECTION',Math.abs(d.z)>.999?d.z>0?'UP':'DOWN':pt(d)):'')+(kind==='SUPPORT'&&tag?opt('NAME',tag):'');
+  return 'PLACE '+kind+' '+pt(s.nodeId?along(s.frame,s.stationMm):s.point)+s.c.fields.filter(f=>key[f.key]&&!f.fixed).map(f=>opt(key[f.key],f.key==='shoe'&&!f.value?'NO':f.value)).join('')+(d&&kind==='TEE'?opt('DIRECTION',Math.abs(d.z)>.999?d.z>0?'UP':'DOWN':pt(d)):'')+(s.values.gasketMm?opt('GASKET_MM',s.values.gasketMm):'')+(kind==='SUPPORT'&&tag?opt('NAME',tag):'');
  }
  async function place(t,isCurrent=()=>!closed){
   if(busy)return false;const engine=getEngine();busy=true;

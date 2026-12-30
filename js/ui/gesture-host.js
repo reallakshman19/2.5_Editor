@@ -12,7 +12,7 @@ export function createGestureHost({shell,mode,macros,say}){
  const down=e=>{
   const c=canvas();if(e.button!==2||!c||e.target!==c)return;const on=gestureSettings().on&&mine()&&e.pointerType!=='touch'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey,T=shell.renderer.getThree?.(),buttons=shell.renderer._controls?.mouseButtons;
   // Said again at every press, just before the view hears it.
-  if(buttons&&T)buttons.RIGHT=on?null:T.MOUSE.PAN;if(!on)return;pull={id:e.pointerId,x:e.clientX,y:e.clientY,mode:mode(),far:false,at:-1};void load();
+  if(buttons&&T)buttons.RIGHT=on?null:T.MOUSE.PAN;if(!on)return;pull={id:e.pointerId,x:e.clientX,y:e.clientY,mode:mode(),far:false,at:-1};void load().then(()=>{if(pull?.far)ring?.show(pull,pull.at);});
  };
  const move=e=>{if(!pull||e.pointerId!==pull.id)return;if(!(e.buttons&2))return end();const dx=e.clientX-pull.x,dy=e.clientY-pull.y;if(!pull.far&&Math.hypot(dx,dy)<START)return;pull.far=true;pull.at=sectorOf(dx,dy);ring?.show(pull,pull.at);e.stopPropagation();};
  const end=()=>{pull=null;ring?.hide();};
