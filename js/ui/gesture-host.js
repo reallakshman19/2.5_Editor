@@ -1,5 +1,6 @@
 // Pulling with the right button in 2D Draw and Smart 2D Model starts a command: a ring shows eight of them. A click with the
-// right button still opens the menu, and the middle button still moves the view. Switched off, the right button moves it too.
+// right button still opens the menu, and the middle button still moves the view. Switched off, and in the 3D view, the right
+// button moves it too.
 import {lastOptions,keepOptions} from './last-options.js';
 const START=9,OUT=26;
 export const GESTURES={draw:['line','trim','move','dim-linear','offset','rectangle','copy','polyline'],model:['pipe','valve','move','support','change','tee','copy','flange']};
@@ -7,7 +8,7 @@ export const gestureSettings=()=>lastOptions('gestures',{on:true,draw:[...GESTUR
 /** The place in the ring: 0 is up, then clockwise. -1 in the middle. */
 export const sectorOf=(dx,dy)=>Math.hypot(dx,dy)<OUT?-1:Math.round(((Math.atan2(dx,-dy)*180/Math.PI+360)%360)/45)%8;
 export function createGestureHost({shell,mode,macros,say}){
- let ring=null,loading=null,pull=null;const canvas=()=>shell.renderer?._renderer?.domElement,mine=()=>mode()==='draw'||mode()==='model';
+ let ring=null,loading=null,pull=null;const canvas=()=>shell.renderer?._renderer?.domElement,mine=()=>shell.viewMode?.()!=='3d'&&(mode()==='draw'||mode()==='model');
  const load=()=>loading??=import('../edit/index.js').then(m=>{ring=m.createGestureRing({macros});return m;}).catch(e=>{loading=null;say('The gesture ring did not load: '+e.message);});
  const down=e=>{
   const c=canvas();if(e.button!==2||!c||e.target!==c)return;const on=gestureSettings().on&&mine()&&e.pointerType!=='touch'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey,T=shell.renderer.getThree?.(),buttons=shell.renderer._controls?.mouseButtons;

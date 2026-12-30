@@ -415,7 +415,7 @@ export function getViewerShellApi() {
     createEditorCommand: (type, payload = {}, meta = {}) => createCommand(type, payload, meta),
     fitAll: () => _sceneRenderer?.fitAll?.(),
     setView: (preset) => _sceneRenderer?.setView?.(preset),
-    drawing:()=>_cad,selectionBar:()=>_selectionBar,launchTool:id=>_viewerUiBindings?.activatePalette(id)??false,
+    drawing:()=>_cad,viewMode:()=>_viewerUiStore?.getState().activeMode,selectionBar:()=>_selectionBar,launchTool:id=>_viewerUiBindings?.activatePalette(id)??false,
     getHudApi:()=>_hudApi,getHudState: () => _hudApi?.getState?.() || null,
     showHudLineMode: () => _hudApi?.showLineMode?.(),
     showHudPolylineMode: () => _hudApi?.showPolylineMode?.(),

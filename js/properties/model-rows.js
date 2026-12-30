@@ -173,11 +173,12 @@ async function setDefaults(engine,next){
 /** With nothing picked: what the next line gets. */
 export function defaultsSubject({engine,resolver,refresh=()=>{},cache={}}){
  const model=engine.getState().model,now=model.projectDefaults||{},lib=resolver?.library,shown=['size','schedule','rating','pipingClass','material','materialDensityKgM3','fluid','insulation','insulationThickness','temperature1C','pressure1KPa','pressure1Basis','corrosionAllowanceMm'];
- if(!cache.rows&&lib)void Promise.all(['PIPE','FLANGE'].map(f=>lib.loadFamily(f))).then(()=>{cache.rows={pipe:lib.rows('PIPE')||[],flange:lib.rows('FLANGE')||[]};refresh();}).catch(()=>{cache.rows={pipe:[],flange:[]};});
+ // The lists come from two tables of the catalogue. They are only fetched when somebody turns to the panel.
+ const wake=()=>{if(cache.rows||cache.asked||!lib)return;cache.asked=true;void Promise.all(['PIPE','FLANGE'].map(f=>lib.loadFamily(f))).then(()=>{cache.rows={pipe:lib.rows('PIPE')||[],flange:lib.rows('FLANGE')||[]};refresh();}).catch(()=>{cache.rows={pipe:[],flange:[]};});};
  const uniq=(rows,k)=>[...new Set(rows.map(k).filter(given).map(String))].sort((a,b)=>Number(a)-Number(b)),pipe=cache.rows?.pipe||[],size=dnText(now.size),lists={size:uniq(pipe,r=>dnText(r.size)).map(v=>[v,'DN '+v]),schedule:uniq(pipe.filter(r=>!size||dnText(r.size)===size),r=>r.schedule).map(v=>[v,v]),rating:uniq((cache.rows?.flange||[]).filter(r=>!size||dnText(r.size)===size),r=>String(r.rating).replace(/\D/g,'')).map(v=>[v,'CL'+v])};
  const rows=shown.map(key=>{const f=PROJECT_DEFAULT_FIELDS[key],v=now[key],numeric=['number','positive','nonnegative'].includes(f.kind),base={...named(f.label),key,name:'New lines: '+f.label,source:given(v)?{id:'own',text:'Set for this project'}:{id:'none'},empty:true,clear:given(v)?'leave it open':undefined};
   return {...base,...(numeric?{type:'number',value:given(v)?Number(v):null,min:f.kind==='nonnegative'?0:null,above:f.kind==='positive'?0:null}:lists[key]?{type:'list',value:String((key==='size'?dnText(v):key==='rating'?String(v??'').replace(/\D/g,''):v)??''),options:[['','Not given'],...lists[key]]}:f.kind==='choice'?{type:'list',value:v??'',options:basisList}:{type:'text',value:v??'',options:used(model,key).map(x=>[x,x])}),set:true};});
- return {key:'defaults',parts:[{id:'defaults',kind:'New lines'}],title:()=>'New lines',groups:()=>[{id:'defaults',title:'Values for the next line',rows}],
+ return {key:'defaults',wake,parts:[{id:'defaults',kind:'New lines'}],title:()=>'New lines',groups:()=>[{id:'defaults',title:'Values for the next line',rows}],
   async apply(row,input){const old=row.parts[0].value,v=input.clear?null:input.apply?input.apply(old):input.value,next={...engine.getState().model.projectDefaults};if(given(v))next[row.key]=v;else delete next[row.key];
    if(['size','schedule'].includes(row.key)){delete next.odMm;delete next.wallThicknessMm;}await setDefaults(engine,next);return row.label+' for new lines saved';}};
 }

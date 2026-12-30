@@ -23,6 +23,7 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
  let subject=null,filter='',shown=[],rows=new Map(),queue=Promise.resolve(),gone=false,running=0;const views=new Map(),groups=new Map();
  const say=(text='',problem=false)=>{foot.textContent=text;foot.classList.toggle('is-problem',problem);foot.hidden=!text;};
  find.oninput=()=>draw();find.onkeydown=e=>{if(e.key==='Escape'&&find.value){e.stopPropagation();find.value='';draw();}};
+ for(const n of ['pointerenter','focusin'])root.addEventListener(n,()=>subject?.wake?.());
  kind.onchange=()=>{filter=kind.value;draw();};only.onclick=()=>subject?.pick?.(shown.map(p=>p.id));
 
  /* ---- one field ---- */
