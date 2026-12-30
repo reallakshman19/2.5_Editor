@@ -49,6 +49,8 @@ export function buildBar(host,{open,remove,run}){
    *  spot that was just clicked: the next click there is meant for the model. */
   place(area,ends,clicked){
    if(!area||bar.hidden)return;const h=host.getBoundingClientRect(),c=area.canvas;bar.classList.toggle('is-compact',c.width<620);
+   // Beside an open side panel the names give way first, then the bar.
+   const side=host.closest('#hifi-viewer-workspace')?.querySelector('#hifi-inspector-shell:not(.collapsed)')?.getBoundingClientRect(),room=(side?.width&&side.left>c.left+200?Math.min(side.left,c.right):c.right)-c.left-EDGE*3;if(bar.offsetWidth>room)bar.classList.add('is-compact');
    const w=bar.offsetWidth,t=bar.offsetHeight,off=area.right<c.left||area.left>c.right||area.bottom<c.top||area.top>c.bottom;bar.style.visibility=off?'hidden':'';
    const mid=(Math.max(area.left,c.left)+Math.min(area.right,c.right))/2,up=Math.min(area.top,(area.anchor?.y??area.top)-84)-GAP-t,down=Math.max(area.bottom,(area.anchor?.y??area.bottom)+20)+GAP;
    let y=up>=c.top+44?up:down+t<=c.bottom-EDGE?down:c.top+44;const x=clamp(mid-w/2,c.left+EDGE,c.right-w-EDGE);

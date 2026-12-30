@@ -9,7 +9,7 @@ const CSS=`
 .prop-grid :is(.prop-only,.prop-extra,.prop-button){min-height:26px;height:auto;padding:3px 9px;border:1px solid var(--steel);border-radius:5px;background:var(--bg-2);color:inherit;font:inherit;cursor:pointer}
 .prop-grid :is(.prop-only,.prop-extra,.prop-button):hover{background:var(--bg-3)}
 .prop-group{border-top:1px solid var(--steel)}.prop-group>summary{padding:7px 2px 5px;font-weight:600;font-size:12px;color:var(--text-secondary);cursor:pointer}
-.prop-row{position:relative;display:grid!important;grid-template-columns:minmax(0,41%) minmax(0,1fr) auto 15px;gap:0 3px!important;align-items:center;min-height:28px;border-radius:4px}
+.prop-row{position:relative;display:grid!important;grid-template-columns:minmax(0,44%) minmax(0,1fr) auto 15px;gap:0 3px!important;align-items:center;min-height:28px;border-radius:4px}
 .prop-row:hover{background:var(--bg-2)}.prop-row:focus-within{background:var(--bg-2)}
 #hifi-viewer-inspector .prop-row:is(:hover,:focus-within) .prop-value :is(input,select,textarea){border-color:var(--steel);background:var(--bg-0)}
 #hifi-viewer-inspector .prop-row .prop-value :is(input,select,textarea):focus-visible{outline:2px solid var(--amber);outline-offset:-1px}
@@ -18,7 +18,12 @@ const CSS=`
 .prop-row.is-axis .prop-name{text-align:right;padding-right:6px}
 .prop-dot{flex:none;width:12px;height:12px;border-radius:3px;border:1px solid var(--steel-light)}
 .prop-row.is-varied .prop-value,.prop-row.is-varied ::placeholder{font-style:italic;color:var(--text-secondary);opacity:1}
-#hifi-viewer-inspector .prop-grid select{padding-right:2px;text-overflow:ellipsis}
+#hifi-viewer-inspector .prop-grid .prop-value select{padding:2px 2px 2px 2px;text-overflow:ellipsis}
+.prop-grid ::placeholder{color:color-mix(in srgb,var(--text-secondary) 86%,var(--bg-1));opacity:1}
+.prop-value:has(.prop-extra){flex-wrap:wrap;padding-bottom:3px}#hifi-viewer-inspector .prop-value:has(.prop-extra) input{flex:1 0 100%}
+/* What stands below the grid uses the same letters. */
+#hifi-viewer-inspector .property-panel-rest{font:normal 12.5px var(--font-inter)}#hifi-viewer-inspector .property-panel-rest :is(button,input,select,textarea,summary,table,th,td,dt,dd,span,div,strong,h3,h4){font-family:inherit}
+[data-theme=light] .prop-grid{--yellow-warn:#92400e;--red-err:#b91c1c}
 #hifi-viewer-inspector .prop-source,.prop-source{max-width:66px;min-height:0;height:auto;padding:1px 5px;border:0;border-radius:8px;background:var(--bg-3);color:var(--text-secondary);font:inherit;font-size:10.5px;line-height:1.35;cursor:pointer}
 .prop-source:disabled{cursor:default}.prop-source:not(:disabled):hover{text-decoration:underline}
 .prop-source[data-source=own]{color:var(--text-primary);font-weight:600}.prop-source[data-source=none]{background:transparent}

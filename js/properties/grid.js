@@ -88,7 +88,7 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
    if(!v.dirty||force)input.value=now;
   }else if(input&&row.type!=='button'){
    if(v.list){const key=JSON.stringify(row.options);if(v.choices!==key){v.choices=key;v.list.replaceChildren(...row.options.map(([x,t])=>{const o=el('option');o.value=x;if(t&&t!==x)o.label=t;return o;}));}}
-   if(!v.dirty||force){input.value=row.varies?'':value;if(document.activeElement===input&&row.type==='number')input.select?.();}input.placeholder=row.varies?'*'+VARIES+'*':row.hint||'';
+   if(!v.dirty||force){input.value=row.varies?'':value;if(document.activeElement===input&&row.type==='number')input.select?.();}input.placeholder=row.varies?'*'+VARIES+'*':row.hint||'Not given';
   }
   if(v.dot){v.dot.style.background=row.varies?'transparent':row.dot||'transparent';v.dot.hidden=row.varies||!row.dot;}
   const s=row.source,known=s&&(SOURCES[s.id]||[s.id]);source.hidden=(!s||s.id==='none')&&!count;source.textContent=(s?.text&&s.id==='mixed'?'mixed':known?.[0]||'')+count;source.disabled=!row.clear||row.fixed;source.dataset.source=s?.id||'';source.title=(s?.text||known?.[1]||'')+(row.clear&&!row.fixed?'\nPress to '+row.clear:'')+(row.varies?'\n'+row.values.slice(0,8).map(x=>x||'not set').join(', ')+(row.values.length>8?' …':''):'');

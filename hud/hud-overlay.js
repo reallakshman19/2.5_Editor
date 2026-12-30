@@ -341,7 +341,7 @@ export function createHudOverlay(container, handlers = {}) {
     if (!visible) {
       root.dataset.hudStructureKey = 'hidden';
       const ac = isCad ? '#3b82f6' : (TOOL_COLOR[mode] || '#64748b');
-      root.innerHTML = `<button class="hud-open-btn" data-action="open" style="border-color:${ac}55;color:${ac}">Tool options</button>`;
+      root.innerHTML = `<button class="hud-open-btn" data-action="open" style="border-color:${ac}99;color:var(--text-primary)">Tool options</button>`;
       root.style.width = '';
       return;
     }

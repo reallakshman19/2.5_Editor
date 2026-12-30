@@ -111,7 +111,7 @@ function groupsOf(p,env){
   return {...base,type:'text',value:v??'',options:['material','fluid','insulation'].includes(key)?[...new Set([...(key==='material'?(model.materials||[]).map(m=>m.id):[]),...used(model,key)])].map(x=>[x,x]):undefined};};
  if(fields.shape.length)out.push({id:'shape',title:'Dimensions',rows:fields.shape.map(row)});
  const known=new Set([...fields.shape,...fields.all].map(f=>f[0])),declared=applicableProperties(model.propertySchema,c.type).filter(d=>!known.has(d.key)).map(d=>row([d.key,d.label+(d.unit?' ('+d.unit+')':''),d.type==='enum'?'list':d.type,d.choices])),names=new Set(declared.map(d=>d.key));
- const loose=[...new Set([record?.payload?.custom,record?.properties?.custom,spec.custom].flatMap(o=>Object.keys(o||{})))].filter(k=>!known.has(k)&&!names.has(k)&&!/^(COMPONENT-NAME|TAG|OD_MM|OUTSIDE-DIAMETER)$/.test(k)&&['string','number','boolean'].includes(typeof valueOf(p,k))).map(k=>row([k,k,typeof valueOf(p,k)==='number'?'number':typeof valueOf(p,k)==='boolean'?'boolean':'text']));
+ const loose=[...new Set([record?.payload?.custom,record?.properties?.custom,spec.custom].flatMap(o=>Object.keys(o||{})))].filter(k=>!known.has(k)&&!names.has(k)&&!/^(COMPONENT-NAME|TAG|OD_MM|OUTSIDE-DIAMETER|CATALOGUE-.*)$/.test(k)&&['string','number','boolean'].includes(typeof valueOf(p,k))).map(k=>row([k,k,typeof valueOf(p,k)==='number'?'number':typeof valueOf(p,k)==='boolean'?'boolean':'text']));
  if(declared.length+loose.length)out.push({id:'project',title:'Project properties',rows:[...declared,...loose]});
  out.push({id:'own',title:'This part only',closed:true,rows:fields.all.map(row)});
  return out.filter(g=>g.rows.length);
