@@ -14,10 +14,10 @@ export class Person{
  async drag(a,b,{button='left',keys=[],name='drag',hold=null}={}){await this.move(a);await this.held(keys,async()=>{await this.page.mouse.down({button});await this.move(b,10);if(hold)await hold();await this.page.mouse.up({button});});this.count([...keys,name].join('+'));}
  async key(k){await this.page.keyboard.press(k);this.count(k);}
  async type(text){await this.page.keyboard.type(String(text));await this.page.keyboard.press('Enter');this.count('type '+text);}
- /** The eye finds a button when it stands still; until then the hand does not move. */
+ /** The eye finds a button when it has stood still for a quarter of a second, as it takes a person to react; until then the hand does not move. */
  async press(locator,name){
   const read=async()=>{const b=await locator.boundingBox();return b&&[b.x,b.y,b.width,b.height].map(Math.round).join();};let b=null;
-  for(let last=null,i=0;i<40;i++){const now=await read();if(now&&now===last){b=await locator.boundingBox();break;}last=now;await this.page.waitForTimeout(60);}
+  for(let last=null,still=0,i=0;i<60;i++){const now=await read();still=now&&now===last?still+1:0;if(still===4){b=await locator.boundingBox();break;}last=now;await this.page.waitForTimeout(60);}
   if(!b)throw Error('Not on the screen: '+(name||locator));await this.click({x:b.x+b.width/2,y:b.y+b.height/2},{name:name||'button'});}
  /** Waits like a person: until the screen shows it. The time counts as waiting. */
  async until(read,want,what){const t=Date.now();let last;for(;;){try{last=await read();if(want(last)!==false){this.waited+=Date.now()-t;return last;}}catch(e){last=e.message;}if(Date.now()-t>8000)throw Error('Waited too long for '+what+'. Last seen: '+JSON.stringify(last)?.slice(0,300));await this.page.waitForTimeout(40);}}
