@@ -1,0 +1,21 @@
+name: Repeat one old test (temporary)
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium --with-deps
+      - run: for i in 1 2 3 4 5; do timeout 200 npx playwright test --config tests/playwright.cad-hardening.config.js -g Heatmap --reporter=line 2>&1 | grep -v "^S:" ; done

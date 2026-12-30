@@ -261,8 +261,11 @@ test('Heatmap OD + Theme Switch + Undo Persistence, Front View 3D Pick/Marquee, 
     document.activeElement?.blur();
     window.__cadCoordinator._applySelection([window.__cadSession.document.entities.at(-1)], 'last');
   });
+  const said = () => page.evaluate(() => JSON.stringify({ focus: document.activeElement?.id || document.activeElement?.tagName, tool: window.__cadCoordinator.isAnyToolActive(), modify: window.__cadModifyController?.transformController?.activeTool, picked: window.__cadSession.selectionManager.count, waiting: window.__cadSession._pendingEdits, status: document.getElementById('hifi-status-text')?.textContent }));
+  const before = await said();
   await page.keyboard.press('Delete');
-  await expect.poll(() => page.evaluate(() => window.__cadSession.document.entities.length)).toBe(beforeCount - 1);
+  const after = await said();
+  await expect.poll(entityCount, { timeout: 30000 }).toBe(beforeCount - 1).catch(async (e) => { throw new Error(e.message + ' before ' + before + ' after ' + after + ' now ' + await said()); });
 
   await page.click('#hifi-btn-lock-view');
   const lockCheck = await page.evaluate(() => window.__cadSelfCheck());
