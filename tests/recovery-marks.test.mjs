@@ -20,3 +20,15 @@ test('only the newest drawing and the newest model are offered, and a broken lis
  assert.deepEqual((await (await page()).openWork()).map(w=>w.name),['new.dxf']);
  for(const bad of ['{','[]','null','5']){data.set('editor-open-work',bad);assert.deepEqual(await (await page()).openWork(),[]);}
 });
+test('the card opens each copy, goes when all are open, and makes room for other work',async()=>{
+ const made=[];class El{constructor(tag){this.tag=tag;this.dataset={};this.kids=[];this.attrs={};made.push(this);}append(...k){for(const c of k){c.parent=this;this.kids.push(c);}}setAttribute(k,v){this.attrs[k]=v;}remove(){const p=this.parent;if(p)p.kids=p.kids.filter(k=>k!==this);this.parent=null;}get isConnected(){let e=this;while(e.parent)e=e.parent;return e.tag==='stage';}}
+ globalThis.document={createElement:t=>new El(t)};const {showRecoveryOffer}=await import('../js/edit/recovery-offer.js');
+ const listeners=new Set(),state={model:{}},engine={getState:()=>state,subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}},change=()=>{state.model={};for(const fn of [...listeners])fn(state);};
+ const cadListeners=new Set(),cad={session:{subscribe:fn=>{cadListeners.add(fn);return ()=>cadListeners.delete(fn);}}},opened=[],said=[],stage=new El('stage');
+ const host={stage,cad,engine,status:t=>said.push(t),workspace:()=>({openRecovery:async id=>{opened.push(id);change();return true;}})};
+ let card=showRecoveryOffer([{id:'m1',kind:'model',name:'Pump house',at:Date.UTC(2026,11,30,8,5)}],host);
+ assert.match(card.kids[1].kids[0].textContent,/^Model Pump house, .*2026/);await card.kids[1].kids[1].onclick();assert.deepEqual(opened,['m1']);assert.equal(stage.kids.length,0);assert.equal(listeners.size+cadListeners.size,0);
+ card=showRecoveryOffer([{id:'m1',kind:'model',name:'Pump house',at:1}],host);for(const fn of [...cadListeners])fn({reason:'selection'});assert.equal(stage.kids.length,1);change();assert.equal(stage.kids.length,0);
+ assert.equal(showRecoveryOffer([{id:'m1',kind:'model',name:'Pump house',at:1}],{...host,engine:{...engine,getState:()=>({model:{routes:[{}]}})}}),null,'work had already started');
+ card=showRecoveryOffer([{id:'m1',kind:'model',name:'Pump house',at:1}],host);card.kids.at(-1).onclick();assert.equal(stage.kids.length,0);assert.match(said.at(-1),/stay under File > Recover/);
+});

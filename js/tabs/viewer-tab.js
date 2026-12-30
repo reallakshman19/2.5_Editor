@@ -585,7 +585,7 @@ export function initViewerTab() {
     _sceneRenderer?.setTheme?.(themeSelect.value);
     _viewerUiStore?.dispatch({ type: VIEWER_UI_ACTIONS.setTheme, theme: themeSelect.value });
   }
-  void offerRecoveryAtStart({cad:_cad,workspace:()=>_engineeringWorkspace,beginSourceIntent,status:setViewerStatus}).catch(e=>appLogger.warn('RECOVERY_OFFER',{message:e.message}));setViewerMode(VIEWER_UI_MODES.draft2d);_routeEngine.warmActiveRoute().catch(()=>{});
+  void offerRecoveryAtStart({cad:_cad,engine:_routeEngine,workspace:()=>_engineeringWorkspace,beginSourceIntent,status:setViewerStatus}).catch(e=>appLogger.warn('RECOVERY_OFFER',{message:e.message}));setViewerMode(VIEWER_UI_MODES.draft2d);_routeEngine.warmActiveRoute().catch(()=>{});
   const syncBtn = byId(VIEWER_UI_IDS.incrementalSync);
   if (syncBtn) {
     const syncTitle = () => (_autoFitEnabled ? 'Auto-Fit ON: View will automatically zoom to fit when geometry updates' : 'Auto-Fit OFF: View will not zoom when geometry updates');

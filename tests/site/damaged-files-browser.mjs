@@ -57,6 +57,8 @@ async function closed(){
  // Leaving asks in Smart 2D Model too, until the model is on a file.
  await click(next,'hifi-btn-export-dxf').catch(()=>{});await next.waitForTimeout(500);await click(next,'hifi-btn-piping');await next.waitForFunction(()=>!window.__cadCoordinator.session.hasDocument());
  await next.mouse.click(500,450);await next.keyboard.press('Escape');await next.waitForTimeout(1500);await next.reload();await ready(next);assert.deepEqual(asked,['beforeunload']);done('Leaving Smart 2D Model asks when the model is not saved');
+ // The offer never lies over new work: it goes with the first change and is back at the next start.
+ await card.waitFor({timeout:15000});await newDrawing(next);await card.waitFor({state:'detached'});await next.reload();await ready(next);
  await card.waitFor({timeout:15000});await card.getByRole('button',{name:'Not now'}).click();await card.waitFor({state:'detached'});await next.reload();await ready(next);await next.waitForTimeout(1500);assert.equal(await card.count(),0);
  await click(next,'hifi-btn-project-recover');const list=next.locator('dialog').filter({hasText:'Recover authored piping project'});await list.waitFor();assert.ok(await list.locator('option').count()>0);await next.screenshot({path:shots+'/recover.png'});await list.getByRole('button',{name:'Cancel'}).click();done('Not now is remembered, and File > Recover still lists the copies');
  await openProject(next);await move(next);await download(next,'hifi-btn-project-save');await next.waitForTimeout(1500);asked.length=0;await next.mouse.click(500,450);await next.reload();await ready(next);assert.deepEqual(asked,[]);await next.waitForTimeout(1500);assert.equal(await card.count(),0);done('A saved model is neither asked about nor offered');
