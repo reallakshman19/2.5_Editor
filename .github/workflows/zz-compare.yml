@@ -1,0 +1,46 @@
+name: Compare with main (temporary)
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [4aebd094be49, head]
+        test: [change-panel, dwf-export, picking, safe-changes, older]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.ref != 'head'
+        run: git checkout 4aebd094
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - if: matrix.test != 'older'
+        run: mkdir -p shots; for i in 1 2; do timeout 500 node tests/site/${{ matrix.test }}-browser.mjs --site reports/site --shots shots && echo "RESULT ok" || echo "RESULT failed"; done
+      - if: matrix.test == 'older'
+        run: for c in cad-hardening ocr-remediation; do timeout 700 npx playwright test --config tests/playwright.$c.config.js --reporter=line || echo "RESULT failed $c"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.ref }}-${{ matrix.test }}
+          path: |
+            shots
+            test-results
+            tests/test-results
+          if-no-files-found: ignore
