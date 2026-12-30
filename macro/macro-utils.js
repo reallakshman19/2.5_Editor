@@ -81,6 +81,13 @@ const HELP_TOPICS = {
     'Attach/Edit: PIPE_ATTACHMENT, PIPE_SUPPORT, TEE_BRANCH, FLANGE_PAIR, BREAK_PIPE, SUPPORT_ATTACH, SUPPORT_RESTRAINT, REPLACE_FITTING, MOVE_BRANCH, PROPAGATE_PIPE_SPEC',
     'Fit/Edits: AUTO_BEND (AB), AUTO_TEE (AT), MOVE (M), STRETCH (ST), ROTATE (RO), BREAK (BR), DELETE (ERASE/DEL), ARRAY, MIRROR',
   ],
+  MODEL: [
+    'Fittings: PLACE VALVE|FLANGE|TEE|REDUCER|SUPPORT SEGMENT=id STATION=mm [TYPE=BALL BRANCH=100 DIRECTION=0,1,0 ENDS=BW ROUTE=id] (sizes come from the catalogue)',
+    'Steel and rooms: STEEL BEAM|COLUMN|BRACE|PROFILE p1 p2 SECTION=UB_254x146x31 GRADE=S355 | TRAY p1 p2 SECTION=TRAY_300x50x1.5 | WALL p1 p2 | SLAB p1 p2 | EXTRUDE p1 p2 p3 HEIGHT= | OPENING DOOR WALL=id ALONG=mm | MATERIAL id name',
+    'Change: CHANGE id SIZE= SCHEDULE= CLASS= or SECTION= GRADE= | MATCH id FROM=id | SWAP id TYPE=BALL | MOVE_PART, COPY_PART, STRETCH_PART id dx,dy,dz | ROTATE_PART id deg [PIVOT=] | DELETE_PART id [HEAL=YES closes the pipe]',
+    'Guides and notes: RECTANGLE, POLYGON SIDES=, ELLIPSE, CIRCLE, ARC | GUIDE_EDIT id MIRROR|SCALE|ARRAY|TRIM|EXTEND|STRETCH|BREAK|OFFSET|JOIN|FILLET|CHAMFER|EXPLODE | MTEXT, LEADER, DIM_LINEAR, DIM_ALIGNED, DIM_RADIUS, HATCH with HEIGHT=',
+    'Pick and measure: SELALL, SELECTLINE id, SELECTSIMILAR id | DIST p1 p2 | AREA id or points. Without an id a command works on what is picked',
+  ],
   ATOMIC: [
     'Atomic Batch: SET_DRY_MASS ROUTE= ID= KG= | ENGINEERING_DIM_LINEAR p1 p2 p3 ID= HEIGHT= | ENGINEERING_DIM_ALIGNED | MOVE | STRETCH | MOVE_BRANCH',
   ],
@@ -97,9 +104,9 @@ export function buildMacroHelpLines(topic = '', ctx = {}) {
   const mode = isCad ? '2D CAD' : (ctx?.routeState?.active ? '3D Route' : (ctx?.getRouteEngine?.() ? '3D Eng' : 'Standalone'));
   const raw = String(topic || '').trim().toUpperCase();
   const key = MACRO_COMMAND_ALIASES[raw] || raw;
-  const header = `HELP [${mode}] (HELP ALL or HELP <CAD|ROUTE|ATTACH|PIPE|ATOMIC|cmd>):`;
-  if (!key) return [header, ...(isCad ? [...HELP_TOPICS.CAD, ...HELP_TOPICS.BASIC] : [...HELP_TOPICS.ROUTE, ...HELP_TOPICS.PIPE, ...HELP_TOPICS.ATTACH, ...HELP_TOPICS.ATOMIC, ...HELP_TOPICS.BASIC])];
-  if (key === 'ALL') return [header, ...HELP_TOPICS.ROUTE, ...HELP_TOPICS.PIPE, ...HELP_TOPICS.ATTACH, ...HELP_TOPICS.ATOMIC, ...HELP_TOPICS.CAD, ...HELP_TOPICS.BASIC];
+  const header = `HELP [${mode}] (HELP ALL or HELP <CAD|MODEL|ROUTE|ATTACH|PIPE|ATOMIC|cmd>):`;
+  if (!key) return [header, ...(isCad ? [...HELP_TOPICS.CAD, ...HELP_TOPICS.BASIC] : [...HELP_TOPICS.ROUTE, ...HELP_TOPICS.PIPE, ...HELP_TOPICS.ATTACH, ...HELP_TOPICS.MODEL, ...HELP_TOPICS.ATOMIC, ...HELP_TOPICS.BASIC])];
+  if (key === 'ALL') return [header, ...HELP_TOPICS.ROUTE, ...HELP_TOPICS.PIPE, ...HELP_TOPICS.ATTACH, ...HELP_TOPICS.MODEL, ...HELP_TOPICS.ATOMIC, ...HELP_TOPICS.CAD, ...HELP_TOPICS.BASIC];
   if (HELP_TOPICS[key]) return [header, ...HELP_TOPICS[key]];
   if (key === 'MODIFY') return [header, ...HELP_TOPICS.CAD.slice(1, 2), HELP_TOPICS.ATTACH[1]];
   if (key === 'LAYERS' || key === 'LAYER') return [header, HELP_TOPICS.CAD[2]];

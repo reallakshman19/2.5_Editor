@@ -49,6 +49,7 @@ export function initMacroTerminal(options) {
   let {
     container = document.getElementById('hifi-viewer-canvas'), renderer = null, getComponents, setComponents, getDomain,
     getRouteEngine = null, getCadCoordinator = null, setStatus = () => {}, addComponents = null, refreshModel = null,
+    getCatalogueResolver = null, getSelection = null, select = null,
   } = options || {};
   if (typeof getRouteEngine !== 'function') getRouteEngine = () => null;
   if (typeof getCadCoordinator !== 'function') getCadCoordinator = () => null;
@@ -81,6 +82,9 @@ export function initMacroTerminal(options) {
     getDomain,
     getRouteEngine,
     getCadCoordinator,
+    getCatalogueResolver,
+    getSelection,
+    select,
     renderer,
     undo: () => undoLast({ getComponents, setComponents, getDomain, renderer }),
     redo: () => redoLast({ getComponents, setComponents, getDomain, renderer }),

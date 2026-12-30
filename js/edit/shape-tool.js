@@ -2,7 +2,8 @@
 // through the same drawing tool as members and guides.
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {shapeRecord,wallGeometry,outlineGeometry,solidAxes,localToModel,isWall,isShape,OPENING_WORDS,OPENING_KINDS} from '../../core/engineering/shape-solid.js';
-import {wallAt,openingPlace,openingValues,openingFits,OPENING_SIZES} from '../../core/engineering/wall-openings.js';
+import {wallAt,openingPlace,openingValues,openingFits} from '../../core/engineering/wall-openings.js';
+import {SHAPE_VALUES,boxOutline} from '../../core/engineering/shape-values.js';
 import {NAMED_MATERIALS} from '../../core/engineering/named-materials.js';
 import {scenePoint,modelPoint} from '../../core/engineering/scene-axes.js';
 import {el,select,number,readNumber} from '../ui/steel-fields.js';
@@ -10,13 +11,12 @@ import {createModelGhost} from './model-ghost.js';
 import {toolPanel,drawnPoint,same,materialChoices,mm} from './tool-panel.js';
 import {lastOptions,keepOptions} from '../ui/last-options.js';
 // The first values. The next wall starts from what was used last.
-const FIRST={WALL:{heightMm:2700,thicknessMm:150,level:0,material:'Plaster',line:'CENTRE'},SLAB:{heightMm:150,level:0,material:'Concrete',by:'BOX'},EXTRUSION:{heightMm:750,level:0,material:'White laminate',by:'BOX'},OPENING:{kind:'DOOR',DOOR:{...OPENING_SIZES.DOOR},WINDOW:{...OPENING_SIZES.WINDOW},OPENING:{...OPENING_SIZES.OPENING}}};
+const FIRST=SHAPE_VALUES;
 const TITLE={WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrude',OPENING:'Opening'},names=NAMED_MATERIALS.map(m=>m.name);
 const last=kind=>lastOptions('shape.'+kind.toLowerCase(),FIRST[kind]);
 export const lastShapeValues=last;
 
-/** The outline of a rectangle from two corners. */
-export const boxOutline=(a,b)=>[a,{...a,x:b.x},{...b,z:a.z},{...a,y:b.y}];
+export {boxOutline};
 /** A click on a wall, seen from any side: where the line of sight meets the middle of the wall. */
 function pointOnWall(renderer,component,ev){
  const T=renderer.getThree(),g=component.geometry,n=scenePoint(solidAxes(g).y),o=scenePoint(g.origin),r=renderer._renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();

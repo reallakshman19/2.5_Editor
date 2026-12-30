@@ -1,6 +1,5 @@
 import {nominalForOd} from '../../core/engineering/reducer-downstream-resize.js';
 import {nominalDn,nominalSizeLabel} from '../../core/engineering/nominal-size.js';
-import {planPartChange} from '../../core/engineering/part-change-plan.js';
 
 export function appendReducerResizeAction(container,engine,routeId,reducerId,{onChange,isCurrent,catalogueResolver,onStatus}){
  const source=engine.getState().model,route=source.routes.find(r=>r.id===routeId);
@@ -22,6 +21,7 @@ export function appendReducerResizeAction(container,engine,routeId,reducerId,{on
   preview.disabled=true;apply.hidden=true;items.replaceChildren();prepared=null;
   status.textContent='Checking catalogue rows and fitting clearances…';
   try{
+   const {planPartChange}=await import('../edit/index.js'); // the planning loads with the editing tools
    const plan=await planPartChange(source,{parts:[{routeId,id:reducerId}],scope:'REDUCER_RUN',to:{size}},catalogueResolver);
    if(!current())return;
    for(const row of plan.rows.filter(row=>row.status!=='SKIP')){

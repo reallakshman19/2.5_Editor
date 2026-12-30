@@ -367,8 +367,11 @@ test('UX Parity: HELP/CLEAR/UNDO/REDO/FIT in 3D, Ctrl+Y, aliases, 2D coords in E
     // 2D coordinates in Engineering mode + bare scalar CIRCLE radius + ARC radius guard
     const cRes = await terminal.executeInputLineAsync('CIRCLE 0,0 500');
     assert.equal(cRes.ok, true);
-    assert.equal(cRes.result.comp.geometry.radius, 500);
-    assert.equal(cRes.result.comp.geometry.origin.z, 0);
+    // In the model a circle is a construction guide, as the Circle tool draws it.
+    const circle = engine.getState().model.guides.at(-1);
+    assert.equal(circle.type, 'CIRCLE');
+    assert.equal(circle.conic.radius, 500);
+    assert.equal(circle.conic.center.z, 0);
 
     const aGood = executeMacro('ARC 0,0 500,0 0,500', terminal.ctx);
     assert.equal(aGood.comp.geometry.radius, 500);

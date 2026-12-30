@@ -14,6 +14,7 @@ import { registerMacroRouteAutoFitCommands } from './macro-route-auto-fit-comman
 import { registerMacroRouteBreakSupportCommands } from './macro-route-break-support-commands.js';
 import { registerMacroRouteFlangeCommands } from './macro-route-flange-commands.js';
 import { registerAtomicEngineeringCommands } from './macro-atomic-engineering.js';
+import { registerSmart2dCommands } from './macro-smart-2d.js';
 import { registerCadMacroCommands } from './macro-cad-bridge.js';
 import {
   appendMacroScriptResult,
@@ -36,6 +37,7 @@ function ensureBuiltins() {
   registerEngineeringAttachmentMacros(getCommandHandler.register);
   registerConnectedEngineeringMacros(getCommandHandler.register);
   registerAtomicEngineeringCommands(getCommandHandler.register);
+  registerSmart2dCommands(getCommandHandler.register, getCommandHandler);
   registerCadMacroCommands(getCommandHandler.register, getCommandHandler);
   for (const [alias, target] of Object.entries(MACRO_COMMAND_ALIASES)) {
     const fn = getCommandHandler(target);

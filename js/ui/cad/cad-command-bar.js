@@ -4,7 +4,7 @@ import {COMMON_PALETTE} from '../shared-palette-intents.js';
 import {commands,findCommand,wordHelp} from '../../commands/index.js';
 import {stepBack} from './cad-step-back.js';
 import {pointTowardsCursor} from '../../renderer/cad-draft-chain.js';
-import {isTypedPoint} from '../../../hud/hud-typed-point.js';
+import {isTypedPoint,isTypedStep} from '../../../hud/hud-typed-point.js';
 import {openingTool} from '../tool-opening.js';
 import {submitCommandBarMacro} from './cad-command-macro-dispatch.js';
 import {runDraftingAidCommand} from './cad-drafting-aid-commands.js';
@@ -365,11 +365,14 @@ export class CadCommandBar {
     const hud = this.getHudApi?.();
     if (/^(|C|CLOSE|DONE)$/i.test(raw) && hud?.getState?.()?.pathOwner && hud.getState().draftPoints?.length) return finishNativeAction(hud.finishPath(), ok => ({ ok, mode: 'path-finish' }));
     if (/^(|DONE)$/i.test(raw)&&hud?.getState?.()?.mode==='polyline-draw'&&hud.getState().draftPoints?.length>=2)return finishNativeAction(hud.finishPipeRun(),ok=>({ok,mode:'pipe-run-finish'}));
+    if (/^(|DONE)$/i.test(raw) && hud?.finishGuide && (hud.getState?.()?.mode === 'spline-draw' || hud.getState?.()?.guideType === 'POLYLINE' && hud.getState().mode === 'planar-guide') && hud.getState().draftPoints?.length > 1) return finishNativeAction(hud.finishGuide(), ok => ({ ok, mode: 'guide-finish' }));
     if (!raw) return null;
-    if ((['line-draw','polyline-draw'].includes(hud?.getState?.()?.mode) || hud?.getState?.()?.pathOwner && hud.getState().mode === 'planar-guide') && isTypedPoint(raw)) {
-      return finishNativeAction(hud.submitTypedPoint(raw), res => {
+    const drawing = hud?.getState?.()?.mode;
+    if (['line-draw','polyline-draw','spline-draw','circle-draw','arc-draw','planar-guide'].includes(drawing) && (isTypedPoint(raw) || isTypedStep(raw))) {
+      const typed = hud.submitTypedPoint(raw);
+      if (typed) return finishNativeAction(typed, res => {
         if (res?.ok) { this.lastPoint = { ...res.point }; this.setViewerStatus(`Point accepted (${[res.point.x, res.point.y, res.point.z].map(v => Math.round(v * 100) / 100).join(', ')})`, 'active'); }
-        else if (res?.error) this.setViewerStatus(`Line point not accepted: ${res.error}`, 'error');
+        else if (res?.error) this.setViewerStatus(`Point not accepted: ${res.error}`, 'error');
         return { ok: Boolean(res?.ok), mode: 'hud-line-point', point: res?.point };
       });
     }

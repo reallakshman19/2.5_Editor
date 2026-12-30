@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const orchestrator = fs.readFileSync('hud/hud-orchestrator.js', 'utf8');
+// The orchestrator hands the points of guides to guide-drawing.js.
+const orchestrator = fs.readFileSync('hud/hud-orchestrator.js', 'utf8') + fs.readFileSync('hud/guide-drawing.js', 'utf8');
 const overlay = fs.readFileSync('hud/hud-overlay.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
