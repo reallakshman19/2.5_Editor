@@ -151,7 +151,7 @@ export function modelSubject({engine,components,resolver,change,pick,refresh=()=
  // The lists come from the catalogue; the values stand there before the lists do.
  if(!env.basis){basisCache.model=model;basisCache.key=key;basisCache.PIPING=basisCache.STEEL=null;
   if(steel.length)try{basisCache.STEEL=steelBasis(model,steel);}catch{/* a member without a section still shows its values */}
-  if(piping.length&&resolver)void pipingBasis(model,piping,resolver).then(b=>{if(basisCache.model===model&&basisCache.key===key){basisCache.PIPING=b;refresh();}}).catch(()=>{/* without a catalogue the values are shown without lists */});}
+  if(piping.length&&resolver)void pipingBasis(model,piping,resolver,{listsOnly:true}).then(b=>{if(basisCache.model===model&&basisCache.key===key){basisCache.PIPING=b;refresh();}}).catch(()=>{/* without a catalogue the values are shown without lists */});}
  return {key,parts,any:false,pick,title:shown=>shown.length===1?titleOf(shown[0]):shown.length+' parts',
   groups:p=>groupsOf(p,env).map(g=>({...g,rows:g.rows.map(r=>({...r,at:p,set:r.fixed?null:r.one||r.all}))})),
   async apply(row,input){

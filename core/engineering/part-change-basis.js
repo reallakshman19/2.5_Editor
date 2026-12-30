@@ -13,10 +13,10 @@ import {routeDependencies} from './route-dependencies.js';
 import {isTray,steelSection,steelSections} from '../../data/catalogue/steel-catalogue.js';
 const FAMILIES=['ELBOW','REDUCER','VALVE','FLANGE','GASKET'],number=(a,b)=>Number(a)-Number(b),present=v=>v!==null&&v!==undefined&&v!=='',list=(rows,key,sort)=>[...new Set(rows.map(r=>r[key]).filter(present).map(String))].sort(sort);
 
-export async function pipingBasis(model,parts,resolver){
+export async function pipingBasis(model,parts,resolver,{listsOnly=false}={}){
  const records=createRecordFinder(resolver);await records.prepare(FAMILIES);
- const lines=linesInScope(model,parts,'LINE'),scopes={},networks=new Map();let own=null;
- for(const scope of CHANGE_SCOPES){
+ const lines=linesInScope(model,parts,listsOnly?'PARTS':'LINE'),scopes={},networks=new Map();let own=null;
+ for(const scope of listsOnly?['PARTS']:CHANGE_SCOPES){
   const rows=linesInScope(model,parts,scope);if(!rows.length||scope==='CLASS'&&!rows.some(r=>r.specTemplateId))continue;
   const routeIds=rows.map(r=>r.id),key=JSON.stringify(routeIds);
   let net=networks.get(key);
