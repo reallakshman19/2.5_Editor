@@ -8,8 +8,9 @@ export function pcfProblem(text){
  if(!String(text??'').trim())return {code:'EMPTY',reason:'the file is empty'};
  const blocks=splitPcfBlocks(text),rows=b=>b.lines.map(l=>POSITION.exec(l)).filter(Boolean);
  if(!blocks.some(b=>rows(b).some(m=>numbers(m[1])===3)))return {code:'NOT_A_PCF',reason:'the file has no piping parts with a position, so it is not a PCF'};
- const last=blocks.at(-1),ends=rows(last).filter(m=>/^\s*END-POINT/.test(m[0]));
- if(rows(last).some(m=>numbers(m[1])<3)||TWO_ENDS.has(last.type)&&ends.length<2)return {code:'CUT_OFF',reason:`the file stops in the middle of its last part, ${String(last.type).toLowerCase()} ${blocks.length} of the file`};
+ // A value that cannot be read inside the file is the business of its part. Only the very last line can be cut off.
+ const last=blocks.at(-1),end=POSITION.exec(String(text).trimEnd().split(/\r?\n/).at(-1)),cutLine=end&&end[1].trim().split(/\s+/).filter(Boolean).length<3,ends=rows(last).filter(m=>/^\s*END-POINT/.test(m[0]));
+ if(cutLine||TWO_ENDS.has(last.type)&&ends.length<2)return {code:'CUT_OFF',reason:`the file stops in the middle of its last part, ${String(last.type).toLowerCase()} ${blocks.length} of the file`};
  return null;
 }
 /** The text without its unfinished last part: {text,objects}, or null when no part is left. */

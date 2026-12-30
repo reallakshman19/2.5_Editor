@@ -41,6 +41,7 @@ test('good files open as before',async()=>{
 });
 test('a PCF cut inside a number, or before its second end, is not a whole part',()=>{
  for(const end of ['END-POINT 3000.0 0.0','END-POINT','END-POINT 3000.0 0.0 0.0 100.0000\n'])assert.equal(pcfProblem('UNITS-BORE MM\nPIPE\n    END-POINT 0 0 0 100\n    END-POINT 1 0 0 100\nPIPE\n    '+end)?.code,'CUT_OFF',end);
+ assert.equal(pcfProblem('CROSS\n    END-POINT -150 0 0 100\n    END-POINT 150 0 0 100\n    BRANCH1-POINT 0 bad 0 80\n    SKEY CRBW\n'),null,'a bad value inside a part is not a cut');
  assert.equal(pcfProblem('PIPE\n    END-POINT 0 0 0 100\n    END-POINT 1 0 0 100\nSUPPORT\n    CO-ORDS 5 0 0 0\n'),null);
 });
 test('a UXML without a part does not replace the model; words of the program are put in plain ones',()=>{
