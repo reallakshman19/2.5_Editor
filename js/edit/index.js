@@ -19,3 +19,6 @@ export {openChangeRecord} from './change-record.js';
 export {partsAgree,newFindings} from '../../core/engineering/parts-agree.js';
 export {runSmart2d} from '../../macro/macro-smart-2d-run.js';
 export {planPartChange} from '../../core/engineering/part-change-plan.js';
+export {createPropertyGrid} from '../properties/grid.js';
+export {modelSubject,defaultsSubject,allRoomParts} from '../properties/model-rows.js';
+export {drawSubject,drawingSettings} from '../properties/draw-rows.js';

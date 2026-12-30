@@ -44,8 +44,8 @@ function session(ctx){
  const done=(ok,message,extra={})=>{if(!ok||ok.applied===false)throw Error((ok?.warnings||[]).join('; ')||'Not changed');const warnings=engine.getState().diagnostics?.networkWarnings||[];return {message:message+(warnings.length?' · '+warnings.map(w=>readableMessage(w,engine.getRoutes(),engine.getInlineComponents())).join('; '):''),warnings:[],...extra};};
  return {ctx,engine,model,components,
   async send(type,payload,message,extra){return done(await engine.executeAsync(createCommand(type,payload,{source:'macro-smart-2d'})),message,extra);},
-  async network(command,message){return done(await engine.executeNetwork(command),message);},
-  async prepared(commands,message){return done(await engine.executePrepared(commands),message);},
+  async network(command,message){return done(await engine.executeNetwork({...command,by:'macro-smart-2d'}),message);},
+  async prepared(commands,message){return done(await engine.executePrepared(commands.map(c=>({...c,meta:{...c.meta,source:'macro-smart-2d'}}))),message);},
   resolver(){const r=ctx.getCatalogueResolver?.();if(!r)throw Error('The catalogue is not available here. Run this in the macro terminal of the page');return r;},
   /** The parts behind the names in a line: the id of a part, pipe, line, fitting or guide, or what is picked on the screen. */
   parts(ids,opts={}){

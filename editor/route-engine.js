@@ -102,13 +102,13 @@ export function createRouteEngine(options = {}) {
   function executeNetworkSync(command){
     if(requiresBranchPreview(command.type))throw Error('Apply the prepared '+(command.type==='insertProductionTee'?'tee':command.type==='connectBranch'?'branch':'pipe connection')+' preview');
     requireWritableFitting(command);authority?.beforeCompatibilityMutation();const state=getState(),capture=captureNetworkTransaction(state,command),result=prepareNetworkTransaction(capture);
-    const patch=mergeNetworkTransaction(state,capture,result);store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network'}));return {...result,applied:Boolean(patch.model)};
+    const patch=mergeNetworkTransaction(state,capture,result);store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:command.by||'engineering-network'}));return {...result,applied:Boolean(patch.model)};
   }
   async function prepareAndPublishNetwork(command,{isCurrent=()=>true,directLocal=false}={}){
     const capture=captureNetworkTransaction(getState(),command),prepared=directLocal?prepareNetworkTransaction(capture):await preparation.prepare(capture);
     if(disposed||!isCurrent())return null;
     const patch=mergeNetworkTransaction(getState(),capture,prepared);
-    const next=store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:'engineering-network',...(!patch.model?{skipHistory:true}:{})}));return {...prepared,applied:Boolean(patch.model),...(prepared.branch?{undoRecordId:next.history.undoStack.at(-1)?.id}:{})};
+    const next=store.applyPatch(patch,createCommand('NETWORK_TRANSACTION',command,{source:command.by||'engineering-network',...(!patch.model?{skipHistory:true}:{})}));return {...prepared,applied:Boolean(patch.model),...(prepared.branch?{undoRecordId:next.history.undoStack.at(-1)?.id}:{})};
   }
   async function authoritative(operation,current,fallback){
     if(!authority)return fallback();

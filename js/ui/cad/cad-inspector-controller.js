@@ -65,7 +65,7 @@ export class CadInspectorController {
   }
 
   setContainer(container) {
-    this.cancelOverview();this._sheetSnapshot=null;this.container = container;
+    this.cancelOverview();this._sheetSnapshot=null;this.container = container;this._side=null;
   }
 
   cancelOverview(){if(this._overviewTimer!==null){clearTimeout(this._overviewTimer);this._overviewTimer=null;}this._overviewJob=null;this._overviewHost=null;}
@@ -84,6 +84,7 @@ export class CadInspectorController {
    */
   renderSelection(entities = []) {
     if (!this.container || typeof document === 'undefined') return;
+    if(this.panel)this.container=this.panel.attach(this._side||=this.container);
     const list = Array.isArray(entities) ? entities.filter(Boolean) : (entities ? [entities] : []);
     const doc=this.cadSession?.document;if(!list.length&&!this.selectedEntities.length&&this._overviewJob?.document===doc&&this._overviewJob.current&&this._overviewHost?.isConnected){this.resumeOverview();return;}
     const snapshot={container:this.container,document:doc,revision:doc?.revision,entities:list};
@@ -93,6 +94,7 @@ export class CadInspectorController {
     this.container.innerHTML = '';
     this.container.classList.remove('empty');
 
+    this.panel?.drawing(this.cadSession,list,async(cmd,ids)=>{this._lastError=null;return await this._commitInspectorCommand(cmd,ids,{documentId:this.cadSession.document.id,baseRevision:this.cadSession.document.revision})||this._lastError;});
     // 1. Render Top Export & Actions Toolbar
     const toolbar = this._createToolbar(list);
     this.container.appendChild(toolbar);
@@ -214,14 +216,14 @@ export class CadInspectorController {
   }
 
   _renderSingleEntitySheet(entity) {
-    const sections = formatCadInspectorSections(entity,null,this.cadSession?.document);
+    const sections = this.panel?[]:formatCadInspectorSections(entity,null,this.cadSession?.document);
     if(entity.type==='INSERT')sections.push(this._occurrenceSection([entity]));
     this._renderSectionsTable(sections, entity);
     this._appendDeleteAction([entity]);
   }
 
   _renderMultiEntitySheet(entities) {
-    const sections = formatCadMultiEntitySections(entities, this.cadSession?.document);
+    const sections = this.panel?[]:formatCadMultiEntitySections(entities, this.cadSession?.document);
     if(entities.some(e=>e.type==='INSERT'))sections.push(this._occurrenceSection(entities));
     this._renderSectionsTable(sections, null, entities);
     this._appendDeleteAction(entities);
@@ -265,7 +267,7 @@ export class CadInspectorController {
 
   _showCommandError(err){
     this.emit('debug:trace',{scope:'cad-inspector',event:'COMMAND_ERROR',ok:false,message:err.message});
-    if(this.container&&typeof document!=='undefined'){this.container.querySelector('[data-cad-command-error]')?.remove();const msg=document.createElement('div');msg.setAttribute('data-cad-command-error','');msg.textContent=err.message;this.container.prepend(msg);}
+    this._lastError=err.message;if(!this.panel&&this.container&&typeof document!=='undefined'){this.container.querySelector('[data-cad-command-error]')?.remove();const msg=document.createElement('div');msg.setAttribute('data-cad-command-error','');msg.textContent=err.message;this.container.prepend(msg);}
   }
   async _commitInspectorCommand(cmd, targetIds = [], context={}) {
     if (!cmd || !targetIds.length || !this.cadSession?.hasDocument?.()) return false;

@@ -204,13 +204,15 @@ export function registerDefaultRouteHandlers() {
     const {index,route}=getRouteOrThrow(state,command.payload.routeId),next=copyRouteForProperty(route,command.payload);
     const {id,segmentId,key,value}=command.payload;
     const entity=id?next.engineering?.find(e=>e.id===id):segmentId?next.segments.find(e=>e.id===segmentId):null;
-    if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
+    let onlyOwn=false;if((id||segmentId)&&!entity)throw Error('Engineering entity no longer exists');
     if(entity){const props=entity.properties||={};if(key==='material'&&value!==(props.material??entity.payload?.material??route.spec?.material)){delete props.materialDensityKgM3;if(entity.payload)delete entity.payload.materialDensityKgM3;}
     if(key==='insulation'&&value!==(props.insulation??entity.payload?.insulation??route.spec?.insulation)){delete props.insulationDensityKgM3;if(entity.payload)delete entity.payload.insulationDensityKgM3;}
     if(key==='fluid'&&value!==(props.fluid??entity.payload?.fluid??route.spec?.fluid)){delete props.fluidDensityKgM3;if(entity.payload)delete entity.payload.fluidDensityKgM3;props.fluidDensityKgM3=null;}
     if(command.payload.designerProfileEdit)reviseDesignerProfileField(entity,key,value);
+    // Clearing takes away a value of its own first, so that the one of the catalogue below it is there again.
+    onlyOwn=value===null&&entity.payload?.catalogueRecordId&&Object.hasOwn(props,key)&&Object.hasOwn(entity.payload,key);
     setEngineeringProperty(props,key,value);}else setRouteSpecificationProperty(next,key,value);
-    if(value===null&&entity?.payload){const keys=[key,pressureBasisFor(key)].filter(Boolean);for(const k of keys){delete entity.payload[k];if(entity.payload.custom)delete entity.payload.custom[k];}}
+    if(value===null&&entity?.payload&&!onlyOwn){const keys=[key,pressureBasisFor(key)].filter(Boolean);for(const k of keys){delete entity.payload[k];if(entity.payload.custom)delete entity.payload.custom[k];}}
     return patchStateWithRoute(state,replaceFixedRecords(state.model.routes,[[index,next]]),route.id,command.type);
   });
   registerCommandHandler(CommandTypes.EDIT_INLINE_COMPONENT,(state,command)=>{if(['moveHostedSupport','detachSupport'].includes(command.payload.operation)){const route=state.model.routes.find(r=>r.id===command.payload.routeId),record=route?.engineering?.find(e=>e.id===command.payload.id);const r=editHostedSupport(state.model,command.payload,record?routeAttachmentToComponent(route,record):null);return modelPatch(state,r.routes,r.components,command.payload.targetRouteId||command.payload.routeId,command.type);}if(command.payload.operation==='attachSupport'){const r=rehostInlineSupport(state.model,command.payload);return modelPatch(state,r.routes,r.components,command.payload.routeId,command.type);}const rows=state.model.components||[],i=recordPosition(rows,command.payload.id);if(i<0)throw Error('Component no longer exists');const next=['bindPort','releasePort'].includes(command.payload.operation)?editInlinePort(state.model,rows[i],command.payload):editInlineComponent(rows[i],command.payload);const result=reconcileMovedSupport(rows[i],next,state.model.routes||[]),diagnostics=buildDiagnostics(state,state.selection?.activeRouteId,command.type);if(result.warnings.length)diagnostics.networkWarnings=result.warnings;return {model:{...state.model,components:replaceFixedRecords(rows,[[i,result.component]])},diagnostics};});

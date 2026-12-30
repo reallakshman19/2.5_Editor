@@ -40,7 +40,7 @@ export async function runDesignerCatalogueBrowser(context,address){
   await page.evaluate(()=>window.__viewerShell.fitAll());const click=(await points())[0];await check('right click remains available after drag',async()=>{await page.mouse.click(click.x,click.y,{button:'right'});await menu.waitFor({state:'visible'});await selection(fixture[0]);await menu.getByRole('menuitem',{name:'Properties',exact:true}).click();assert.equal(await menu.count(),0);});
   await page.evaluate(()=>window.__viewerShell.fitAll());const first=(await points())[0];await page.mouse.click(first.x,first.y);await selection(fixture[0]);
   await check('direct property edit is scoped to selected segment and undoable',async()=>{
-   const field=page.getByRole('textbox',{name:'Component Tag / note',exact:true});await field.fill('CAT02-REAL');await page.getByRole('button',{name:'Apply selected properties',exact:true}).click();
+   const field=page.getByRole('textbox',{name:'Component Tag / note',exact:true});await field.fill('CAT02-REAL');await field.press('Enter');
    await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='cat02-A')?.segments[0].properties?.isonote==='CAT02-REAL');
    const proof=await page.evaluate(async()=>{const e=window.__viewerShell.getRouteEngine(),other=e.getRoutes().find(r=>r.id==='cat02-B').segments[0].properties?.isonote;const undo=await e.undoAsync(),value=e.getRoutes().find(r=>r.id==='cat02-A').segments[0].properties?.isonote;return {other:other??null,undo,value:value??null};});
    assert.deepEqual(proof,{other:null,undo:true,value:null});
