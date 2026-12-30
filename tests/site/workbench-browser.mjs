@@ -24,9 +24,9 @@ async function start(job){
 }
 await Promise.all(Array.from({length:3},async()=>{while(queue.length){
  const job=queue.shift(),row={at:JOBS.indexOf(job),name:job.name},began=Date.now();job.at=row.at;results.push(row);let t=null;
- try{t=await start(job);await job.run(t,assert);assert.deepEqual(t.errors,[],'page errors');}catch(e){row.error=String(e.stack||e).split('\n').slice(0,14).join('\n');if(t){await t.shot('failed '+job.name).catch(()=>{});row.said=await t.said().catch(()=>'');}}
+ try{t=await start(job);t.note=text=>{row.note=(row.note?row.note+'\n':'')+text;};await job.run(t,assert);assert.deepEqual(t.errors,[],'page errors');}catch(e){row.error=String(e.stack||e).split('\n').slice(0,14).join('\n');if(t){await t.shot('failed '+job.name).catch(()=>{});row.said=await t.said().catch(()=>'');}}
  finally{await t?.context.close().catch(()=>{});row.ms=Date.now()-began;}
 }}));
 await browser.close();site.close();results.sort((a,b)=>a.at-b.at);
-for(const r of results){console.log((r.error?'not ok - ':'ok - ')+r.name+' ('+r.ms+' ms)');if(r.error)console.log(r.error.replace(/^/gm,'    ')+'\n    the page said '+r.said);}
+for(const r of results){console.log((r.error?'not ok - ':'ok - ')+r.name+' ('+r.ms+' ms)'+(r.note?'\n'+r.note.replace(/^/gm,'    '):''));if(r.error)console.log(r.error.replace(/^/gm,'    ')+'\n    the page said '+r.said);}
 const bad=results.filter(r=>r.error).length;console.log(`${results.length-bad} of ${results.length} passed`);process.exit(bad&&!report?1:0);
