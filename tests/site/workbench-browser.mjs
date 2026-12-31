@@ -10,8 +10,9 @@ import {Hand,open,project} from './hand.mjs';
 import {JOBS as TOOLS} from './workbench-jobs.mjs';
 import {PAGE_JOBS} from './workbench-page-jobs.mjs';
 import {LOOK_JOBS} from './workbench-look-jobs.mjs';
+import {SHEET_JOBS} from './workbench-sheet-jobs.mjs';
 import {look} from './look.mjs';
-const JOBS=[...TOOLS,...PAGE_JOBS,...LOOK_JOBS],looks=[];
+const JOBS=[...TOOLS,...PAGE_JOBS,...LOOK_JOBS,...SHEET_JOBS],looks=[];
 const after=name=>{const i=process.argv.indexOf(name);return i<0?null:process.argv[i+1];},only=after('--only')?.split(','),shots=option('--shots','reports/workbench'),report=process.argv.includes('--report');
 const site=await serve(option('--site','_site')),browser=await openBrowser(),queue=JOBS.filter(j=>!only||only.some(o=>j.name.includes(o))),results=[];mkdirSync(shots,{recursive:true});
 

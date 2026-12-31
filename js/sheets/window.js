@@ -15,7 +15,7 @@ import {titleBlockFrom} from './title-block-file.js';
 import {openStyles} from './styles-window.js';
 import {sheetStyle} from './window-style.js';
 const plain=name=>String(name||'drawing').replace(/\.[a-z0-9]{2,9}$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').trim()||'drawing',SIDES=['nw','n','ne','e','se','s','sw','w'];
-const PICTURES=new Set(['copy','trash']),own=v=>v===null||v===undefined||v===''?'':String(Math.round(v*100)/100);
+const PICTURES=new Set(['copy','trash']),tidy=v=>v===null||v===undefined||v===''?'':String(Math.round(v*100)/100);
 export function openSheets({cad,status=()=>{}}){
  sheetStyle();const session=cad.session||cad.cadSession,doc=session.document,picture=drawingPicture(doc);let setup=doc.setup??null,at=null,view=null,busy=false;
  if(!sheetsOf(setup).length)({setup,id:at}=addSheet(setup,picture));else at=sheetsOf(setup)[0].id;view=sheetOf(setup,at).views[0]?.id??null;const started=setup;
@@ -63,8 +63,8 @@ export function openSheets({cad,status=()=>{}}){
  function panel(){
   const had=document.activeElement?.dataset?.key;side.replaceChildren();const s=sheet();if(!s){side.append(el('p','This drawing has no sheet. Add one with + in the list.'));return;}const v=shown();
   const group=name=>{const g=el('fieldset');g.append(el('legend',name));side.append(g);return g;},row=(g,label,input,key)=>{const w=el('label');w.append(el('span',label),input);input.dataset.key=key;input.setAttribute('aria-label',label);g.append(w);return input;};
-  const text=(g,label,key,value,set,more={})=>{const i=el('input');i.type='text';i.autocomplete='off';i.value=value;Object.assign(i,more);i.onchange=()=>{try{set(i.value.trim());say();}catch(e){say(e.message,true);i.value=value;}};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}};return row(g,label,i,key);};
-  const number=(g,label,key,value,set,lo=-1e4)=>text(g,label,key,own(value),t=>{const n=Number(t.replace(',','.'));if(t===''||!Number.isFinite(n)||n<lo)throw Error('Enter a number'+(lo>0?' of '+lo+' or more':'')+' for: '+label);set(n);},{inputMode:'decimal'});
+  const text=(g,label,key,value,set,more={})=>{const i=el('input');i.type='text';i.autocomplete='off';i.value=value;i.placeholder='–';Object.assign(i,more);i.onchange=()=>{try{set(i.value.trim());say();}catch(e){say(e.message,true);i.value=value;}};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}};return row(g,label,i,key);};
+  const number=(g,label,key,value,set,lo=-1e4)=>text(g,label,key,tidy(value),t=>{const n=Number(t.replace(',','.'));if(t===''||!Number.isFinite(n)||n<lo)throw Error('Enter a number'+(lo>0?' of '+lo+' or more':'')+' for: '+label);set(n);},{inputMode:'decimal'});
   const pick=(g,label,key,options,value,set)=>{const i=el('select');for(const [o,t] of options){const p=el('option',t);p.value=o;i.append(p);}i.value=value;i.onchange=()=>set(i.value);return row(g,label,i,key);};
   const tick=(g,label,key,on,set)=>{const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>set(i.checked);const r=row(g,label,i,key);r.parentNode.classList.add('is-tick');return r;};
   const a=group('Sheet');text(a,'Name','name',s.name,t=>put(changeSheet(setup,at,{name:t||s.name})));
@@ -82,7 +82,7 @@ export function openSheets({cad,status=()=>{}}){
   if(had)side.querySelector(`[data-key="${had}"]`)?.focus({preventScroll:true});
  }
  /** A scale that is not in the list. */
- function other(){const i=side.querySelector('[data-key=scale]'),t=el('input');t.type='text';t.dataset.key='scale';t.placeholder='1:30';t.setAttribute('aria-label','Scale');i.replaceWith(t);t.focus();t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();t.blur();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();t.value='';t.blur();}};t.onblur=()=>{const n=readScale(t.value),v=shown();if(t.value.trim()&&!n)say('Enter a scale such as 1:30',true);if(n&&v)patch(scaledView(v,n,picture.mm));else panel();};}
+ function other(){const i=side.querySelector('[data-key=scale]'),t=el('input');t.type='text';t.dataset.key='scale';t.placeholder='1:30';t.setAttribute('aria-label','Scale');i.replaceWith(t);t.focus();t.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();t.blur();}};t.onblur=()=>{const n=readScale(t.value),v=shown();if(t.value.trim()&&!n)say('Enter a scale such as 1:30',true);if(n&&v)patch(scaledView(v,n,picture.mm));else panel();};}
  file.onchange=async()=>{const [f]=file.files;if(!f)return;say('Reading '+f.name+'…');
   try{const {CadDocumentSession}=await import('../ui/cad/cad-document-session.js'),s=new CadDocumentSession();s.loadDxf(new Uint8Array(await f.arrayBuffer()),f.name);const {w,h}=sheetSize(sheet()),{block,notes}=titleBlockFrom(s.document,f.name,{w,h});put(setTitleBlock(setup,sheet(),block));say([block.name+' is the title block of every '+sheet().size+' sheet now',...notes].join('. '));}
   catch(e){say(e.message,true);}};
@@ -101,8 +101,11 @@ export function openSheets({cad,status=()=>{}}){
   }catch(e){say('The PDF could not be made: '+e.message,true);}finally{busy=false;rows();}
  }
  function close(){watch?.disconnect();if(d.open)d.close();}
+ let asked=false;
  /** Closing without Done asks once when something was arranged. */
- function leave(){if(sameSetup(setup,started)||busy)return close();say('Keep these sheets with the drawing?');const yes=button('Keep them',()=>void keep().then(ok=>ok&&close()),foot,'is-main'),no=button('Leave as before',close);for(const b of [pdf,print,done])b.hidden=true;yes.focus();x.onclick=close;no.dataset.leave='';}
+ function leave(){if(asked||busy||sameSetup(setup,started)||sameSetup(cleanSetup(setup),cleanSetup(doc.setup)))return close();asked=true;say('Keep these sheets with the drawing?');const yes=button('Keep them',()=>void keep().then(ok=>ok&&close()),foot,'is-main');button('Leave as before',close);for(const b of [pdf,print,done])b.hidden=true;yes.focus();}
+ /** Escape in the field of another scale only leaves that field. */
+ const own=()=>ownWorkspaceDialog(d,why=>{if(why!=='escape')return close();if(document.activeElement?.matches?.('input[data-key=scale]')){panel();return own();}leave();});
  x.onclick=leave;d.addEventListener('cancel',e=>{e.preventDefault();leave();});d.onclose=()=>d.remove();for(const n of ['keydown','wheel'])d.addEventListener(n,e=>e.stopPropagation());
- document.body.append(d);ownWorkspaceDialog(d,close);d.showModal();const watch=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;watch?.observe(stage);rows();panel();show();return d;
+ document.body.append(d);own();d.showModal();const watch=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;watch?.observe(stage);rows();panel();show();return d;
 }

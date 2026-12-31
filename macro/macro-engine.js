@@ -24,7 +24,7 @@ import {
   normalizeMacroScriptError,
   stripMacroComments,
 } from './macro-script-report.js';
-import { inTurn, isRepeatWord, macroScriptEntries } from './macro-repeat.js';
+import { inTurn, macroScriptEntries } from './macro-repeat.js';
 import { createMacroScriptLintReport } from './macro-script-lint.js';
 
 let _bootstrapped = false;
@@ -46,6 +46,8 @@ function ensureBuiltins() {
       getCommandHandler.register(alias, (args, ctx) => (getCommandHandler(target) || fn)(args, ctx));
     }
   }
+  // The runners write repeats out before a line gets here, so these two only come alone.
+  for (const word of ['REPEAT', 'END_REPEAT']) getCommandHandler.register(word, () => { throw new Error(`${word} belongs in a macro of several lines, with END_REPEAT after the lines to repeat`); });
   _bootstrapped = true;
 }
 
@@ -94,7 +96,7 @@ export function executeMacro(line, context) {
   if (!tokens.length) return null;
   const cmd = tokens[0].toUpperCase();
   const handler = getCommandHandler(cmd);
-  if (!handler) throw new Error(isRepeatWord(cmd) ? `${cmd} belongs in a macro of several lines, with END_REPEAT after the lines to repeat` : `Unknown command: ${cmd}`);
+  if (!handler) throw new Error(`Unknown command: ${cmd}`);
   const args = tokens.slice(1).map((t) => pickedNames(t, context));
   requirePositiveDimensions(cmd, args);
   return handler(args, context || {});
