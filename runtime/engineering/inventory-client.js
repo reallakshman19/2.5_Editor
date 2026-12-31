@@ -47,7 +47,7 @@ export class EngineeringInventoryClient{
    // interaction. Slice by routes so editing can continue.
    const inv=this.createLocal();
    for(let i=0;i<snapshot.routes.length;i++){if(this.closed)throw Error('Inventory closed');if(signal?.aborted)throw new DOMException('Inventory export cancelled','AbortError');inv.updateRoute(snapshot.routes[i]);if(i%16===15)await new Promise(r=>setTimeout(r,0));}
-   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=occurrenceCsv?await encodeOccurrenceCsv(inv.occurrences(),{chunkRows,signal,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):await inv.result({includeOccurrences,buying,yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
+   inv.updateInline(snapshot.components);inv.updateConnections?.(snapshot.connections);const result=occurrenceCsv?await encodeOccurrenceCsv(inv.occurrences(),{chunkRows,signal,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):await inv.result({includeOccurrences,buying:buying?(await import('../../core/engineering/buying-list.js')).buyingList:null,yieldControl:()=>new Promise(r=>setTimeout(r,0))});return {...result,source:'local fallback',warning:e.message};
   }
  }
  dispatch(message,signal){

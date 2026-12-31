@@ -8,7 +8,6 @@ import {componentQuantities,QUANTITY_FIELDS} from './engineering-quantities.js';
 import {streamRouteComponents} from './inventory-projection.js';
 import {isSteelComponent,steelSchedule} from './steel-schedule.js';
 import {STEEL_MEMBER} from './steel-member.js';
-import {buyingList} from './buying-list.js';
 import {routeAppendChange} from './route-append-change.js';
 import {localRouteChange} from './route-dependencies.js';
 import {applyRouteRecordDelta} from './route-record-delta.js';
@@ -60,7 +59,7 @@ export class EngineeringInventory{
  *occurrences(){for(const source of this.occurrenceSources())yield* source.rows();}
  *steelComponents(){for(const r of this.routes.values())if(r.segments.some(s=>s.kind===STEEL_MEMBER))for(const c of streamRouteComponents(r))if(isSteelComponent(c))yield c;yield* this.inlineComponents.filter(isSteelComponent);}
  *components(){for(const route of this.routes.values())yield* streamRouteComponents(route);yield* this.inlineComponents;}
- result({includeOccurrences=false,buying=false}={}){
+ result({includeOccurrences=false,buying=null}={}){
   // Preserve the existing nominal summary contract while exposing a second,
   // non-overlapping physical breakdown for engineering MTO and CSV.
   const nominal=new Map();for(const r of this.buckets.values()){
@@ -74,6 +73,6 @@ export class EngineeringInventory{
   const supports=[...this.supportGroups.values()].flatMap(group=>[...group.values()]);
   const occurrenceRows=includeOccurrences?[...this.occurrences()]:undefined;
   const steel=steelSchedule(this.steelComponents()),trays=steelSchedule(this.steelComponents(),{trays:true});
-  return {rows,physicalRows,quantities,supports,...(steel?{steel}:{}),...(trays?{trays}:{}),...(buying?{buying:buyingList(this.components())}:{}),...(includeOccurrences?{occurrenceRows}:{}),work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
+  return {rows,physicalRows,quantities,supports,...(steel?{steel}:{}),...(trays?{trays}:{}),...(buying?{buying:buying(this.components())}:{}),...(includeOccurrences?{occurrenceRows}:{}),work:{...this.work},componentCount:rows.reduce((n,r)=>n+r.count,0),pipeLengthMm:rows.reduce((n,r)=>n+r.lengthMm,0),unresolved:rows.reduce((n,r)=>n+r.unresolved,0)};
  }
 }
