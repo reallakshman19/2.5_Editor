@@ -19,3 +19,6 @@ export {openChangeRecord} from './change-record.js';
 export {partsAgree,newFindings} from '../../core/engineering/parts-agree.js';
 export {runSmart2d} from '../../macro/macro-smart-2d-run.js';
 export {planPartChange} from '../../core/engineering/part-change-plan.js';
+export {openDamagedFileDialog} from './damaged-file-dialog.js';
+export {showRecoveryOffer} from './recovery-offer.js';
+export {offerReadablePart,plainReason,projectFault,refuseDamagedDrawing,refuseDamagedPcf,refuseEmptyModel} from './damaged-file.js';

@@ -65,24 +65,27 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
   await expect(page.locator('.cad-inline-text-prompt')).toHaveCount(0);
 
   // Verify Inspector shows clean isolated rows & formatted DXF attribute preserved
-  const savedMtext = await page.evaluate((id) => window.__cadSession.getEntity(id)?.attributes?.text, mtPt.id);
-  expect(savedMtext).toContain('\\fTahoma|b1|i0;');
-  expect(savedMtext).toContain('BOP. EL +108500 (NEW)');
+  // The edit is stored in the background, so the text is read until it is there.
+  const textOf = (id) => page.evaluate((id) => window.__cadSession.getEntity(id)?.attributes?.text, id);
+  await expect.poll(() => textOf(mtPt.id)).toContain('\\fTahoma|b1|i0;');
+  expect(await textOf(mtPt.id)).toContain('BOP. EL +108500 (NEW)');
   await page.evaluate((id) => {
     window.__cadSession.selectionManager.select([id]);
     window.__cadCoordinator.inspectorController.renderSelection([window.__cadSession.getEntity(id)]);
   }, mtPt.id);
+  // At this width the inspector starts closed.
+  await page.click('#hifi-inspector-toggle');
   await expect(page.locator('#hifi-viewer-inspector')).toContainText('Text Content');
   await expect(page.locator('#hifi-viewer-inspector [data-field="text"], #hifi-viewer-inspector input').first()).toBeVisible();
   await expect(page.locator('#hifi-viewer-inspector')).toContainText('Font Family');
+  await page.click('#hifi-inspector-toggle');
 
   // Double-click again -> test Strip Formatting chip
   await page.mouse.dblclick(mtPt.x + 12, mtPt.y);
   await expect(dataBox).toBeVisible();
   await page.locator('.cad-inline-font-bar [data-role="strip-format"]').click();
   await page.keyboard.press('Enter');
-  const strippedMtext = await page.evaluate((id) => window.__cadSession.getEntity(id)?.attributes?.text, mtPt.id);
-  expect(strippedMtext).toBe('BOP. EL +108500 (NEW)');
+  await expect.poll(() => textOf(mtPt.id)).toBe('BOP. EL +108500 (NEW)');
 
   // 1b. Strip -> Bold -> Apply must NOT re-inject stripped codes; Raw \T/\Q edit -> toggle off -> Apply must persist (P2a & P2b)
   await page.evaluate(() => {
@@ -101,7 +104,8 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
   await page.locator('.cad-inline-font-bar [data-role="strip-format"]').click();
   await page.locator('.cad-inline-font-bar [data-role="toggle-bold"]').click();
   await page.keyboard.press('Enter');
-  const p2aSaved = await page.evaluate((id) => window.__cadSession.getEntity(id)?.attributes?.text, stripPt.id);
+  await expect.poll(() => textOf(stripPt.id)).toContain('|b1|');
+  const p2aSaved = await textOf(stripPt.id);
   expect(p2aSaved).toContain('|b1|');
   expect(p2aSaved).not.toContain('\\T2.5');
   expect(p2aSaved).not.toContain('\\Q15');
@@ -115,7 +119,8 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
   await page.locator('.cad-inline-font-bar [data-role="raw-toggle"]').click();
   await expect(dataBox).toHaveValue('RAW_KEEP');
   await page.keyboard.press('Enter');
-  const p2bSaved = await page.evaluate((id) => window.__cadSession.getEntity(id)?.attributes?.text, stripPt.id);
+  await expect.poll(() => textOf(stripPt.id)).toContain('RAW_KEEP');
+  const p2bSaved = await textOf(stripPt.id);
   expect(p2bSaved).toContain('\\T4.0;');
   expect(p2bSaved).toContain('\\Q20;');
 
@@ -129,7 +134,7 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
 
   // BM1 open & focused button + active CAD selection -> Esc hides BM1 while preserving CAD selection
   await page.evaluate((id) => window.__cadSession.selectionManager.select([id]), mtPt.id);
-  await page.locator('#hifi-viewer-toolbar button:has-text("BM1")').click();
+  await page.evaluate(() => document.getElementById('hifi-btn-bm1-dashboard').click());
   await expect(page.locator('.hifi-bm1-dashboard-panel')).toBeVisible();
   await page.locator('.hifi-bm1-dashboard-panel [data-bm1-action]').first().focus();
   await page.keyboard.press('Escape');
@@ -195,7 +200,8 @@ test('Browser E2E: MTEXT Font/Data Isolation, Unified Escape Priority + 2-Step T
   await page.locator('.hud-overlay [data-action="seg-replaceMode"][data-val="Archive"]').click();
   await page.locator('.hud-overlay [data-action="cad-ocr-apply"]').click();
   await expect.poll(()=>page.evaluate(()=>window.__cadSession.document.entities.some(e=>e.type==='ELLIPSE')), { timeout: 30000 }).toBe(true);
-  expect(await page.evaluate(() => { window.__cadCoordinator.undo(); return window.__cadSession.document.entities.length; })).toBe(101);
+  await page.evaluate(() => { window.__cadCoordinator.undo(); });
+  await expect.poll(() => page.evaluate(() => window.__cadSession.document.entities.length), { timeout: 30000 }).toBe(101);
 
   // 3b. Optional local benchmark P132-valve-isometric-sheet-space.dxf when present
   const p132Path = process.env.OCR_BENCHMARK_DXF || 'C:\\Users\\reall\\Downloads\\P132-valve-isometric-sheet-space.dxf';

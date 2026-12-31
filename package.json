@@ -55,6 +55,7 @@
     "test:dxf-visual": "npx playwright test --config tests/playwright.fid07.config.js",
     "test:dxf-all": "npm run test:dxf-fidelity && npm run test:dxf-visual",
     "wave0:dxf": "node tools/wave0-dxf-safety-gate.mjs",
+    "test:node": "node tools/run-node-tests.mjs",
     "test:steel": "node --test tests/steel-catalogue.test.mjs tests/steel-member.test.mjs tests/steel-from-drawing.test.mjs tests/steel-frame-edit.test.mjs tests/steel-schedule.test.mjs tests/steel-uxml.test.mjs tests/steel-end-cuts.test.mjs tests/steel-ifc.test.mjs tests/steel-analysis.test.mjs tests/steel-change.test.mjs",
     "test:plant": "node --test tests/cad-f01-pcf-held-source.test.mjs tests/cad-f02-replacement-provenance.test.mjs tests/cad-f04-quantity-authority.test.mjs tests/cad-f06-mto-structural-source.test.mjs tests/commands.test.mjs tests/rvm-export.test.mjs tests/dwf-export.test.mjs tests/cable-tray.test.mjs tests/overlays.test.mjs tests/shown-corners.test.mjs tests/draft-outline.test.mjs tests/open-elbow.test.mjs tests/dxf-corners.test.mjs tests/auto-tee.test.mjs tests/dxf-steel.test.mjs tests/line-number.test.mjs tests/part-change.test.mjs tests/parts-agree.test.mjs tests/delete-parts.test.mjs tests/change-panel-parts.test.mjs tests/place-on-pipe.test.mjs tests/last-options.test.mjs && npm run test:designer -- --mixed 60",
     "test:designer": "node tests/designer/stress.mjs",

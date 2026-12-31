@@ -1,3 +1,4 @@
+import {impossibleRowHold} from '../../core/engineering/catalogue-doubts.js';
 // Map only named, source-backed values. Nominal identifiers are not physical OD.
 const str=v=>v===undefined||v===null?'':String(v);
 const numeric=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
@@ -94,6 +95,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='FLANGE'&&row.placementHold?.code==='WN_LENGTH_STUD_COLUMN_CONFLICT'){
   r.length=null;r.flangeHubLengthMm=null;r.placementHold=row.placementHold;
  }
+ const hold=impossibleRowHold(r.id);if(hold)r.placementHold=hold;
  r.fieldSources={};
  if(r.materialGrade)r.fieldSources.materialGrade={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:rawGrade?.sourceColumn??(row.materialGrade!=null?'materialGrade':'grade'),sourceValue:r.materialGrade,basis:'SOURCE_MATERIAL_GRADE'};
  for(const [field,keys] of Object.entries(fields)){

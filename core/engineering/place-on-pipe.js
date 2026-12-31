@@ -3,7 +3,7 @@
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {routeAttachmentToComponent} from '../../editor/route-engine-utils.js';
 import {familyForComponent} from '../../data/catalogue/source-pin.js';
-import {catalogueOccurrencePayload} from './catalogue-authoring.js';
+import {catalogueMass,catalogueOccurrencePayload} from './catalogue-authoring.js';
 import {matingCatalogueRows} from './catalogue-assembly-plan.js';
 import {insertFlangedAssembly} from './catalogue-assembly-insertion.js';
 import {endFittingLength,endFittingPayload} from './end-fitting-catalogue.js';
@@ -93,8 +93,8 @@ export function placeChoices(kind,options,host,{resolver,finder}){
   const branch=choose('branch',branches.map(b=>[b,'Branch DN '+b]),options.branch),side=choose('side',[['MOUSE','Towards the mouse'],['UP','Up'],['DOWN','Down']]);
   const found=finder.find('TEE',{subtype:branch===size?'EQUAL':'REDUCING',size,branchSize:branch,schedule,endType:'BW'});if(!found.row)return stop('No tee DN '+size+' x '+branch+' Sch '+schedule+': '+found.reason+'.');
   const row=finder.mate(found.row,{schedule}),run=finder.pipe(size,schedule),out=finder.pipe(branch,schedule);
-  // Its branch is still open, so it is not yet the catalogue item itself, only a tee with these sizes.
-  return done({component:'TEE',subtype:row.subtype,size,branchSize:branch,schedule,endType:'BW',length:row.length,branchLength:row.branchCenterToEnd,branchCenterToEnd:row.branchCenterToEnd,odMm:run?.odMm??row.odMm,wallThicknessMm:run?.wallThicknessMm,branchOdMm:out?.odMm??row.branchOdMm,branchWallThicknessMm:out?.wallThicknessMm},row.length,'Tee DN '+size+' x '+branch,{side});
+  // Its branch is still open, so it is not yet the catalogue item itself, only a tee with these sizes and that weight.
+  return done({component:'TEE',...catalogueMass(row),subtype:row.subtype,size,branchSize:branch,schedule,endType:'BW',length:row.length,branchLength:row.branchCenterToEnd,branchCenterToEnd:row.branchCenterToEnd,odMm:run?.odMm??row.odMm,wallThicknessMm:run?.wallThicknessMm,branchOdMm:out?.odMm??row.branchOdMm,branchWallThicknessMm:out?.wallThicknessMm},row.length,'Tee DN '+size+' x '+branch,{side});
  }
  if(kind==='REDUCER'){
   const type=choose('type',[['CONCENTRIC','Concentric'],['ECCENTRIC','Eccentric']]),size=sizes(),schedule=schedules(size);if(!size)return needs('size');if(!schedule)return needs('schedule');

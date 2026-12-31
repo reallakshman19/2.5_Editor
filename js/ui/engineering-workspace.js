@@ -1,3 +1,4 @@
+import {noteRecovery,settleRecovery} from './recovery-marks.js';
 import {attachExportReview} from './engineering-export-review.js';
 import {hasUnsavedEngineeringRecovery} from './engineering-recovery-dirty.js';
 import {ownWorkspaceDialog,workspaceOverlays,activeWorkspace} from './workspace-overlay-lifecycle.js';
@@ -52,7 +53,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
  const client=new EngineeringProjectClient({deferWrites:true,scheduler,settings:runtimeSettings,onStatus:s=>{
   label.textContent=s.state==='saved'?(s.recoveryWarning?'Recovery copy saved r':'Recovery saved r')+s.revision+(s.referenceOmitted?' · large GLB omitted':''):s.state==='pending'?'Recovery saving…':'Recovery unavailable — use Save project';
   label.title=[s.recoveryWarning,s.referenceOmitted,s.message].filter(Boolean).join(' ')||'Local recovery contains authored engineering routes, fittings and supports';
-  syncRelink();
+  if(s.state==='saved')noteRecovery('model',client.projectId,client.name,isModelDirty());syncRelink();
  }});
  filedName=client.name;
  const listeners=[];
@@ -106,12 +107,12 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
  const restore=async({project,warnings=[],recovery,takeUxmlSourceOwnership=false,takeFreshUxmlModelOwnership=false,restoreMeta=null,sourceCurrent},resume=false)=>{
   const current=sourceCurrent||onSourceIntent?.()||(()=>true);
   if(closed||!current())return false;
-  if(isModelDirty()&&!await mayCloseWork({name:client.name,save:()=>saveModel({saveProject,serializeProject,markFiled,projectName:()=>client.name},status)}))return false;if(closed||!current())return false;
+  if(isModelDirty()&&!await mayCloseWork({discard:()=>settleRecovery(client.projectId),name:client.name,save:()=>saveModel({saveProject,serializeProject,markFiled,projectName:()=>client.name},status)}))return false;if(closed||!current())return false;
   const fromDrawing=isCadActive();if(!switchPiping(current)||!current())return false;
   const restoring=++epoch;
   if(resume&&recovery)client.resume({project,recovery});else client.fork(project.name,recovery,workspaceName(project.workspace));
   engine.replaceProject(project,{takeUxmlSourceOwnership,takeFreshUxmlModelOwnership:takeFreshUxmlModelOwnership&&!resume});
-  opened=engine.getState();filed=opened.model;filedWorkspace=client.workspace;filedName=client.name;forgetFile('model');
+  opened=engine.getState();filed=recovery?null:opened.model;filedWorkspace=client.workspace;filedName=client.name;forgetFile('model');if(recovery&&!resume)settleRecovery(recovery.projectId);
   client.sync(engine.getState());
   syncRelink();
   const notes=[...warnings];
@@ -124,7 +125,7 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
  };
  on(piping,'click',()=>{if(switchPiping()){onChange?.();onPipingPlanView?.();status('Smart 2D Model — Plan view; plan input creates engineering pipes','ok');}});
  const serializeProject=async()=>{const state=engine.getState(),name=client.name,workspace=client.workspace;return {text:await client.serialize(state),model:state.model,name,workspace};};
- const markFiled=saved=>{filed=saved.model;filedName=saved.name;filedWorkspace=saved.workspace;client.retry();onChange?.();};
+ const markFiled=saved=>{filed=saved.model;filedName=saved.name;filedWorkspace=saved.workspace;noteRecovery('model',client.projectId,client.name,isModelDirty());client.retry();onChange?.();};
  const saveProject=async()=>{try{const saved=await serializeProject();if(closed)return false;download(saved.text,projectFileName(saved.name));markFiled(saved);return true;}catch(e){status(e.message,'error');return false;}};
  const renameProject=value=>{
   const name=String(value??'').trim();
@@ -137,13 +138,14 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
  const openProject=async f=>{
   const id=++epoch,current=onSourceIntent?.()||(()=>true),valid=()=>!closed&&id===epoch&&current();
   try{
+   if(!f.size)throw Error('the file is empty');
    if(await isIndexedProject(f)){if(valid())await showIndexed(f,valid);return false;}
    const dxf=/\.dxf$/i.test(f.name),cap=runtimeSettings?.get().legacyProjectMaxMiB??64;
    if(!dxf&&f.size>cap*1024*1024)throw Error('This resident project exceeds the '+cap+' MiB file limit. Open an indexed copy or adjust the resident project limit in Runtime settings.');
    const text=await f.text();if(!valid())return false;
    const result=dxf?readEngineeringDxfProject(text):await client.parse(text,{allowFallback:f.size<=8*1024*1024});
    if(valid()){if(result.project)return await restore({...result,sourceCurrent:current});status(result.warnings.join('; '),'active');}
-  }catch(e){if(valid())status(e.message,'error');}return false;
+  }catch(e){const {projectFault}=await import('../edit/index.js');if(valid())status(projectFault(e,f.name),'error');}return false;
  };
  on(file,'change',()=>{const f=file.files?.[0];file.value='';if(f)void openProject(f);});
  let retireRecovery;
@@ -159,10 +161,10 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
   try{
    const rows=await client.list();if(!isCurrent())return;
    if(!rows.length){try{if(onRecoverNative)return await onRecoverNative(isCurrent);status('No locally saved engineering recovery projects','idle');}finally{retire();}return;}
-   const dialog=document.createElement('dialog'),heading=document.createElement('h3');dialog.className='engineering-dialog engineering-dialog--compact';heading.textContent='Recover authored piping project';dialog.append(heading);
+   const dialog=document.createElement('dialog'),heading=document.createElement('h3');dialog.className='engineering-dialog engineering-dialog--compact';heading.textContent='Recover authored piping project';const hint=document.createElement('p');hint.textContent='Restore copy opens the work as a new project. Resume recovery goes on in the same one. Save it to a file afterwards.';dialog.append(heading,hint);
    const select=document.createElement('select');
-   for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+' · '+new Date(r.updatedAt).toLocaleString()+' · r'+r.revision+(r.recoveryLineage?' · recovered copy':'');select.append(o);}
-   const load=document.createElement('button'),resume=document.createElement('button'),cancel=document.createElement('button');load.textContent='Restore copy';resume.textContent='Resume recovery';cancel.textContent='Cancel';dialog.append(select,load,resume,cancel);if(onRecoverNative){const native=document.createElement('button');native.textContent='Recover DXF';native.onclick=()=>{dialog.close();void onRecoverNative();};dialog.append(native);}
+   for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+' · '+new Date(r.updatedAt).toLocaleString()+' · change '+r.revision+(r.recoveryLineage?' · recovered copy':'');select.append(o);}
+   const load=document.createElement('button'),resume=document.createElement('button'),cancel=document.createElement('button');load.textContent='Restore copy';resume.textContent='Resume recovery';cancel.textContent='Cancel';const row=document.createElement('div');row.className='unsaved-work-actions';select.setAttribute('aria-label','Recovery copy');row.append(load,resume,cancel);dialog.append(select,row);if(onRecoverNative){const native=document.createElement('button');native.textContent='Recover DXF';native.onclick=()=>{dialog.close();void onRecoverNative();};row.append(native);}
    modal=dialog;
    document.body.append(dialog);dialog.addEventListener('close',()=>{retire();dialog.remove();},{once:true});cancel.onclick=retire;
    const recoverSelected=async shouldResume=>{
@@ -228,5 +230,5 @@ export function attachEngineeringWorkspace({engine,activate,isCadActive,subscrib
  const unsubscribe=engine.subscribe(state=>{if(state.model.routes?.length||state.model.components?.length||state.model.guides?.length||state.model.reference||state.model.projectDefaults||state.model.propertySchema||state.model.materials||active||client.latest)client.sync(state);onChange?.();});
  return {projectName:()=>client.name,renameProject,saveProject,serializeProject,markFiled,openProject,newProject:()=>restore({project:createProject(blank,'New model',client.workspace)}),workspace:()=>client.workspace||DEFAULT_WORKSPACE,
   // The model is left alone: only the project's own setting and its recovery copy change.
-  setWorkspace(id){const next=workspaceName(id);if(next===client.workspace)return;client.workspace=next;if(client.latest)client.sync(engine.getState());onChange?.();},isModelDirty,hasUnsavedRecovery:()=>!closed&&(hasUnsavedEngineeringRecovery(engine.getState(),client.saved,opened)||client.name!==filedName&&client.name!==client.saved?.name),restoreProject:restore,encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,client.workspace?{...state,workspace:client.workspace}:state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),export:exportNative,dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();releaseSettings?.();settings.remove();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
+  setWorkspace(id){const next=workspaceName(id);if(next===client.workspace)return;client.workspace=next;if(client.latest)client.sync(engine.getState());onChange?.();},isModelDirty,hasUnsavedRecovery:()=>!closed&&(hasUnsavedEngineeringRecovery(engine.getState(),client.saved,opened)||client.name!==filedName&&client.name!==client.saved?.name),restoreProject:restore,openRecovery:async id=>restore(await client.load(id),true),encodeGlbProject:(buffer,state)=>client.embedGlb(buffer,client.workspace?{...state,workspace:client.workspace}:state),readGlbProject:buffer=>client.readGlb(buffer),isPiping:()=>active&&!isCadActive(),export:exportNative,dispose(){closed=true;epoch++;unsubscribe();listeners.forEach(fn=>fn());disposeProjectDefaults();disposePropertySchema();disposeMaterials();releaseSettings?.();settings.remove();disposeSettings();disposeInventory();disposeDiagnostics();client.dispose();}};
 }

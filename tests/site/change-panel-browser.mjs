@@ -36,6 +36,8 @@ async function steps({page,context,errors},three,theme){
  await me.key('Control+z');await me.until(()=>me.model(),m=>assert.ok(same(m,start)),'undo');done(name+': bottom of pipe, answers for support and reducer, one undo step');
 
  // Match: click the thin branch, take its values over; the reducers are added.
+ // The inspector opened with the line and lies over the branch.
+ const inspector=page.locator('#hifi-inspector-shell:not(.collapsed) #hifi-inspector-toggle');if(!three&&await inspector.count())await me.press(inspector,'close the inspector');
  await me.key('Escape');await me.click(await at([20000,4250,4500]));await button('Match');await me.until(()=>me.status(),t=>assert.match(t,/Click the part to copy/),'what to do');
  // From above, a beam covers the branch in 3D: the click finds steel, which has nothing for a pipe.
  if(three){await me.click(await at([12000,5700,8000]));await me.until(()=>me.status(),t=>assert.match(t,/That is steel, and the picked parts are pipes/),'the wrong kind is named');await me.key('Escape');await me.key('Escape');await me.click(await at([18000,7300,8000]));await button('Match');await me.click(await at([20000,5333.3,8000]));await listed(/31.1 → 25.1 kg\/m/);}

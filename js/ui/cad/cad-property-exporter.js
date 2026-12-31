@@ -1,3 +1,4 @@
+import { dimensionLabel } from '../../../geometry/cad/dimension-measure.js';
 import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
 import {sectionPropertyReport} from '../../../core/geometry/cad-section-properties.js';
 import {collectOccurrences,occurrenceIdentity} from '../../../formats/dxf/render/dxf-occurrence.js';
@@ -85,7 +86,7 @@ export function buildEntityPropertyRecord(entity, cadDoc = null, suppliedMetrics
     radius: roundNum(radiusVal),
     length: mesh&&!mesh.issues.length&&mesh.faceCount?roundNum(mesh.boundaryLength):length > 0 ? roundNum(length) : '',
     area: area > 0 ? roundNum(area) : '',
-    text: a.text || a.rawText || '',
+    text: type === 'DIMENSION' ? dimensionLabel(entity, cadDoc) : a.text || a.rawText || '',
     patternOrBlock,
     angle: roundNum(angleVal, 2),
     scale: scaleVal,

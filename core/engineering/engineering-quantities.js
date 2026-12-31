@@ -1,4 +1,5 @@
 import {isVisualRouteCorner} from './visual-route-corner.js';
+import {placedRecordMass} from './catalogue-doubts.js';
 import {fittingInsulationVolume,hasFittingInsulationKernel} from '../../geometry/fitting-insulation-kernel.js';
 import {fittingQuantities} from './fitting-quantities.js';
 import {radialJointQuantities} from './radial-joint-quantities.js';
@@ -21,7 +22,7 @@ export function componentQuantities(c,{solidAssembly}={}){
  const a=c.attributes||{},g=c.geometry||{},q=Object.fromEntries(QUANTITY_FIELDS.map(k=>[k,null]));
  if(isVisualRouteCorner(c)||c.type==='PCF_SOURCE_RECORD')return q;
  const density=positive(a['MATERIAL-DENSITY-KG-M3']),fluid=nonnegative(a['FLUID-DENSITY-KG-M3']),insDensity=positive(a['INSULATION-DENSITY-KG-M3']),thickness=nonnegative(a['INSULATION-THICKNESS']);
- const explicitMass=nonnegative(a['DRY-MASS-KG']);let assembly=null;
+ const explicitMass=nonnegative(a['DRY-MASS-KG'])??placedRecordMass(a);let assembly=null;
  const hasFill=Object.hasOwn(a,'FLUID-FILL-FRACTION'),fill=hasFill?nonnegative(a['FLUID-FILL-FRACTION']):1;
  // Absent fill retains the existing full-capacity mass convention. An explicitly
  // invalid or unknown fraction never silently reverts to full or empty.

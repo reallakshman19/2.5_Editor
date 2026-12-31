@@ -17,6 +17,7 @@ import {useMatchingPipeEndWalls,useMatchingPipeEndOds} from '../../data/catalogu
 import {createDiscoveryIndex,contextCompatibility,preferredRecordComponent} from '../../data/catalogue/discovery.js';
 import {catalogueReplacement,gateLayoutComparison} from '../../data/catalogue/replacement.js';
 import {PCD_FAMILIES,familyForComponent} from '../../data/catalogue/source-pin.js';
+import {placementHoldText,weightDoubt} from '../../core/engineering/catalogue-doubts.js';
 import {catalogueSourceUrl} from '../../core/engineering/catalogue-source-link.js';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function addSourceLink(host,label,revision,row){
@@ -109,12 +110,14 @@ export function createDesignerCatalogue({library,getSelected,getSourceContext,on
    source.append(items,node('p',r.source||'Source unspecified'),node('small',[r.id,r.datasetVersion||'Version unspecified'].join(' · ')),node('p','Material grade: '+(r.materialGrade||'Not specified by source')),rawFields);
    if(r.placementHold){
     const h=r.placementHold;
+    if(h.code!=='WN_LENGTH_STUD_COLUMN_CONFLICT'){const why=node('p','Placement unavailable: '+placementHoldText(h)+'.');why.setAttribute('role','status');source.append(why);return;}
     const warning=node('p','Placement unavailable: the catalogue weld-neck length ('+h.suppliedMm+' mm) matches the stud-bolt column ('+h.matchingStudColumns.join(', ')+'). The weld-neck column reads '+h.weldNeckColumnMm+' mm. Neither value is assigned to the model.');
     warning.setAttribute('role','status');source.append(warning);
     addSourceLink(source,'Inspect the pinned source row',r.revision,h);
     return;
    }
    if(library.hasConflict(r.id))source.append(node('p','Upstream source conflict: selected canonical record must be reviewed.'));
+   const doubt=weightDoubt(r.id);if(doubt)source.append(node('p','Weight not confirmed: '+doubt+'.'));
    const compat=contextCompatibility(r,selection?.attributes);if(compat.conflicts.length)source.append(node('p','Context differs: '+compat.conflicts.join(', ')));if(compat.unknown.length)source.append(node('p','Not specified in source: '+compat.unknown.join(', ')));
    const wallChoice=node('input'),odChoice=node('input');wallChoice.type=odChoice.type='checkbox';const side=node('select');side.setAttribute('aria-label','Eccentric flat side');side.append(option('','Choose flat side'),...['X+','X-','Y+','Y-','Z+','Z-'].map(x=>option(x)));if(r.component==='REDUCER'){const label=node('label','Explicitly adopt matching pipe-end wall dimensions (not certified fitting wall) ');label.append(wallChoice);const detail=node('details');detail.append(node('summary','Matching pipe-end provenance'),node('pre',JSON.stringify({ends:r.matingPipeEnds,warnings:r.matingPipeWarnings},null,2)));const odLabel=node('label','Explicitly adopt matching pipe-end OD (preserve original fitting source) ');odLabel.append(odChoice);source.append(detail,label,odLabel);if(/ECC/i.test(r.subtype))source.append(side);}const current=()=>dialog===d&&ticket===inspectEpoch&&selected===r;let refreshEndPreview=()=>{};const chooseEnds=r.component==='REDUCER'?appendReducerEndSourceControls(source,r,library,current,()=>refreshEndPreview()):x=>x;const authorBody=appendCatalogueBodyAuthoring(source,r,()=>refreshEndPreview());const placeFlange=appendFlangeSourcePlacement(source,r,()=>refreshEndPreview());const chosenRow=()=>{const selected=odChoice.checked?useMatchingPipeEndOds(r):r;const explicit=chooseEnds(selected);return placeFlange(authorBody(wallChoice.checked?useMatchingPipeEndWalls(explicit):explicit));};const replacement=catalogueReplacement(r,selection);
    const jointApply=async(...args)=>{if(!requireSource())return false;const ok=await onAssembly?.(...args);if(ok&&dialog===d)close();return ok;};

@@ -1,19 +1,29 @@
 import {PCD_REVISION} from '../../data/catalogue/source-pin.js';
 import {replaceFixedRecords} from '../../editor/fixed-collection-change.js';
 import {nominalSizeToDn} from './nominal-size.js';
+import {placementHoldText} from './catalogue-doubts.js';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export function isPinnedCatalogueRow(row,component){
  return !!(row&&row.component===component&&row.id&&row.source&&row.revision===PCD_REVISION);
 }
 // The selected source is an occurrence definition, not its occurrence ID.
 export function catalogueOccurrencePayload(row){
- if(row?.placementHold)throw Error('Catalogue placement held: weld-neck length conflicts with source stud-bolt column');
+ if(row?.placementHold)throw Error('Catalogue placement held: '+placementHoldText(row.placementHold));
  if(row?.usage==='LAYOUT_ONLY')throw Error('Layout references cannot be inserted as model components');
  if(!isPinnedCatalogueRow(row,row?.component))throw Error('Select an actual pinned catalogue record');
  const {id,source,fieldSources,...values}=row;
  return {...values,catalogueRecordId:id,catalogueSource:source,catalogueFieldSources:{...fieldSources},
   catalogueNominalNps:row.nominalNps,catalogueNominalDn:row.size,provenance:'pipe-component-data',
   ...(positive(row.weight)&&fieldSources?.weight?{dryMassKg:row.weight}:{})};
+}
+/**
+ * The mass of a record and where it stands, for a part that has exactly the size of the record. An elbow that is cut
+ * to another angle weighs less than its record, so it gets none.
+ */
+export function catalogueMass(row,{angle=row?.angle,centerToEnd=row?.centerToEnd}={}){
+ if(!isPinnedCatalogueRow(row,row?.component)||!positive(row.weight)||!row.fieldSources?.weight)return {};
+ const same=(a,b)=>a==null||b==null||Math.abs(Number(a)-Number(b))<=.01;
+ return same(angle,row.angle)&&same(centerToEnd,row.centerToEnd)?{dryMassKg:row.weight,catalogueFieldSources:{...row.fieldSources}}:{};
 }
 export function pipeCatalogueProperties(prior,row,{classManaged=false}={}){
  if(!isPinnedCatalogueRow(row,'PIPE')||!row.size||!row.schedule)throw Error('Choose an identified source pipe and schedule');
