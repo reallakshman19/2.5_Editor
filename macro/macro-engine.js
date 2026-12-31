@@ -16,6 +16,7 @@ import { registerMacroRouteFlangeCommands } from './macro-route-flange-commands.
 import { registerAtomicEngineeringCommands } from './macro-atomic-engineering.js';
 import { registerSmart2dCommands } from './macro-smart-2d.js';
 import { registerCadMacroCommands } from './macro-cad-bridge.js';
+import { prepareCadMacro } from './macro-cad-bridge-modify.js';
 import {
   appendMacroScriptResult,
   createMacroScriptReport,
@@ -217,6 +218,7 @@ async function executeMacroInContext(line,context){
   if(/(?:(?<!["\w])|(?<=")(?=[^"\s]*""))(?:SIZE|NPS|BRANCH(?:_SIZE)?)=[\d./-]+"/i.test(line))throw Error('Write a size in inches as NPS=8, or SIZE=NPS8');
   const [word,...values]=tokenize(line);
   if(word&&context.getCatalogueResolver&&scriptEngine(context)&&namesPipeValues(word.toUpperCase(),values))await (await import('../js/edit/index.js')).checkPipeValues(word.toUpperCase(),values,context.getCatalogueResolver());
+  if(MACRO_COMMAND_ALIASES[word?.toUpperCase()]==='OCR_CONVERT'||word?.toUpperCase()==='OCR_CONVERT')await prepareCadMacro('OCR_CONVERT');
   const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
   if(!components.length||!engine?.executeAsync)return result;
   // Preserve the exact authored records (including text, guides and source

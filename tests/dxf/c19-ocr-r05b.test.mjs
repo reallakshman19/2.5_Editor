@@ -13,7 +13,9 @@ import {AddEntityCommand,ConvertOcrToNativeCommand} from '../../core/commands/ca
 import {DxfDocumentParser} from '../../formats/dxf/parser/dxf-document-parser.js';
 import {DxfDocumentWriter} from '../../formats/dxf/writer/dxf-document-writer.js';
 import {executeCadMacroCommand} from '../../macro/macro-cad-bridge.js';
+import {prepareCadMacro} from '../../macro/macro-cad-bridge-modify.js';
 import {formatToolMacroPreview,buildCadToolViewSpec} from '../../hud/hud-cad-schema.js';
+await prepareCadMacro('OCR_CONVERT');
 const factory=()=>new Worker(new URL('../fixtures/ocr-analysis-node-worker.mjs',import.meta.url),{type:'module'});
 const p=(x,y,z=0)=>({x,y,z});
 const l=(id,x,y,X,Y,extra={})=>({id,type:'LINE',layerId:'0',geometry:{start:p(x,y),end:p(X,Y)},...extra});
