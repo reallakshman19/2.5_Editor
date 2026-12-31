@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paired valve reference model v1",
+  "description": "One clocked elliptical valve and one pipe along model +Y. The body is 300 mm long. The offset stem travels along model +Z. Fixed profile and tessellation are owned by the reference builder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project", "revision", "units", "up_axis", "valve_id", "pipe_id", "inlet_mm", "pipe_length_mm", "stem_stroke_mm"],
+  "properties": {
+    "schema_version": { "const": "paired-valve-model-v1" },
+    "project": { "type": "string", "pattern": "[^ ]", "minLength": 1, "maxLength": 100 },
+    "revision": { "type": "string", "pattern": "^[0-9]+$" },
+    "units": { "const": "mm" },
+    "up_axis": { "const": "Z_UP" },
+    "valve_id": { "$ref": "#/$defs/id" },
+    "pipe_id": { "$ref": "#/$defs/id" },
+    "inlet_mm": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "type": "integer", "minimum": -1000000, "maximum": 1000000 }
+    },
+    "pipe_length_mm": { "type": "integer", "minimum": 1, "maximum": 100000 },
+    "stem_stroke_mm": { "type": "integer", "minimum": 1, "maximum": 150 }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$" }
+  }
+}

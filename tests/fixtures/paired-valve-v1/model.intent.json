@@ -1,0 +1,12 @@
+{
+  "schema_version": "paired-valve-model-v1",
+  "project": "Water & valve",
+  "revision": "1",
+  "units": "mm",
+  "up_axis": "Z_UP",
+  "valve_id": "FV-101",
+  "pipe_id": "P1",
+  "inlet_mm": [1200, 500, 200],
+  "pipe_length_mm": 1000,
+  "stem_stroke_mm": 80
+}
