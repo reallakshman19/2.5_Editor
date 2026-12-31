@@ -84,7 +84,7 @@ class Hand extends Person{
  async until(look,ok,what,limit=8000){if(typeof ok==='string')[ok,what]=[Boolean,ok];const t=Date.now();for(;;){const v=await look();if(ok(v)!==false&&(ok(v)===undefined||ok(v)))return v;if(Date.now()-t>limit)throw Error('Waited for '+what+'. Last seen: '+JSON.stringify(v)?.slice(0,200));await this.page.waitForTimeout(60);}}
 }
 /** Shows or hides the macro terminal with its own button. */
-const tray=async(page,open)=>{if(await page.evaluate(()=>document.getElementById('hifi-macro-tray').classList.contains('open'))!==open){await page.locator('#hifi-btn-macro-toggle').click();await page.waitForTimeout(350);}if(open)await page.locator('#macro-input').waitFor();};
+const tray=async(page,open)=>{if(await page.evaluate(()=>document.getElementById('hifi-macro-tray').classList.contains('open'))!==open){await page.locator('#hifi-btn-macro-toggle').click();await page.waitForTimeout(350);await page.waitForFunction(()=>!document.getElementById('hifi-macro-tray').getAnimations().length);/* a computer that draws late has the tray still closing after that time */}if(open)await page.locator('#macro-input').waitFor();};
 const macroLine=async(page,line,ids)=>{
  const text=line.replace(/\$(\d+)/g,(_,n)=>ids[n-1]),before=await page.evaluate(()=>document.getElementById('macro-output').childElementCount);
  await page.fill('#macro-input',text);await page.press('#macro-input','Enter');
