@@ -141,10 +141,9 @@ test('the 12-bay sample draws and exports all of its members, and the reference 
  }
  assert.ok(renderThreeSheetA3Html(st,getPlanMeta(st,null),computeDynamicPlanMTO(st,null),null).includes('>13<'),'grid 13 is on the sheet');
 });
-test('a model of pipe only shows no steel checks and no steel weights',async()=>{
- const {hasSteel}=await import('../js/popups/plan/plan-source-mto.js'),engine=createRouteEngine();
- engine.replaceProject({model:{routes:[{id:"L",spec:{size:'150'},nodes:[{id:'A',x:0,y:0,z:0},{id:'B',x:6000,y:0,z:0}],segments:[{id:'S',from:'A',to:'B',kind:'PIPE'}],engineering:[]}],components:[],guides:[]},selection:{ids:[]}});
- const doc=parseUxmlToPlanDocument(serializeEngineeringExport("uxml",{model:engine.getState().model}).text,'pipe.uxml'),state=makeInitialPlanState({forSource:true});state.sample='uploaded';engine.dispose?.();
- assert.equal(hasSteel(doc),false);assert.equal(hasSteel(parseUxmlToPlanDocument(witness(),'steel.uxml')),true);
+test('a model of pipe only, supports included, shows no steel checks and no steel weights',async()=>{
+ const {hasSteel}=await import('../js/popups/plan/plan-source-mto.js'),{buildCompleteJob}=await import('./job/complete-job.mjs'),job=await buildCompleteJob();
+ const doc=parseUxmlToPlanDocument(serializeEngineeringExport('uxml',{model:job.model()}).text,'pipe.uxml'),state=makeInitialPlanState({forSource:true});state.sample='uploaded';job.engine.dispose?.();
+ assert.equal(doc.Supports.length,2,'the supports of the pipe');assert.equal(hasSteel(doc),false);assert.equal(hasSteel(parseUxmlToPlanDocument(witness(),'steel.uxml')),true);
  const rows=computeDynamicPlanMTO(state,doc).rows.map(r=>r.cat);assert.deepEqual(rows,['No steel in this model','Reference, not counted']);
 });

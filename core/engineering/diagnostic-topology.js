@@ -1,5 +1,6 @@
 import {findings, nodePair} from './diagnostic-findings.js';
 import {diagnosticRouteFragment, distance} from './diagnostic-route-fragment.js';
+import {lineFindings, meetingEnds} from './line-check.js';
 
 const junctionTypes = new Set(['OLET', 'TEE', 'EQUAL-TEE', 'REDUCING-TEE']);
 const openDetail = 'Open end — may be intentional';
@@ -29,13 +30,11 @@ export class DiagnosticTopology {
       if (cached.value) fragments.set(route.id, cached.value);
       if ((rebuiltRoutes + reusedRoutes) % 16 === 0) await yieldControl();
     }
-    // The check of lines is loaded with the first check, not with the page.
-    const lines = await import('./line-check.js');
-    return {...joinFragments(fragments, connections, inline, maxRows, routes, lines), fragments, rebuiltRoutes, reusedRoutes};
+    return {...joinFragments(fragments, connections, inline, maxRows, routes), fragments, rebuiltRoutes, reusedRoutes};
   }
 }
 
-function joinFragments(fragments, connections, inline, maxRows, routes, {lineFindings, meetingEnds}) {
+function joinFragments(fragments, connections, inline, maxRows, routes) {
   const report = findings(maxRows), late = findings(maxRows), touched = new Map(), groups = new Map();
   const direct = new Map(), externalLinks = new Set(), junctions = new Map();
   let networkCount = 0, pipeCount = 0, missingOD = 0, excludedPipes = 0;

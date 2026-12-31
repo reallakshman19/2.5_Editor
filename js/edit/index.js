@@ -18,6 +18,7 @@ export {appendShapeEditor} from './shape-editor.js';
 export {openChangeRecord} from './change-record.js';
 export {partsAgree,newFindings} from '../../core/engineering/parts-agree.js';
 export {inventoryDialog} from '../ui/engineering-inventory-dialog.js';
+export {reviewEngineeringExport} from '../../core/engineering/export-preflight-review.js';
 export {pcfToModel} from '../../formats/pcf/pcf-to-model.js';
 export {checkPipeValues} from '../../macro/macro-pipe-values.js';
 export {drawJoined} from '../../macro/macro-join-ends.js';

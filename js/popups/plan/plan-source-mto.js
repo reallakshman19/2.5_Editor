@@ -64,7 +64,7 @@ function stubAllowance(doc, perBay) {
 }
 
 /** False for a model of pipe only: there is no member, tray or detail that a steel check could be about. */
-export const hasSteel = doc => ['columns', 'beams', 'trays', 'Supports', 'Connections'].some(k => doc?.[k]?.length);
+export const hasSteel = doc => ['columns', 'beams', 'trays'].some(k => doc?.[k]?.length) || ['Supports', 'Connections'].some(k => doc?.[k]?.some(x => x.templateId));
 
 export function computeSourceMto(state, source) {
   const { doc } = applyPlanChoices(state, source), rows = [], holds = [], hold = text => { if (!holds.includes(text)) holds.push(text); };
