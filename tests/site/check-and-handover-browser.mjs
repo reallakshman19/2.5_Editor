@@ -26,7 +26,7 @@ try{
  const faulty=projectFile(job.engine,'faulty'),routes=job.engine.getRoutes().length,{page,errors}=await openEditor(browser,site.url);page.setDefaultTimeout(15000);await openProject(page,faulty,routes);
 
  await page.evaluate(()=>document.getElementById('hifi-btn-engineering-diagnostics').click());
- const check=page.locator('dialog.engineering-dialog--diagnostics[open]');await check.waitFor();const gap=check.locator('tr[data-finding="ENDS_NOT_JOINED"]');await gap.first().waitFor();
+ const check=page.locator('dialog.engineering-dialog--diagnostics[open]');await check.waitFor();const gap=check.locator('tr[data-finding="GAP"]');await gap.first().waitFor();
  await page.waitForFunction(()=>/things? to look at/.test(document.querySelector('.engineering-check-result')?.textContent||'')&&!/so far/.test(document.querySelector('.engineering-check-result').textContent));
  const said=await check.innerText();if(shots)await page.screenshot({path:shots+'/check.png'});
  assert.match(said,/L-900/);assert.match(said,/3 mm/);assert.doesNotMatch(said,INNER_ID);assert.doesNotMatch(said,/[A-Z]+_[A-Z]+/,'no code words');
