@@ -12,7 +12,7 @@ function routeCommand(ctx,engine,type,payload,inline=false){
  return afterRouteOperation(result,v=>{if(!v)throw Error('Command not committed');const warnings=engine.getState().diagnostics?.networkWarnings||[];return {message:type+' applied'+(warnings.length?' · '+warnings.join('; '):''),routeId:payload.routeId,attachmentId:payload.id,warnings};});
 }
 function networkCommand(ctx,engine,command){
- const result=ctx[ASYNC_ROUTE_CONTEXT]?engine.executeNetwork(command):engine.executeNetworkSync(command);
+ const result=ctx[ASYNC_ROUTE_CONTEXT]?engine.executeNetwork({...command,by:'macro-network'}):engine.executeNetworkSync({...command,by:'macro-network'});
  return afterRouteOperation(result,v=>{if(!v)throw Error('Network command not committed');const warnings=v.warnings||[];if(v.applied===false){const error=Error(warnings.join('; ')||'No engineering change was applied');error.code='ENGINEERING_EDIT_REFUSED';throw error;}return {message:command.type+' applied'+(warnings.length?' · '+warnings.join('; '):''),routeId:command.routeId,warnings};});
 }
 const optionName=k=>k.replace(/([a-z])([A-Z])/g,'$1_$2').toUpperCase();

@@ -36,6 +36,8 @@ export function typedKeys({mode,running,type,run,goTo}){
   if(ev.altKey&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&MODE[ev.code]&&!field){take();return goTo(MODE[ev.code]);}
   if(!plain)return;
   if(m==='model'&&AIDS[ev.key]){take();return run(AIDS[ev.key]);}
+  // Enter starts the last command again, as long as nothing else has the focus.
+  if(ev.key==='Enter'&&m!=='edit'&&!running()&&!field&&(ev.target===document.body||ev.target?.tagName==='CANVAS')&&!document.querySelector('.hifi-menu:popover-open')){take();return run('repeat');}
   if(field||ev.key.length!==1||document.querySelector('.hifi-menu:popover-open'))return;
   const busy=m!=='edit'&&running();
   if(m==='model'&&busy&&/^[xyz+\-]$/i.test(ev.key))return;

@@ -2,6 +2,7 @@
 import {el} from '../ui/steel-fields.js';
 import {icon} from '../ui/icons.js';
 import {editStyle} from './edit-style.js';
+const SOURCE={'last used':'Filled in from the last use; check it','project':'Filled in from the values for new lines of this project','from the pipe':'Given by the pipe','from the line':'Given by the line that goes on'};
 export function openStrip({host,name,image,close,changed,named=true,inFlow=false}){
  editStyle();host.querySelector('.edit-to-model,.edit-strip')?.dispatchEvent(new Event('retire'));
  const root=el('section'),row=el('div'),title=el('strong'),box=el('div'),x=el('button','×'),line=el('div'),low=el('div'),hint=el('p'),ways=el('div'),tip=el('div');let shown='',inputs=new Map();
@@ -18,11 +19,13 @@ export function openStrip({host,name,image,close,changed,named=true,inFlow=false
   const w=el('label');w.title=f.title||(f.fixed?'Given by the pipe':'');w.classList.toggle('is-fixed',Boolean(f.fixed));let c;
   if(f.options){c=el('select');for(const [v,t] of f.options){const o=el('option',t);o.value=v;c.append(o);}c.value=f.value;c.disabled=Boolean(f.fixed);c.onchange=()=>{changed(f.key,c.value);c.blur();};}
   else{c=el('input');c.type='text';c.inputMode=f.number?'decimal':'text';c.value=f.value??'';c.placeholder=f.placeholder||'';c.autocomplete='off';if(f.wide)c.className='is-wide';c.onchange=()=>{const n=Number(c.value.replace(',','.'));if(!f.number)changed(f.key,c.value.trim());else if(c.value.trim()!==''&&Number.isFinite(n))changed(f.key,n);else c.value=f.value??'';};if(f.enter)c.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();f.enter(c);}};if(f.input)c.oninput=()=>f.input(c.value);w.append(el('span',f.label));}
-  c.setAttribute('aria-label',f.name||f.label||f.key);w.append(c);inputs.set(f.key,c);return w;
+  c.setAttribute('aria-label',f.name||f.label||f.key);w.append(c);
+  // Where the value came from, so that something filled in beforehand never looks like something that was chosen for this pipe.
+  if(f.source){const from=el('small',f.source);from.className='strip-source';w.append(from);w.title=(f.title?f.title+'. ':'')+SOURCE[f.source]||w.title;}inputs.set(f.key,c);return w;
  }
  return {root,tip,
   /** Draws the fields again only when they are others than before, so that a list stays open and a number stays typed. */
-  fields(list){const key=JSON.stringify(list.map(f=>[f.key,f.options,f.fixed,f.options?f.value:0,f.label]));if(key===shown){for(const f of list)if(!f.options&&!f.keep&&document.activeElement!==inputs.get(f.key))inputs.get(f.key).value=f.value??'';return;}shown=key;const had=[...inputs].find(([,c])=>c===document.activeElement)?.[0];inputs=new Map();box.replaceChildren(...list.filter(f=>!f.below).map(field));low.replaceChildren(...list.filter(f=>f.below).map(field));low.hidden=!low.childElementCount;if(had)inputs.get(had)?.focus();layout();},
+  fields(list){const key=JSON.stringify(list.map(f=>[f.key,f.options,f.fixed,f.options?f.value:0,f.label,f.source,f.placeholder]));if(key===shown){for(const f of list)if(!f.options&&!f.keep&&document.activeElement!==inputs.get(f.key))inputs.get(f.key).value=f.value??'';return;}shown=key;const had=[...inputs].find(([,c])=>c===document.activeElement)?.[0];inputs=new Map();box.replaceChildren(...list.filter(f=>!f.below).map(field));low.replaceChildren(...list.filter(f=>f.below).map(field));low.hidden=!low.childElementCount;if(had)inputs.get(had)?.focus();layout();},
   input:key=>inputs.get(key),
   say(text,tone=''){if(hint.textContent!==text)hint.textContent=text;hint.dataset.tone=tone;},
   ways(list){const key=list.map(w=>w.label).join('|');if(ways.dataset.key===key)return;ways.dataset.key=key;ways.replaceChildren(...list.map(w=>{const b=el('button',w.label);b.type='button';b.onclick=w.run;return b;}));layout();},

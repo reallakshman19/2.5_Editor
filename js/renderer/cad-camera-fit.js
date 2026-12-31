@@ -1,12 +1,13 @@
 import {modelPoint} from '../../core/engineering/scene-axes.js';
 import {cadPointerNdc} from './cad-entity-pick.js';
-import {overlapInsets,insetFit,stageOverlayRects} from './fit-insets.js';
+import {fitInside,stageInsets} from './fit-insets.js';
 /**
  * js/renderer/cad-camera-fit.js
  *
  * Extracted bounding-box & ortho-frustum fit helpers for SceneRenderer.
  */
 
+const NONE={top:0,bottom:0,left:0,right:0};
 export function computeSceneBoundsBox(THREE, meshGroup, symbolGroup) {
   if (meshGroup.children.length === 0 && symbolGroup.children.length === 0) return null;
   const box = new THREE.Box3();
@@ -170,12 +171,10 @@ export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04, options
     const degenerateFloor = Math.max(rawW, rawH) < 1e-3 ? Math.max(1,size.x,size.y,size.z) : 0.001;
     const boxW = Math.max(rawW, degenerateFloor);
     const boxH = Math.max(rawH, degenerateFloor);
-    // WT-01 E-19: fit into the band the stage's bottom dock leaves visible (ortho only).
-    const insets=!perspective&&renderer._container?.getBoundingClientRect?overlapInsets(renderer._container.getBoundingClientRect(),stageOverlayRects(renderer._container)):{top:0,bottom:0};
-    const inset=insetFit(height,insets),visibleAspect=width/(height/inset.scale);
-    const orthoRadius = (visibleAspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / visibleAspect) / 2) * (1 + marginRatio))*inset.scale;
+    // WT-01 E-19: fit into what the dock, the view buttons and an open panel leave visible (ortho only).
+    const fit=fitInside(width,height,perspective?NONE:stageInsets(renderer._container),boxW,boxH,marginRatio),orthoRadius=fit.radius;
     syncOrthoFrustum(renderer, orthoRadius);
-    if(inset.shiftPx)center.addScaledVector(camUp,-inset.shiftPx*2*orthoRadius/height);
+    if(fit.up)center.addScaledVector(camUp,-fit.up*2*orthoRadius/height);if(fit.right)center.addScaledVector(right,-fit.right*2*orthoRadius/height);
     const clearance=Math.max(1,(maxDepth-minDepth)*0.04);
     const dist = perspective
       ? Math.max(perspectiveDistance,perspectiveFitDistance(THREE,renderer,Math.max(boxW,boxH)/2),maxDepth+clearance)
@@ -196,10 +195,11 @@ export function fitCameraToBox(THREE, renderer, box, marginRatio = 0.04, options
   const degenerateFloor = Math.max(rawW, rawH) < 1e-3 ? Math.max(1,size.x,size.y,size.z) : 0.001;
   const boxW = Math.max(rawW, degenerateFloor);
   const boxH = Math.max(rawH, degenerateFloor);
-  const orthoRadius = aspect >= (boxW / boxH) ? (boxH / 2) * (1 + marginRatio) : ((boxW / aspect) / 2) * (1 + marginRatio);
-  syncOrthoFrustum(renderer, orthoRadius);
-
   const perspective=renderer._camera===renderer._perspectiveCamera,halfDepth=size.z/2;
+  const fit=fitInside(width,height,perspective?NONE:stageInsets(renderer._container),boxW,boxH,marginRatio),orthoRadius=fit.radius;
+  syncOrthoFrustum(renderer, orthoRadius);
+  center.x-=fit.right*2*orthoRadius/height;center.y-=fit.up*2*orthoRadius/height;
+
   const dist = perspective
     ? halfDepth+perspectiveFitDistance(THREE,renderer,Math.max(boxW,boxH)/2)
     : Math.max(orthoRadius * 2,500,halfDepth+Math.max(1,size.z*0.04));

@@ -12,11 +12,13 @@ on:
       - 'index.html'
       - 'tests/site/cad-2d-tools-*'
       - 'tests/site/smart-2d-tools-*'
+      - 'tests/site/workbench-*'
+      - 'tests/site/hand.mjs'
       - '.github/workflows/cad-2d-tools.yml'
   workflow_dispatch:
     inputs:
       only:
-        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too'
+        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too; "workbench" for only that job'
         default: ''
       report:
         description: 'Write every result and do not fail'
@@ -56,6 +58,7 @@ jobs:
           path: reports/cad-2d-tools
   model:
     name: Smart 2D Model ${{ matrix.part }}
+    if: ${{ inputs.only != 'workbench' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -86,3 +89,30 @@ jobs:
         with:
           name: smart-2d-tools-${{ matrix.part }}
           path: reports/smart-2d-tools
+  workbench:
+    name: Panel, cursor values, macros and gestures
+    if: ${{ !inputs.only || inputs.only == 'workbench' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - name: The workbench around the tools, as a person uses it
+        run: node tests/site/workbench-browser.mjs --site reports/site --shots reports/workbench
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workbench
+          path: reports/workbench

@@ -19,7 +19,8 @@ export function applyCadMouseMapping(controls, THREE, {
   controls.enableRotate = is3d || Boolean(orbit);
   controls.screenSpacePanning = !is3d;
 
-  // The same in every view: the left button picks, the middle button moves the view.
+  // The same in every view: the left button picks, the middle button moves the view. In 2D Draw and Smart 2D Model the right
+  // button opens the gesture ring instead, unless it is switched off: js/ui/gesture-host.js.
   // The controls themselves turn the view while Shift is held with a button that moves it.
   controls.mouseButtons = { LEFT: spacePanning ? THREE.MOUSE.PAN : null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
 }

@@ -6,6 +6,7 @@ import {loadCatalogue} from './designer/catalogue.mjs';
 import {executeMacroAsync,executeMacroScriptReportAsync} from '../macro/macro-engine.js';
 import {appendRouteRecord} from '../editor/route-append-record.js';
 import {turnsBack} from '../editor/turns-back.js';
+import {createRecorder} from '../js/macros/recorder.js';
 const {resolver}=await loadCatalogue(),P=' PIPELINE=L SIZE=200 SCHEDULE=40 RATING=150';
 function open(){
  const engine=newEngine(),ctx={defaultOD:168.3,defaultMat:'CS',workingOrigin:{x:0,y:0,z:0},lastPoint:null,lastEntities:[],picked:[],getComponents:()=>engine.getDerivedComponents(),getDomain:()=>null,getRouteEngine:()=>engine,getCadCoordinator:()=>null,getCatalogueResolver:()=>resolver,select(ids){this.picked=ids;},fit(){}};ctx.getSelection=()=>ctx.picked;
@@ -45,4 +46,13 @@ test('PLACE OLET puts a catalogue outlet on the pipe, and a pipe from its open e
 test('a script that joins pipes and places parts is one step to undo',async()=>{
  const o=open(),r=await executeMacroScriptReportAsync(['POLYLINE 0,0,0 3000,0,0 3000,3000,0'+P,'AUTO_BEND','POLYLINE 0,0,0 -3000,0,0 SIZE=200 SCHEDULE=40 RATING=150','PLACE VALVE 1500,0,0'].join('\n'),o.ctx);
  assert.equal(r.ok,true);assert.equal(o.model().connections.length,1);assert.equal(o.undo(),1);
+});
+test('the recorder writes an outlet as PLACE OLET, and the line makes the same outlet again',async()=>{
+ const pipe='POLYLINE 0,0,0 3000,0,0 "SIZE=200" SCHEDULE=40 RATING=150 PIPELINE=L',o=open();await o.run(pipe);
+ const rec=createRecorder({engine:()=>o.engine,cad:()=>null,terminal:()=>null,components:o.ctx.getComponents});rec.start();
+ await o.run('PLACE OLET 700,0,0 BRANCH=50 DIRECTION=UP');await o.run('PLACE OLET 400,0,0 BRANCH=25 TYPE=SOCKOLET CLASS=3000 DIRECTION=0,1,0');
+ const text=rec.stop();assert.deepEqual(rec.missing,[]);assert.match(text,/^PLACE OLET 700,0,0 TYPE=WELDOLET BRANCH=50 .*DIRECTION=0,0,1\nPLACE OLET 400,0,0 TYPE=SOCKOLET BRANCH=25 .*DIRECTION=0,1,0$/);
+ const again=open(),r=await executeMacroScriptReportAsync(pipe+'\n'+text,again.ctx,{stopOnError:true});assert.ok(r.ok,JSON.stringify(r.results.filter(x=>!x.ok).map(x=>x.error.message)));
+ const outlets=x=>x.model().routes[0].engineering.filter(e=>e.type==='OLET').map(e=>{const n=x.model().routes[0].nodes.find(n=>n.id===e.ports.runOut);return [e.size,n.x,n.y,n.z].map(v=>typeof v==='number'?Math.round(v*10)/10:v);});assert.equal(outlets(o).length,2);assert.deepEqual(outlets(again),outlets(o));
+ await assert.rejects(()=>again.run('POLYLINE 0,5000,0 1000,5000,0 SIZE=8" SCHEDULE=40'),/inches as NPS=8/);
 });

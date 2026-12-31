@@ -14,22 +14,28 @@ const START_PX=4,END_PX=11,zero=()=>({x:0,y:0,z:0}),AXES=['X','Y','Z'];
 
 export function createSelectionBar(options){
  const {host,renderer,container,source,busy,panning=()=>false,snapOn=()=>true,status,select=()=>{}}=options,canvas=renderer._renderer.domElement;
- let subject=null,key=null,owner=null,frame=null,gizmo=null,mode=null,drag=null,running=false,swallow=false,queued=false,destroyed=false;
- let clicked=options.clicked||null;const mods={free:false,one:false},view=buildBar(host,{open:kind=>open(kind),remove,run:action=>{cancel();action.run();}}),box=buildBox(host,{changed:typed,apply:()=>void commit(),cancel});
+ let subject=null,key=null,owner=null,frame=null,gizmo=null,mode=null,drag=null,running=false,swallow=false,queued=false,destroyed=false,actions=[];
+ let clicked=options.clicked||null;const mods={free:false,one:false},view=buildBar(host,{open:kind=>{refresh();open(kind);},remove,run:press}),box=buildBox(host,{changed:typed,apply:()=>void commit(),cancel});
  const changer=createChangeTools({host,renderer,source,components:options.components,resolver:options.resolver,choose:options.choose||(()=>{}),status,pickId:options.pickId,canvas,changed:()=>later()});
  const sourceKey=s=>s&&[s.native,s.owner?.id??'',s.revision??'',...s.ids].join('|');
  const currentSource=()=>{const s=source();return s&&s.owner===owner&&sourceKey(s)===key?s:null;};
  const live=()=>Boolean(subject)&&Boolean(currentSource())&&!running&&!busy()&&!changer.isOpen();
 
+ /** The bar follows a new pick with the next picture. A press that comes before it counts for what is picked now. */
+ function press(action){
+  const was=key;refresh();const now=key===was?action:actions.find(a=>a.label===action.label);cancel();
+  if(now)now.run();else status(action.label+' does not work on what is picked now','active');
+ }
+
  /* ---- what is selected ---- */
  function refresh(){
   if(destroyed)return;const s=source(),next=sourceKey(s);
   if(!s||next!==key||s.owner!==owner){
-   if(drag||running)return;if(next?.split('|').slice(3).join('|')!==key?.split('|').slice(3).join('|'))changer.close();end();subject?.destroy();subject=null;key=next||null;owner=s?.owner;
+   if(drag||running)return;if(next?.split('|').slice(3).join('|')!==key?.split('|').slice(3).join('|'))changer.close();end();subject?.destroy();subject=null;actions=[];key=next||null;owner=s?.owner;
    if(s){
     frame=createViewFrame(renderer,s.native);
     try{subject=s.native?createDrawingSubject({session:s.session,ids:s.ids,renderer,container,commit:options.commitDrawing}):createModelSubject({engine:s.engine,ids:s.ids,components:options.components(),renderer,pickId:options.pickId,remove:options.removeModelPart});}catch(e){status(e.message,'error');}
-    if(subject){arrows(s.native);const operator=subject.rotateOperator?[{label:'Turn valve operator 90°',icon:'rotate',run:()=>subject.rotateOperator()}]:[];view.fill(subject,[...changer.actions(subject),...operator,...options.actions(subject)]);}
+    if(subject){arrows(s.native);const operator=subject.rotateOperator?[{label:'Turn valve operator 90°',icon:'rotate',run:()=>subject.rotateOperator()}]:[];view.fill(subject,actions=[...changer.actions(subject),...operator,...options.actions(subject)]);}
    }
   }
   if(mode&&!live()&&!running)end();show();
@@ -40,8 +46,10 @@ export function createSelectionBar(options){
  }
  /** The screen rectangle around the selection, cut to the canvas. */
  function area(){
-  const {min,max}=subject,r=frame.rect(),pts=[];for(let i=0;i<8;i++){const s=frame.screen({x:i&1?max.x:min.x,y:i&2?max.y:min.y,z:i&4?max.z:min.z},r);if(s)pts.push(s);}
-  if(!pts.length)return null;return {left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y)),canvas:r,anchor:frame.screen(subject.anchor,r)};
+  const r=frame.rect(),spread=({min,max})=>{const pts=[];for(let i=0;i<8;i++){const s=frame.screen({x:i&1?max.x:min.x,y:i&2?max.y:min.y,z:i&4?max.z:min.z},r);if(s)pts.push(s);}
+   return pts.length?{left:Math.min(...pts.map(p=>p.x)),right:Math.max(...pts.map(p=>p.x)),top:Math.min(...pts.map(p=>p.y)),bottom:Math.max(...pts.map(p=>p.y))}:null;};
+  const box=spread(subject),words=subject.texts?.();if(!box)return null;
+  return {...box,keep:words&&spread(words),canvas:r,anchor:frame.screen(subject.anchor,r)};
  }
  function place(){
   if(!subject||!frame)return;const a=area();view.place(a,subject.ends?.map(p=>frame.screen(p,a?.canvas))||[],clicked);if(mode&&!drag?.moved)box.place(a?.anchor&&{x:a.anchor.x,y:a.anchor.y},a?.canvas);
@@ -164,7 +172,7 @@ export function createSelectionBar(options){
    if(!changer.can(subject))return status(subject?'This works on pipes, fittings and steel':'Pick a part first','active');
    if(kind==='swap'&&!(subject.kind==='attachment'&&['VALVE','ELBOW'].includes(subject.part.type)))return status('Pick a valve or an elbow to swap','active');
    return kind==='match'?changer.match():changer.open(kind==='swap'?{field:'subtype',scope:'PARTS'}:{});
-  },close:()=>{changer.close();if(!running){end();show();}},isOpen:()=>Boolean(mode||drag||changer.isOpen()),
+  },changeTo:want=>changer.open(want),close:()=>{changer.close();if(!running){end();show();}},isOpen:()=>Boolean(mode||drag||changer.isOpen()),
   captureDraft(){if(!mode||running||!subject?.native)return null;const s=source();return {engine:s.session,model:s.session.document,revision:s.session.document.revision,componentId:s.ids.at(-1),selectionIds:[...s.ids],intent:draftOf(mode,turnPoint())};},
   /** Goes on with a change begun in the numeric panel of 3D Edit, with the same point, axis lock and grid. */
   resume(d){

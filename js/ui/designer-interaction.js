@@ -1,5 +1,6 @@
 import {isViewportCanvasEvent} from './viewport-input-boundary.js';
 import {onKey} from '../commands/keys.js';
+import {commands} from '../commands/index.js';
 // Keep the original viewport click aperture; a drag stays a drag even if it returns to its origin.
 export function advanceRightGesture(start,event){if(!start||start.id!==event.pointerId)return start;return start.dragged||Math.hypot(event.clientX-start.x,event.clientY-start.y)>4?{...start,dragged:true}:start;}
 export function isRightClick(start,event){return Boolean(start&&event.button===2&&start.id===event.pointerId&&!advanceRightGesture(start,event).dragged);}
@@ -16,6 +17,7 @@ export function installDesignerInteractions(container,{canPick,pick,select,showI
   const start=right;right=null;if(!isRightClick(start,ev)||!canPick()||blocked(ev))return;
   close();const hit=pick(ev);if(hit?.comp)select(hit.comp,hit.mesh,'right-click-selection');else select(null,null,'right-click-empty');
   const comp=hit?.comp,items=comp?[['Properties',showInspector],...(onEditGeometry?(comp.type==='PIPE'?[['Move',()=>onEditGeometry(comp,'move')],['Rotate',()=>onEditGeometry(comp,'rotate')],['Copy connected network',()=>onEditGeometry(comp,'copy')],['Reroute',()=>onEditGeometry(comp,'reroute')]]:comp.type==='SUPPORT'?[['Move support',()=>onEditGeometry(comp,'move')]]:[]):[]),['Find in catalogue',()=>onCatalogue(comp.type)],...(comp.attributes?.ENGINEERING_ATTACHMENT_ID&&['VALVE','FLANGE','TEE','REDUCER'].includes(comp.type)?[['Replace from catalogue',()=>onCatalogue(comp.type,'replace')]]:[]),...(comp.type==='PIPE'?[...(onEditEndpoint?[['Edit endpoint XYZ',()=>onEditEndpoint(comp)]]:[]),['Insert valve',()=>onInsert('VALVE')],['Insert flange',()=>onInsert('FLANGE')],['Insert tee',()=>onInsert('TEE')],['Insert reducer',()=>onInsert('REDUCER')],['Insert support',()=>onInsert('SUPPORT')]]:[]),['Fit model',onFit],['Delete selected',()=>onEditGeometry?onEditGeometry(comp,'delete'):onDelete()]]:[['Open catalogue',()=>onCatalogue()],['Fit model',onFit]];
+  const again=commands.last();if(again)items.unshift(['Repeat '+again.name,()=>commands.repeat()]);if(commands.mode())items.push(['Mouse gestures…',()=>commands.run('gestures')]);
   menu=document.createElement('div');menu.className='designer-context-menu';menu.setAttribute('role','menu');
   for(const [label,action] of items){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;b.onclick=()=>{close();if(!comp||(canPick()&&getSelected?.()?.id===comp.id))action();};menu.append(b);}
   container.append(menu);const rect=container.getBoundingClientRect();menu.style.left=Math.max(0,Math.min(ev.clientX-rect.left,rect.width-menu.offsetWidth))+'px';menu.style.top=Math.max(0,Math.min(ev.clientY-rect.top,rect.height-menu.offsetHeight))+'px';

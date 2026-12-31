@@ -4,7 +4,7 @@ import {canPresentScene} from './scene-presentation-lifecycle.js';
 import {publishNativeCadScene,prepareNativeCadScene,nativeCadSceneBounds} from './native-cad-scene-publication.js';
 import {buildInsulationExport} from './engineering-insulation-solid.js';
 import {EngineeringLabelPublication} from './engineering-label-publication.js';
-import {overlapInsets,insetFit,stageOverlayRects} from './fit-insets.js';
+import {insetFit,stageInsets} from './fit-insets.js';
 import { publishSceneFrame } from './scene-frame-publication.js';
 import {pipeBatchOptions,pipeLineOptions} from './engineering-insulation.js';
 import {LiveFittingGeometry} from './live-fitting-geometry.js';
@@ -365,7 +365,7 @@ export class SceneRenderer {
     let insetShift=0;
     if (this._camera === this._orthoCamera) {const H=Math.max(this._container.clientHeight,1),aspect=Math.max(this._container.clientWidth,1)/H;
       // WT-01 E-19: fit into the band the bottom dock leaves visible.
-      const fit=empty?{scale:1,shiftPx:0}:insetFit(H,overlapInsets(this._container.getBoundingClientRect(),stageOverlayRects(this._container)));
+      const fit=empty?{scale:1,shiftPx:0}:insetFit(H,stageInsets(this._container));
       const half=r * (preset ? 1.05 : 1.1)/Math.min(1,aspect)*fit.scale;this._syncOrthoFrustum(half);insetShift=fit.shiftPx*2*half/H;}
     const dist = this._camera === this._perspectiveCamera ? this._perspectiveFitDistance(r) : (r * 2.2);
     const dir = new THREE.Vector3(0, 0, 1);

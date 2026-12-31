@@ -372,12 +372,14 @@ export function initMacroTerminal(options) {
   el.scriptToggle.addEventListener('click', track(el.scriptToggle, 'click', () => toggleScriptPanel()));
   let uiTail=Promise.resolve();
   const enqueueUi=fn=>{const p=uiTail.then(fn,fn);uiTail=p.catch(()=>{});return p;};
-  const executeInputLineAsync=line=>enqueueUi(async()=>{
+  // A recording hears which lines ran here, so that it takes the line and not what the line changed.
+  let watcher=null;const watched=(script,run)=>{const end=watcher?.(script);return Promise.resolve(run()).finally(()=>end?.());};
+  const executeInputLineAsync=line=>enqueueUi(()=>watched(line,async()=>{
     setStatus('active','Executing macro command…');log('> '+line,'#94a3b8');
     try{const result=await executeMacroAsync(line,ctx);applyResult(result,line);setStatus('idle',result?.message||'Macro command executed');return {ok:true,result};}
     catch(e){log('✗ '+e.message,'#ef4444');setStatus('error',e.message);updateBadges();return {ok:false,error:e.message};}
-  });
-  const runScriptAsync=(script,options={})=>enqueueUi(async()=>{
+  }));
+  const runScriptAsync=(script,options={})=>enqueueUi(()=>watched(script,async()=>{
     const normalizedOptions=normalizeMacroScriptRunOptions({...options,sourceName:options.sourceName||'macro-terminal-script'});
     const lintReport=normalizedOptions.lintBeforeRun?lintScript(script,{sourceName:`${normalizedOptions.sourceName}-preflight`,enforceKnownCommands:true}):null;
     const runDecision=shouldRunMacroScriptAfterLint(lintReport,normalizedOptions);
@@ -423,15 +425,15 @@ export function initMacroTerminal(options) {
     emit('debug:trace',{scope:'macro-terminal',event:'SCRIPT_RESULT',ok:report.ok,timestamp:Date.now(),details:{summary:report.summary,sourceName:report.sourceName,lintBeforeRun:normalizedOptions.lintBeforeRun}});
     updateBadges();
     return report;
-  });
-  const runAtomic=script=>enqueueUi(async()=>{
+  }));
+  const runAtomic=script=>enqueueUi(()=>watched(script,async()=>{
     const scope=getDomain();setStatus('active','Preparing atomic engineering batch.');
     const report=await runAtomicEngineeringScript(script,ctx,{sourceName:'macro-terminal-atomic',isCurrent:()=>host.isConnected&&getDomain()===scope});
     lastScriptReport=report;lastScriptRunBlockedReport=null;
     for(const row of report.results)log('['+row.line+'] '+(row.ok?row.result.message:row.error.message),row.ok?'#4ade80':'#ef4444');
     const summary=report.ok?'Engineering batch applied in one Undo step':'Engineering batch not applied; no changes';
     log(summary,report.ok?'#4ade80':'#ef4444');setStatus(report.ok?'idle':'error',summary);updateBadges();return report;
-  });
+  }));
   el.runAtomicBtn?.addEventListener?.('click', track(el.runAtomicBtn, 'click', () => runAtomic(getScript())));
   el.runScriptBtn.addEventListener('click', track(el.runScriptBtn, 'click', () => runScriptAsync(getScript(), { stopOnError: Boolean(el.scriptStopOnError.checked), lintBeforeRun:Boolean(el.scriptLintBeforeRun.checked), sourceName: 'macro-terminal-panel' })));
   el.scriptExample.addEventListener('click', track(el.scriptExample, 'click', () => { setScript(buildMacroScriptExample()); toggleScriptPanel(true); }));
@@ -550,6 +552,8 @@ export function initMacroTerminal(options) {
     getLastScriptRunBlockedReport: () => lastScriptRunBlockedReport, getScriptLibrary, saveCurrentScriptToLibrary, loadScriptFromLibrary,
     deleteScriptFromLibrary, updateScriptLibraryEntryMetadata, exportScriptLibrary, importScriptLibraryFromJson, importScriptLibraryFromFile,
     setScriptLibraryFilter, getScriptLibraryFilter, getFilteredScriptLibrary, refreshScriptLibrarySelect,
+    watch(f){watcher=f;return ()=>{if(watcher===f)watcher=null;};}, log,
+    saveScript(entry){const r=upsertMacroScriptLibraryEntry(scriptLibrary,entry);scriptLibrary=r.entries;persistScriptLibrary(r.entry.id);return r.entry;},
     dispose, destroy: dispose,
   };
 }

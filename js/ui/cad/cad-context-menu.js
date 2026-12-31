@@ -5,6 +5,7 @@
  * right-clicks <4px, preserving right-drag pan cleanly).
  */
 
+import { commands } from '../../commands/index.js';
 import { pickCadEntityAtEvent } from '../../renderer/cad-entity-pick.js';
 
 export class CadContextMenu {
@@ -81,6 +82,10 @@ export class CadContextMenu {
         { label: 'Undo (Ctrl+Z)', action: () => coord.undo?.() },
         ...(coord.session?.commandHistory?.canRedo ? [{ label: 'Redo (Ctrl+Y)', action: () => coord.redo?.() }] : []),
       ];
+
+    const again = commands.last();
+    if (again) items.unshift({ label: `Repeat ${again.name}`, action: () => { coord.retireCommand?.(); commands.repeat(); } });
+    if (commands.mode()) items.push({ label: 'Mouse gestures...', action: () => commands.run('gestures') });
 
     const menu = document.createElement('div');
     menu.className = 'cad-context-menu';

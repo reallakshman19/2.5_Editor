@@ -4,6 +4,9 @@
 // The browser's own file dialogs cannot be answered from a test, so saving is a download here, as
 // in browsers without them; newContext({filePickers:true}) keeps them.
 const noFilePickers=()=>{delete window.showOpenFilePicker;delete window.showSaveFilePicker;};
+// These journeys were made with the side panel closed and the tool box open, as somebody would leave them who set it so. What a
+// new user gets, the panel that opens with a part and the values at the cursor alone, is tested with newContext({asNew:true}).
+const asLeft=()=>{try{const key='editor.last-options',now=JSON.parse(localStorage.getItem(key)||'{}');if(!now.panel||!now.hud)localStorage.setItem(key,JSON.stringify({panel:{follow:false},hud:{box:true},...now}));}catch{/* a page without storage */}};
 const ACTIONS=['click','dblclick','hover','check','uncheck','setChecked','selectOption','fill','press','focus'];
 const patched=new WeakSet();
 async function openPath(frame,selector,click){
@@ -29,11 +32,11 @@ function patchFrame(frame){
 }
 /** Takes a page (await it), or a browser type such as chromium before launch(), which it returns. */
 export function throughMenus(target){
- if(target.mainFrame){patchFrame(target.mainFrame());return target.addInitScript(noFilePickers);}
+ if(target.mainFrame){patchFrame(target.mainFrame());return Promise.all([target.addInitScript(noFilePickers),target.addInitScript(asLeft)]);}
  const proto=Object.getPrototypeOf(target);if(patched.has(proto))return target;patched.add(proto);
  for(const name of ['launch','launchPersistentContext']){const run=proto[name];if(!run)continue;proto[name]=async function(...args){
   const browser=await run.apply(this,args),context=browser.newContext?Object.getPrototypeOf(browser):null;
-  if(context&&!patched.has(context)){patched.add(context);const open=context.newContext;context.newContext=async function({filePickers,...options}={}){const c=await open.call(this,options);if(!filePickers)await c.addInitScript(noFilePickers);c.on('page',page=>patchFrame(page.mainFrame()));return c;};}
+  if(context&&!patched.has(context)){patched.add(context);const open=context.newContext;context.newContext=async function({filePickers,asNew=false,...options}={}){const c=await open.call(this,options);if(!asNew)await c.addInitScript(asLeft);if(!filePickers)await c.addInitScript(noFilePickers);c.on('page',page=>patchFrame(page.mainFrame()));return c;};}
   return browser;};}
  return target;
 }

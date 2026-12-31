@@ -143,8 +143,10 @@ export class ChangePropertiesCommand extends CadCommand {
    * @param {string} [properties.lineTypeMode]
    * @param {number} [properties.lineWeight]
    * @param {string} [properties.lineWeightMode]
+   * @param {number} [properties.lineTypeScale]
    */
   constructor(entityIds, properties = {}) {
+    if (properties.lineTypeScale != null && !(Number.isFinite(properties.lineTypeScale) && properties.lineTypeScale > 0)) throw new Error('Linetype scale must be more than 0');
     super({ name: 'CHANGE_PROPERTIES', description: `Change properties for ${entityIds.length} entities` });
     this.entityIds = Array.isArray(entityIds) ? entityIds : [entityIds];
     this.properties = properties;
@@ -170,6 +172,7 @@ export class ChangePropertiesCommand extends CadCommand {
       if (this.properties.lineType != null) entity.style.lineType = this.properties.lineType;
       if (this.properties.lineWeightMode != null) entity.style.lineWeightMode = this.properties.lineWeightMode;
       if (this.properties.lineWeight != null) entity.style.lineWeight = this.properties.lineWeight;
+      if (this.properties.lineTypeScale != null) entity.style.lineTypeScale = this.properties.lineTypeScale;
 
       entity.markModified();
 

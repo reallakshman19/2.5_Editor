@@ -26,6 +26,8 @@ export function lazySelectionBar(options){
    const s=options.source();if(!s)return options.status('Pick a part first','active')??false;if(s.native)return options.status('This works on pipes and steel, not on a flat drawing','active')??false;
    void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.change(kind)));});return true;
   },
+  /** Opens the list of what follows from a new size, class or section. False when another tool is open. */
+  changeTo(want){const s=options.source();if(!s||s.native||options.busy()||bar?.isOpen())return false;void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.changeTo(want)));});return true;},
   close(){bar?.close();},isOpen:()=>Boolean(bar?.isOpen()),captureDraft:()=>bar?.captureDraft()??null,
   destroy(){gone=true;for(const e of ['pointerup','keyup'])window.removeEventListener(e,first,true);bar?.destroy();bar=null;}};
 }

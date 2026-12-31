@@ -11,7 +11,7 @@ export function createChangeTools({host,renderer,source,components,resolver,choo
  const isOpen=()=>Boolean(panel?.isOpen()||matching);
  function open(want={}){
   const s=source();if(!s||s.native||panel?.isOpen())return false;stopMatch();
-  panel=openChangePanel({host,renderer,engine:s.engine,resolver,components,ids:s.ids,select:choose,status,want,onClose:()=>{panel=null;changed();}});changed();return Boolean(panel);
+  panel=openChangePanel({host,renderer,engine:s.engine,resolver,components,ids:want.ids||s.ids,select:choose,status,want,onClose:()=>{panel=null;changed();}});changed();return Boolean(panel);
  }
  /** What the clicked part has that the picked ones can take over. */
  const valuesOf=(model,part)=>{const [ref]=partIndex(model,[part]).values();return ref?matchValues(model,ref,part.type,resolver()):null;};

@@ -40,7 +40,7 @@ export async function runDesignerCatalogueBrowser(context,address){
   await page.evaluate(()=>window.__viewerShell.fitAll());const click=(await points())[0];await check('right click remains available after drag',async()=>{await page.mouse.click(click.x,click.y,{button:'right'});await menu.waitFor({state:'visible'});await selection(fixture[0]);await menu.getByRole('menuitem',{name:'Properties',exact:true}).click();assert.equal(await menu.count(),0);});
   await page.evaluate(()=>window.__viewerShell.fitAll());const first=(await points())[0];await page.mouse.click(first.x,first.y);await selection(fixture[0]);
   await check('direct property edit is scoped to selected segment and undoable',async()=>{
-   const field=page.getByRole('textbox',{name:'Component Tag / note',exact:true});await field.fill('CAT02-REAL');await page.getByRole('button',{name:'Apply selected properties',exact:true}).click();
+   const field=page.getByRole('textbox',{name:'Component Tag / note',exact:true});await field.fill('CAT02-REAL');await field.press('Enter');
    await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='cat02-A')?.segments[0].properties?.isonote==='CAT02-REAL');
    const proof=await page.evaluate(async()=>{const e=window.__viewerShell.getRouteEngine(),other=e.getRoutes().find(r=>r.id==='cat02-B').segments[0].properties?.isonote;const undo=await e.undoAsync(),value=e.getRoutes().find(r=>r.id==='cat02-A').segments[0].properties?.isonote;return {other:other??null,undo,value:value??null};});
    assert.deepEqual(proof,{other:null,undo:true,value:null});
@@ -103,6 +103,8 @@ export async function runDesignerCatalogueBrowser(context,address){
    await check('elevation input '+name,async()=>{assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),unknown?1:0);});
    await check('elevation resolve '+name,async()=>{await page.evaluate(async t=>{const shell=window.__viewerShell,e=shell.getRouteEngine();await e.executePrepared([{type:'ROUTE_NODE_MOVE',payload:{routeId:t.id,nodeId:t.nodeId,absolute:{x:0,y:9000,z:125}}}]);shell.selectComponent(e.getDerivedComponents().find(c=>c.id===t.componentId),null,'elevation-test');},target);assert.equal(await page.getByText('Unresolved datum (provisional XYZ)',{exact:true}).count(),0);});
   }
+  // The corner and offset fields wait behind "More options"; the form stays open once somebody opened it.
+  const moreOptions=async()=>{const more=page.locator('.hud-more');await more.waitFor();if(!await more.evaluate(n=>n.open))await more.locator('summary').click();};
   await check('IR23 actual route HUD catalogue corner and focused input',async()=>{
    await page.keyboard.press('Escape');
    const row=await page.evaluate(async()=>{
@@ -114,7 +116,7 @@ export async function runDesignerCatalogueBrowser(context,address){
    const original=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner'));
    await page.locator('#hifi-tool-line').click();
    await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir23-ui-corner');
-   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');
+   await moreOptions();await page.locator('[data-field="cornerMode"]').selectOption('catalogue');
    await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);
    await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');
    await page.locator('[data-field="elbowRecordId"]').fill(row.id);
@@ -129,7 +131,7 @@ export async function runDesignerCatalogueBrowser(context,address){
    assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')),original);
    // Exercise the real combined elevation/lateral action after reopening HUD.
    await page.locator('#hifi-tool-line').click();await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir23-ui-corner');
-   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
+   await moreOptions();await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
    await page.locator('[data-field="riseMm"]').fill('3000');await page.locator('[data-field="lateralMm"]').fill('4000');await page.locator('[data-field="runMm"]').fill('3000');await page.locator('[data-action="riser-run"]').click();
    await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner')?.engineering?.length===2,{},{timeout:15000});
    const offset=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir23-ui-corner'));
@@ -144,7 +146,7 @@ export async function runDesignerCatalogueBrowser(context,address){
    });
    const original=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset'));
    await page.locator('#hifi-tool-line').click();await page.waitForFunction(()=>window.__viewerShell.getHudState()?.mode==='line-draw'&&window.__viewerShell.getHudState()?.draft?.routeId==='ir26-ui-offset');
-   await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
+   await moreOptions();await page.locator('[data-field="cornerMode"]').selectOption('catalogue');await page.locator('[data-field="elbowSubtype"]').fill(row.subtype);await page.locator('[data-field="elbowEndType"]').fill(row.endType||'');await page.locator('[data-field="elbowRecordId"]').fill(row.id);
    await page.locator('[data-field="offsetAngle"]').selectOption('45');await page.locator('[data-field="offsetMode"]').selectOption('target');
    await page.locator('[data-field="targetX"]').fill('11000');await page.locator('[data-field="targetY"]').fill('29000');await page.locator('[data-field="targetZ"]').fill('6000');await page.locator('[data-action="riser-run"]').click();
    await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getRoutes().find(r=>r.id==='ir26-ui-offset')?.engineering?.length===2,{},{timeout:15000});

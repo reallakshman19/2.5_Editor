@@ -1,5 +1,7 @@
 // Puts valves, flanges, tees, reducers, supports and elbows onto a pipe. The pointer finds the axis of the pipe; a
 // preview and the distance to both ends show the place. A click breaks the pipe and inserts, as one undo step.
+import {during} from '../macros/live.js';
+import {opt,pt} from '../macros/words.js';
 import {createRecordFinder} from '../../core/engineering/part-change-records.js';
 import {PLACE_KINDS,FIRST_OPTIONS,placeFamilies,placeChoices,pipeFrames,pipeValues,placeCommands,tryOnPipe,freeRange,freeFitting,nextSupportName} from '../../core/engineering/place-on-pipe.js';
 import {isVisualRouteCorner} from '../../core/engineering/visual-route-corner.js';
@@ -27,12 +29,13 @@ function branchWays(axis){
 }
 export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,elbow,open,openTee}){
  const last=lastOptions('place.'+kind.toLowerCase(),{...FIRST_OPTIONS,from:'NEAR'}),drawn=lastOptions('pipe',{}),name=PLACE_KINDS[kind],ghost=createModelGhost(renderer,{symbols:true}),strip=openStrip({host,name,named:false,image:ICON[kind],close:()=>hud().cancel(),changed});
- let finder=null,frames=null,components=null,corners=null,made=0,target=null,typed='',pointer=null,turn=0,failure='',closed=false,seen={key:'',trial:null},busy=false,side=null,host0=null,offKeys=null;
+ let finder=null,frames=null,components=null,corners=null,made=0,tag='',target=null,typed='',pointer=null,turn=0,failure='',closed=false,seen={key:'',trial:null},busy=false,side=null,host0=null,offKeys=null;
  for(const k of ['size','schedule','rating'])if(!last[k]&&drawn[k])last[k]=drawn[k];
+ const picked=new Set(),source=f=>!['size','schedule','rating'].includes(f.key)||!f.value||picked.has(f.key)?'':f.fixed?'from the pipe':last[f.key]===f.value?'last used':'';
  const free=()=>last.how==='FREE'&&kind!=='ELBOW',model=()=>getEngine().getState().model;
  const load=()=>{components??=getEngine().getDerivedComponents();if(kind==='ELBOW')corners??=components.filter(isVisualRouteCorner);else frames??=pipeFrames(model());};
  function changed(key,value){
-  if(key==='distance')return;if(key==='part'){keepOptions('place.'+kind.toLowerCase());open(value);return;}if(key==='how'&&value==='FORM'){hud().showInsertMode(kind,null,true);return;}if(key==='how'&&value==='AUTOMATIC_TEE'){openTee();return;}
+  if(key==='distance')return;if(key==='tag'){tag=String(value).trim();return show();}picked.add(key);if(key==='part'){keepOptions('place.'+kind.toLowerCase());open(value);return;}if(key==='how'&&value==='FORM'){hud().showInsertMode(kind,null,true);return;}if(key==='how'&&value==='AUTOMATIC_TEE'){openTee();return;}
   last[key]=value;keepOptions('place.'+kind.toLowerCase());failure='';if(key==='how'){target=null;typed='';}show();}
  const choices=own=>placeChoices(kind,last,free()?null:own,{resolver:resolver(),finder});
  /** Everything about a place: the fitting for that pipe, where exactly, the distances, or why it can't be there. */
@@ -72,7 +75,7 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
    if(off)side=ways.reduce((a,b)=>dot(b,off)>dot(a,off)+1e-6?b:a);}
   return side&&ways.some(w=>dot(w,side)>.999)?side:ways[2]||ways[0];
  }
- const named=f=>kind==='SUPPORT'?{...f,payload:{...f.payload,supportName:nextSupportName(model())}}:f;
+ const named=f=>kind==='SUPPORT'?{...f,payload:{...f.payload,supportName:tag||nextSupportName(model())}}:f;
  const commandsFor=(t,id)=>placeCommands({frame:t.frame,stationMm:t.stationMm,fitting:id==='preview'?t.fitting:named(t.fitting),host:t.own,values:t.values,id,direction:t.direction||null,nodeId:t.nodeId||null});
  /** The preview is made once for a pipe and moves along with the pointer. */
  function preview(t){
@@ -87,9 +90,10 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
   if(!finder&&kind!=='ELBOW'){strip.fields([PART,{...HOW,value:last.how}]);strip.say('Loading the catalogue…');return;}
   load();if(!host0&&frames){const f=frames.findLast(f=>pipeValues(f.route,f.segment).size);if(f)host0=pipeValues(f.route,f.segment);}
   let t=target&&!free()&&kind!=='ELBOW'?solve(target):null,c=t?.c||(kind==='ELBOW'?null:choices(host0||{size:'',schedule:'',rating:''}));
-  const list=kind==='ELBOW'?[PART]:[PART,{...HOW,value:last.how},...c.fields.map(f=>({...f,name:{type:'Type',size:'Size',schedule:'Schedule',rating:'Class',ends:'Ends',joint:'Flanges and gaskets',branch:'Branch or small end',side:'Direction of the branch',flat:'Flat side',shoe:'Shoe'}[f.key]}))];
+  const list=kind==='ELBOW'?[PART]:[PART,{...HOW,value:last.how},...c.fields.map(f=>({...f,source:source(f),name:{type:'Type',size:'Size',schedule:'Schedule',rating:'Class',ends:'Ends',joint:'Flanges and gaskets',branch:'Branch or small end',side:'Direction of the branch',flat:'Flat side',shoe:'Shoe'}[f.key]}))];
   if(free())list.push({key:'along',name:'Direction',options:[['X','Along X'],['Y','Along Y'],['Z','Upright']],value:last.along},{key:'level',number:true,label:'Level mm',value:last.level});
   else if(kind!=='ELBOW'&&!c.fitting?.atEnd)list.push({key:'distance',below:true,number:true,keep:true,label:'Distance',placeholder:'mm',value:typed,input:v=>{typed=v;failure='';show();},enter:()=>void place(target)},{key:'from',below:true,name:'Distance from',title:'Weld-face choices measure along the straight pipe. Other choices include adjacent elbow takeout.',options:[['NEAR','from nearer end'],['A','from start'],['B','from end'],['A_FACE','from start weld face'],['B_FACE','from end weld face']],value:last.from});
+  if(kind==='SUPPORT'){const next=nextSupportName(model());list.push({key:'tag',below:true,label:'Tag',value:tag,placeholder:next,title:tag?'':next+' is the next free tag; type another one to use that'});}
   strip.fields(list);let problem=failure||t?.problem||(!t&&free()?c.problem:'')||'';
   if(t&&!t.problem){const no=preview(t);if(no)problem=readable(no);}else ghost.clear();
   if(kind==='ELBOW')strip.say(count+(problem||(target?'Click to put an elbow of the catalogue at this corner.':corners.length?'Point at a corner that has no elbow yet.':'Every corner has its elbow.')),problem?'problem':'');
@@ -106,6 +110,11 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
   load();if(kind==='ELBOW'){const T=renderer.getThree(),r=renderer._renderer.domElement.getBoundingClientRect(),v=new T.Vector3();let best=null;for(const c of corners){const q=scenePoint(c.geometry.cp);v.set(q.x,q.y,q.z).project(renderer._camera);const px=Math.hypot(r.left+(v.x+1)/2*r.width-ev.clientX,r.top+(1-v.y)/2*r.height-ev.clientY);if(px<20&&!(best?.px<=px))best={corner:c,point:c.geometry.cp,px};}return best;}
   const list=pipesUnder(renderer,frames,ev);if(!list.length)return null;const hit=list[turn%list.length];return {...hit,list,partId:'route:'+hit.frame.route.id+':seg:'+hit.frame.segment.id};
  }
+ /** The same placing as a macro line: by the point on the pipe, so that it also fits another drawing. */
+ function placeLine(s){
+  const key={type:'TYPE',ends:'ENDS',joint:'JOINT',branch:'BRANCH',flat:'FLAT',shoe:'SHOE'},d=s.direction;
+  return 'PLACE '+kind+' '+pt(s.nodeId?along(s.frame,s.stationMm):s.point)+s.c.fields.filter(f=>key[f.key]&&!f.fixed).map(f=>opt(key[f.key],f.key==='shoe'&&!f.value?'NO':f.value)).join('')+(d&&kind==='TEE'?opt('DIRECTION',Math.abs(d.z)>.999?d.z>0?'UP':'DOWN':pt(d)):'')+(s.values.gasketMm?opt('GASKET_MM',s.values.gasketMm):'')+(kind==='SUPPORT'&&tag?opt('NAME',tag):'');
+ }
  async function place(t,isCurrent=()=>!closed){
   if(busy)return false;const engine=getEngine();busy=true;
   try{
@@ -113,9 +122,9 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
    if(!finder)throw Error('The catalogue is still loading.');if(!t)throw Error('No pipe here. Point at a pipe, or choose “Free, without a pipe”.');
    const s=solve(t);if(s.problem)throw Error(s.problem);const before=model();if(!before.routes.includes(s.frame.route))throw Error('The pipe changed meanwhile. Point at it again.');
    const commands=commandsFor(s,'part:'+crypto.randomUUID()),trial=tryOnPipe(s.frame,commands);if(trial.problem)throw Error(readable(trial.problem));
-   if(!await engine.executePrepared(commands,{isCurrent}))return false;
+   if(!await during(()=>placeLine(s),[],()=>engine.executePrepared(commands,{isCurrent})))return false;
    const line=pipeText(s.frame),fresh=addedFindings(before,model(),{routeIds:[s.frame.route.id]}).filter(f=>f.kind!=='SUPPORT'&&f.level!=='note');
-   keepOptions('place.'+kind.toLowerCase(),Object.fromEntries(s.c.fields.filter(f=>!f.fixed).map(f=>[f.key,f.value])));made++;typed='';target=null;failure='';const field=strip.input('distance');if(field){field.value='';field.blur();}
+   keepOptions('place.'+kind.toLowerCase(),Object.fromEntries(s.c.fields.filter(f=>!f.fixed).map(f=>[f.key,f.value])));made++;typed=tag='';target=null;failure='';const field=strip.input('distance');if(field){field.value='';field.blur();}
    const far=s.right<s.left;
    const text=s.fitting.name+' placed on '+line.replace(/^Pipe/,'pipe')+(s.nodeId?', '+s.where:', '+mm(far?s.right:s.left)+' from the '+s.ends[far?1:0].name)+' · Ctrl+Z undoes it';status(fresh.length?text+'. Check: '+readable(fresh[0].text):text,fresh.length?'active':'ok');return true;
   }catch(e){failure=readable(e.message);return false;}finally{busy=false;if(!closed)show();}

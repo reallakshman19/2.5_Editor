@@ -22,11 +22,22 @@ async function steps({page,context,errors},three,theme){
  if(theme==='light')await page.evaluate(()=>document.getElementById('hifi-theme-toggle').click());
  if(three){await page.locator('#hifi-tab-three-edit').click();await page.waitForFunction(()=>window.__threeEdit?.renderer?._camera);await page.waitForTimeout(500);await page.evaluate(()=>window.__threeEdit.renderer.setView('plan'));}else{await page.keyboard.press('Escape');await page.locator('#hifi-btn-fit-main').click();}
  await page.waitForTimeout(500);const start=await me.model(),gone=()=>me.until(()=>panel.count(),n=>n===0,'the panel closes'),listed=want=>me.until(text,t=>{assert.match(t,want);},'the list '+want),field=n=>panel.getByLabel(n,{exact:true});
- const button=async n=>{const b=page.getByRole('button',{name:n+' selection',exact:true}).locator('visible=true');await me.until(()=>b.count(),c=>c===1,'the button '+n);await me.press(b,n);},open=async()=>{await button('Change');await me.until(()=>panel.locator('.change-fields input,.change-fields select').count(),n=>n>0,'the panel');};
+ const told=async e=>{e.message+=' After '+JSON.stringify(await page.evaluate(({x,y})=>({hits:window.__hits.slice(-5),there:document.elementsFromPoint(x,y).slice(0,4).map(n=>n.tagName+'.'+n.className),bars:[...document.querySelectorAll('.edit-bar')].map(b=>[b.hidden,...['left','top','right','bottom'].map(k=>Math.round(b.getBoundingClientRect()[k])),b.innerText.replace(/\s+/g,' ')].join()),at:[x,y],panel:document.getElementById('hifi-inspector-shell')?.className}),me.pos))+' picked '+JSON.stringify((await me.picked()).slice(0,3))+' '+await me.status();throw e;};
+ const button=async n=>{const b=page.getByRole('button',{name:n+' selection',exact:true}).locator('visible=true');await me.until(()=>b.count(),c=>c===1,'the button '+n).catch(told);await me.press(b,n);},open=async()=>{await button('Change');await me.until(()=>panel.locator('.change-fields input,.change-fields select').count(),n=>n>0,'the panel').catch(told);};
+ // What the last presses met, for the message when a panel does not come.
+ await page.evaluate(()=>{window.__hits=[];for(const n of ['pointerdown','click'])window.addEventListener(n,e=>window.__hits.push(n+' '+e.target.tagName+' '+(e.target.closest?.('button')?.getAttribute('aria-label')||e.target.className)+' '+Math.round(e.timeStamp)),true);});
 
  // A double click where one was enough, a size that does not exist, then Esc: nothing has changed.
  await me.double(await at([10200,3250,4500]));await me.until(()=>me.picked(),ids=>assert.equal(ids.length,32),'whole line');await open();await me.type(210);await listed(/Size DN 210 is not in the catalogue. Near: 200, 250/);
  await me.type(200);await listed(/Gate valve set\s+2/);await shot('list');await me.key('Escape');await gone();assert.ok(same(await me.model(),start),'Esc changes nothing');done(name+': a wrong size is named, Esc leaves everything as it was');
+
+ // A press that comes before the bar has caught up with a new pick counts for what is picked now. The next pictures are held back
+ // for this, as on a slow machine. The bar still belongs to one pipe when Change is pressed for the whole line.
+ const label=()=>page.locator('.edit-bar:visible').getAttribute('aria-label');await me.key('Escape');await me.click(await at([16500,3250,4500]));await me.until(()=>me.picked(),ids=>assert.equal(ids.length,1),'one pipe').catch(told);assert.match((await me.picked())[0],/:seg:/,'a pipe, and no support');await button('Change');await me.key('Escape');await gone();const alone=await label();
+ const twice=await at([10200,3250,4500]);await page.evaluate(()=>{const draw=window.requestAnimationFrame;window.__draw=draw;window.requestAnimationFrame=f=>setTimeout(()=>draw(f),2500);});
+ await me.double(twice);await me.until(()=>me.picked(),ids=>assert.equal(ids.length,32),'whole line');const stale=await page.evaluate(()=>[...document.querySelectorAll('.edit-bar')].find(b=>b.checkVisibility())?.getAttribute('aria-label')??null);
+ await button('Change');await page.waitForTimeout(3000);await page.evaluate(()=>{window.requestAnimationFrame=window.__draw;});assert.ok(stale===alone||stale===null&&!three,'the bar had not caught up yet: '+stale);
+ assert.equal(await panel.count(),1,'the panel stays open: '+await me.status());await listed(/One undo step|Size|Shortest/);await me.key('Escape');await gone();assert.ok(same(await me.model(),start));done(name+': a press before the bar has caught up counts');
 
  // The bottom of the pipe stays, the supports suit the new size, an eccentric reducer.
  await open();await me.type(200);await listed(/Shortest pipe left/);await me.press(panel.getByLabel('bottom of pipe'),'bottom of pipe');await listed(/25.4 mm up/);

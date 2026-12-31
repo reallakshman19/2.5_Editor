@@ -103,6 +103,10 @@ test('Chromium 862x698 & 640x520: overlay non-overlap, Space/Left/Middle/Right m
   expect(afterLeft.target).toEqual(beforeLeft.target);
 
   // 2) Space + Left-drag where Space is released BEFORE mouseup MUST still pan
+  // What the rectangle picked brings its tool bar and the side panel; they go first, so that the drag starts on the drawing.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y) === window._sceneRenderer._renderer.domElement, [cx, cy], { timeout: 5000 });
+  await page.waitForTimeout(400);
   const beforeSpace = await camState();
   await page.keyboard.down('Space');
   await page.mouse.move(cx, cy);
@@ -115,15 +119,23 @@ test('Chromium 862x698 & 640x520: overlay non-overlap, Space/Left/Middle/Right m
   expect(movedSpace).toBeGreaterThan(1);
   expect(afterSpace.leftBtn).toBeNull();
 
-  // 3) Right-drag pan moves camera without leaving context menu open; short right-click opens compact menu, Esc closes
+  // 3) Right-drag opens the gesture ring and leaves the view alone, middle-drag moves it; neither leaves a context menu open;
+  //    short right-click opens compact menu, Esc closes
+  const moved = (a, b) => Math.hypot(a.target[0] - b.target[0], a.target[1] - b.target[1]);
+  await page.waitForTimeout(1500);
   const beforeRight = await camState();
   await page.mouse.move(cx, cy);
   await page.mouse.down({ button: 'right' });
   await page.mouse.move(cx - 90, cy + 50, { steps: 5 });
+  await page.waitForSelector('.gesture-ring .is-at', { timeout: 5000 });
+  await page.mouse.move(cx, cy, { steps: 5 });
   await page.mouse.up({ button: 'right' });
-  const afterRight = await camState();
-  const movedRight = Math.hypot(afterRight.target[0] - beforeRight.target[0], afterRight.target[1] - beforeRight.target[1]);
-  expect(movedRight).toBeGreaterThan(1);
+  expect(moved(await camState(), beforeRight)).toBeLessThan(1);
+  expect(await page.locator('.cad-context-menu').count()).toBe(0);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(cx - 90, cy + 50, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  expect(moved(await camState(), beforeRight)).toBeGreaterThan(1);
   expect(await page.locator('.cad-context-menu').count()).toBe(0);
 
   await page.mouse.click(cx, cy, { button: 'right' });

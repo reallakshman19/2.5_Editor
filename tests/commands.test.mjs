@@ -38,6 +38,7 @@ test('every command starts something that exists',()=>{
   else if(kind==='steel')assert.match(arg,/^(BEAM|COLUMN|BRACE)$/,at);
   else if(kind==='bar')assert.match(arg,/^(change|match|swap)$/,at);
   else if(kind==='pick')assert.match(arg,/^(line|alike|all)$/,at);
+  else if(kind==='aid')assert.match(arg,/^(cursor|record|macros|gestures|repeat)$/,at);
   else if(kind==='word')assert.equal(mode,'draw',at);
   else{assert.equal(kind,'3d',at);assert.ok(arg.startsWith('common.')?tools.has(arg.slice(7)):arg.startsWith('3d.')&&views.length,at);}
  }
