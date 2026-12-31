@@ -18,6 +18,7 @@ export function styleCommand(doc,setup,was={dim:{},text:{}}){
  for(const [kind,before,after] of [['text',textStyles(doc),setup.textStyles??textStyles(null)],['dim',dimStyles(doc),setup.dimStyles??dimStyles(null)]])for(const s of after){
   const old=before.find(o=>key(o.name)===key(was[kind]?.[s.name]??s.name));if(!old||old.name===s.name&&old.height===s.height)continue;const k=s.height/old.height;
   for(const e of usersOf(doc,kind,old.name)){
+   const layer=doc.getLayer?.(e.layerId);if(layer?.locked||layer?.frozen)throw Error(`An object of ${old.name} is on the locked or frozen layer ${e.layerId}. Open that layer first`);
    if(kind==='text')steps.push(new EditTextCommand(e.id,{styleName:s.name,height:tidy(e.attributes.height*k)}));
    else steps.push(new SetDimensionStyleCommand([e.id],s.name,tidy((statedTextHeight(e,doc)??s.height)*k)));
   }}

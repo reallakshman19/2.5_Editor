@@ -167,7 +167,7 @@ export function dressDrawing(bytes, document, { sheets = true, comment = true } 
   const dressed = patches.length ? composeBytes(bytes, patches) : bytes;
   if (!comment || stream.binary || stream.bomLength) return dressed;
   let last = 0; const list = patches.map(p => { const row = [p.start - last, p.bytes.length, ...(p.end > p.start ? [toBase64(bytes.subarray(p.start, p.end))] : [])]; last = p.end; return row; });
-  const note = JSON.stringify({ size: bytes.length, crc: crc32(bytes), patches: list, pictures: pictured, setup }).replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), lines = [];
+  const note = JSON.stringify({ size: bytes.length, crc: crc32(bytes), whole: crc32(dressed), patches: list, pictures: pictured, setup }).replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), lines = [];
   for (let i = 0; i < note.length; i += CHUNK) lines.push(note.slice(i, i + CHUNK));
   // Before the end of the file and not at its start, where some programs look for the first section to know a DXF.
   const body = lines.map(l => `999${nl}${l}${nl}`).join(''), noteBytes = ascii.encode(body + `999${nl}${MARK} ${body.length}${nl}`), at = file.eof + dressed.length - bytes.length, out = new Uint8Array(dressed.length + noteBytes.length);
@@ -235,6 +235,8 @@ export function undressDrawing(input) {
     const end = all.length - found[4].length, start = end - found[1].length - Number(found[3]); if (start < 0) return plain;
     const text = latin.decode(all.subarray(start, end - found[1].length)).split(found[2]), note = JSON.parse(text.filter((_, i) => i % 2).join(''));
     const bytes = new Uint8Array(all.length - (end - start)); bytes.set(all.subarray(0, start)); bytes.set(all.subarray(end), start);
+    // Also a change of what was added, such as a title filled in by hand, makes it a file of somebody else.
+    if (crc32(bytes) !== note.whole) return plain;
     const out = new Uint8Array(note.size); let from = 0, to = 0; const copy = n => { if (n < 0 || from + n > bytes.length || to + n > out.length) throw Error('Moved'); out.set(bytes.subarray(from, from + n), to); from += n; to += n; };
     for (const [gap, length, old] of note.patches) { copy(gap); from += length; if (old) { const b = fromBase64(old); out.set(b, to); to += b.length; } }
     copy(note.size - to);

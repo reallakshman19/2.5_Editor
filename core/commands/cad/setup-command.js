@@ -17,10 +17,10 @@ export class SetSetupCommand extends CadCommand{
 /** Gives dimensions a style and with it a text height in the units of the drawing. An empty name takes the style off. */
 export class SetDimensionStyleCommand extends CadCommand{
  constructor(entityIds,styleName,textHeight){super({name:'SET_DIM_STYLE',description:'Change the style of dimensions'});this.entityIds=[...entityIds||[]];this.styleName=String(styleName??'');this.textHeight=Number(textHeight);this.before=[];}
- validateOperands(document,entities){
+ validateOperands(document,entities,ctx=null){
   if(!entities.length||entities.some(e=>e.type!=='DIMENSION'))throw Error('Choose dimensions for a dimension style');
   if(!(this.textHeight>0)||!Number.isFinite(this.textHeight))throw Error('Text height must be positive');
-  if(this.styleName&&!ownDimStyle(document,this.styleName)&&!document.tables.dimStyles.hasRecord(this.styleName))throw Error('Unknown dimension style');
+  if(this.styleName&&!ownDimStyle(ctx?.styled||document,this.styleName)&&!document.tables.dimStyles.hasRecord(this.styleName))throw Error('Unknown dimension style');
  }
  execute(document){
   this.validate(document);const changes=new ChangeSet(this.name);this.before=[];

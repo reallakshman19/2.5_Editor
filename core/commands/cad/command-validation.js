@@ -17,6 +17,7 @@ export function validateCommand(command, document, context = null) {
   if (command.commands) {
     for (const child of command.commands) {
       validateCommand(child, document, ctx);
+      if (child?.name === 'SET_SETUP') ctx.styled = { setup: child.setup, tables: document.tables };
       if (child?.name === 'CREATE_LAYER') {
         const layerKey = String(child.layerName || child.layer?.name || child.layerParams?.name || '').trim().toUpperCase();
         if (layerKey) ctx.plannedLayers.add(layerKey);
@@ -76,7 +77,7 @@ export function validateCommand(command, document, context = null) {
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
     if(command.updates.styleName) {
       const styleKey = String(command.updates.styleName).trim();
-      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey) && !ownTextStyle(document, styleKey)) {
+      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey) && !ownTextStyle(ctx.styled || document, styleKey)) {
         throw new Error('Unknown text style');
       }
     }
