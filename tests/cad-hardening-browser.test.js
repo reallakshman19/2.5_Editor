@@ -127,7 +127,7 @@ test('Chromium 862x698 & 640x520: overlay non-overlap, Space/Left/Middle/Right m
   await page.mouse.move(cx, cy);
   await page.mouse.down({ button: 'right' });
   await page.mouse.move(cx - 90, cy + 50, { steps: 5 });
-  await page.waitForSelector('.gesture-ring:not([hidden])', { timeout: 5000 });
+  await page.waitForSelector('.gesture-ring .is-at', { timeout: 5000 });
   await page.mouse.move(cx, cy, { steps: 5 });
   await page.mouse.up({ button: 'right' });
   expect(moved(await camState(), beforeRight)).toBeLessThan(1);

@@ -38,7 +38,7 @@ async function journey(three){
  await me.drag(c,d,{keys:['Shift']});await wait([...cross.map(steelId),...inside,...tail,...bends],'Shift adds what is inside');
  // Shift+click takes one away and puts it back.
  const one=cross.filter(r=>r.nodes[0].x===18000&&level(r,8000)).map(steelId),on=await at([18000,7000,8000]),all=[...cross.map(steelId),...inside,...tail,...bends];
- await me.click(on,{keys:['Shift']});await wait(all.filter(id=>!one.includes(id)),'Shift+click takes one away');await me.click(on,{keys:['Shift']});await wait(all,'and puts it back');
+ await me.click(on,{keys:['Shift']});await wait(all.filter(id=>!one.includes(id)),'Shift+click takes one away');const under=await page.evaluate(({x,y})=>{const e=document.elementFromPoint(x,y),b=document.querySelector('.edit-bar')?.getBoundingClientRect();return {under:e?.id||e?.className||e?.localName,bar:b&&[b.left,b.top,b.right,b.bottom].map(Math.round),x,y};},on);await me.click(on,{keys:['Shift']});await wait(all,'and puts it back, where there was '+JSON.stringify(under));
  await me.click(await at([3000,-1500,0]));await wait([],'a click beside everything lets go');done(name+': rectangle to both sides, Shift, one by one');
 
  // Double-click: the whole line; for steel everything of the same kind and section.
