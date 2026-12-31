@@ -60,6 +60,10 @@ export function diagnosticRouteFragment(route, includePipes, maxRows) {
     union(a, b);
     a.degree++;
     b.degree++;
+    a.owner ??= segment.id;
+    b.owner ??= segment.id;
+    (a.beside ??= new Set()).add(b);
+    (b.beside ??= new Set()).add(a);
     if (distance(a.point, b.point) < 1e-7) {
       report.note('ZERO_LENGTH', route.id, segment.id, 'Zero length segment');
       if (isPipe(segment)) excludedPipes++;
@@ -118,6 +122,8 @@ export function diagnosticRouteFragment(route, includePipes, maxRows) {
       for (const port of distinct) {
         union(first, port);
         port.degree++;
+        port.owner ??= record.id;
+        for (const other of distinct) if (other !== port) (port.beside ??= new Set()).add(other);
       }
     }
     for (let i = 0; i < distinct.length; i++) {

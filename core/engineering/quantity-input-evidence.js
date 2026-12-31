@@ -26,6 +26,14 @@ export function pipeInputGaps({size,odMm,wallThicknessMm,schedule,pipingClass,ma
  if(!present(material))out.push(['PIPE_MATERIAL_UNASSIGNED','Material unassigned']);
  return out;
 }
+/**
+ * The catalogue record of a part. A tee whose branch was open when it was placed has no record of its own, only the
+ * values it was made with; its weight then names the record.
+ */
+export function catalogueRecordOf(attributes={}){
+ if(present(attributes['CATALOGUE-RECORD-ID']))return String(attributes['CATALOGUE-RECORD-ID']);
+ try{return String(JSON.parse(attributes['CATALOGUE-FIELD-SOURCES']||'{}').weight?.recordId??'');}catch{return '';}
+}
 /** Where the declared mass of a part stands in the catalogue: {recordId,doubt}, or null when it was typed. */
 export function catalogueMassSource(attributes={}){
  const id=attributes['CATALOGUE-RECORD-ID'];if(placedRecordMass(attributes)!==null)return {recordId:id,doubt:weightDoubt(id)};

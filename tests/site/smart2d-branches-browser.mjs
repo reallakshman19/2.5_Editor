@@ -358,8 +358,8 @@ async function originals(wtFile,sketchFile) {
     await pickerOpen(page,sketchFile,7);
     await clickId(page,'hifi-btn-engineering-diagnostics');
     await diag.locator('.engineering-report-summary').filter({hasText:'7 connected groups · 35 pipe segments · 0 missing OD'}).waitFor();
-    await diag.getByText(/PIPE_OVERLAP: 3/).first().waitFor();
-    await diag.getByText(/UNRESOLVED_ATTACHMENT: 1/).first().waitFor();
+    await diag.getByText('Pipes that run into each other: 3',{exact:true}).first().waitFor();
+    await diag.locator('tr[data-finding=UNRESOLVED_ATTACHMENT]').first().waitFor();
     assert.deepEqual(errors,[]);
     receipts.audit={inputHashes:[sha(wt),sha(sketch)],load,actions,uxmlDelivery:uxml.delivery,portableDelivery:project.delivery,uxmlDiskError:uxml.diskError,projectDiskError:project.diskError};
     console.log('ok - original WT01 viewport links and saved replay, original sketch diagnostics');

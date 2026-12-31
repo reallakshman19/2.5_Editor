@@ -354,10 +354,10 @@ async function clearance(page,{expected,pause=false,shortLeg=false}){
  }
  const timer=performance.now();
  await phase(page,'complete');
- await panel.getByText('PIPE_OVERLAP: '+expected,{exact:true}).waitFor();
- if(shortLeg)await panel.getByText(/UNRESOLVED_ATTACHMENT: 1/).first().waitFor();
+ await panel.getByText('Pipes that run into each other: '+expected,{exact:true}).waitFor();
+ if(shortLeg)await panel.locator('tr[data-finding=UNRESOLVED_ATTACHMENT]').first().waitFor();
  const coverage=await panel.getByRole('progressbar',{name:'Pipe coverage'}).evaluate(node=>node.value);
- if(pause)await panel.getByText('witness-200',{exact:true}).first().waitFor();
+ if(pause)await panel.getByText('witness-200, witness-240',{exact:true}).first().waitFor();
  await panel.getByRole('button',{name:'Close',exact:true}).click();
  return {coverage,pausedAt,elapsedMs:performance.now()-timer,overlaps:expected};
 }

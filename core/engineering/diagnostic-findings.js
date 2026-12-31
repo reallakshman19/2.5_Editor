@@ -1,3 +1,5 @@
+/** Up to this distance, in mm, two ends are at the same place. */
+export const MEET_MM = .01;
 export function findings(maxRows) {
   const rows = [], counts = {};
   return {

@@ -156,6 +156,10 @@ export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedCompo
     return true;
   }
   if (routeId && routeEngine?.getState().model.routes.some(route=>route.id===routeId)) {
+    if(attrs.ENGINEERING_ATTACHMENT_ID&&routeEngine.executeNetwork){
+      routeEngine.executeNetwork({type:'deleteParts',routeId,parts:[{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID}]}).then(r=>{if(!r)return;selectComponent?.(null,null,'delete-selected');setViewerStatus?.(['Deleted',...(r.warnings||[])].join(' · '),'ok');}).catch(e=>setViewerStatus?.(e.message,'error'));
+      return true;
+    }
     const command=attrs.ENGINEERING_ATTACHMENT_ID?{type:'DELETE_PIPE_ATTACHMENT',payload:{routeId,id:attrs.ENGINEERING_ATTACHMENT_ID},meta:{source:'delete-selected'}}:{
       type: 'ROUTE_DELETE',
       payload: segmentId ? { routeId, segmentId } : (nodeId ? { routeId, nodeId } : { routeId }),

@@ -1,5 +1,6 @@
 import {findings, nodePair} from './diagnostic-findings.js';
 import {diagnosticRouteFragment, distance} from './diagnostic-route-fragment.js';
+import {lineFindings, meetingEnds} from './line-check.js';
 
 const junctionTypes = new Set(['OLET', 'TEE', 'EQUAL-TEE', 'REDUCING-TEE']);
 const openDetail = 'Open end — may be intentional';
@@ -16,8 +17,8 @@ const nodeCode = (degree, nonphysical) => {
 export class DiagnosticTopology {
   constructor() { this.cache = new WeakMap(); }
 
-  async prepare(routes, connections, inline, {maxRows, includePipes = true, yieldControl = async () => {}}) {
-    const fragments = new Map();
+  async prepare(source, connections, inline, {maxRows, includePipes = true, yieldControl = async () => {}}) {
+    const fragments = new Map(), routes = [...source];
     let rebuiltRoutes = 0, reusedRoutes = 0;
     for (const route of routes) {
       let cached = this.cache.get(route);
@@ -29,12 +30,12 @@ export class DiagnosticTopology {
       if (cached.value) fragments.set(route.id, cached.value);
       if ((rebuiltRoutes + reusedRoutes) % 16 === 0) await yieldControl();
     }
-    return {...joinFragments(fragments, connections, inline, maxRows), fragments, rebuiltRoutes, reusedRoutes};
+    return {...joinFragments(fragments, connections, inline, maxRows, routes), fragments, rebuiltRoutes, reusedRoutes};
   }
 }
 
-function joinFragments(fragments, connections, inline, maxRows) {
-  const report = findings(maxRows), touched = new Map(), groups = new Map();
+function joinFragments(fragments, connections, inline, maxRows, routes) {
+  const report = findings(maxRows), late = findings(maxRows), touched = new Map(), groups = new Map();
   const direct = new Map(), externalLinks = new Set(), junctions = new Map();
   let networkCount = 0, pipeCount = 0, missingOD = 0, excludedPipes = 0;
   const nodeAt = ref => fragments.get(ref?.routeId)?.nodes.get(ref.nodeId);
@@ -98,8 +99,8 @@ function joinFragments(fragments, connections, inline, maxRows) {
     if (gap > .001) report.note('CONNECTION_GAP', link.a.routeId, link.id, gap.toFixed(3) + ' mm existing gap');
   }
   for (const component of inline) {
-    if (!component.metadata?.stagedPortOwnership) continue;
-    const refs = component.metadata.portRefs || {};
+    // An elbow or tee made from a corner joins its pipes through its ports, like a fitting of a source file.
+    const refs = component.metadata?.portRefs || {};
     const physical = new Map();
     for (const ref of [refs.ep1, refs.ep2, refs.bp]) {
       if (ref) physical.set(JSON.stringify([ref.routeId, ref.nodeId]), nodeAt(ref));
@@ -134,28 +135,31 @@ function joinFragments(fragments, connections, inline, maxRows) {
 
   // Update the local tallies with only the endpoints touched by inter-route
   // relations, while retaining a bounded list of representative findings.
+  const states = node => touched.get(node) || node, open = [];
   for (const fragment of fragments.values()) {
-    report.count('OPEN_END', fragment.ends.length);
-    report.count('ISOLATED_NODE', fragment.isolated.length);
-    for (const [group, code, detail] of [[fragment.ends, 'OPEN_END', openDetail], [fragment.isolated, 'ISOLATED_NODE', isolatedDetail]]) {
-      for (const node of group) {
-        if (report.rows.length >= maxRows) break;
-        const changed = touched.get(node);
-        if (!changed || nodeCode(changed.degree, changed.nonphysical) === code) {
-          report.rows.push({code, routeId: node.routeId, entityId: node.point.id, detail});
-        }
-      }
-    }
+    for (const node of fragment.ends) if (nodeCode(states(node).degree, states(node).nonphysical) === 'OPEN_END') open.push(node);
+    for (const node of fragment.isolated) if (nodeCode(states(node).degree, states(node).nonphysical) === 'ISOLATED_NODE') late.note('ISOLATED_NODE', node.routeId, node.point.id, isolatedDetail);
   }
   for (const [node, change] of touched) {
     const previous = nodeCode(node.degree, node.nonphysical), next = nodeCode(change.degree, change.nonphysical);
     if (next === previous) continue;
-    if (previous) {
-      report.count(previous, -1);
-      if (report.counts[previous] === 0) delete report.counts[previous];
-    }
-    if (next) report.note(next, node.routeId, node.point.id, next === 'OPEN_END' ? openDetail : isolatedDetail);
+    if (next === 'OPEN_END') open.push(node);
+    else if (next) late.note(next, node.routeId, node.point.id, isolatedDetail);
   }
+  // Two ends that meet with nothing to hold them together, or with a small gap between them, are one finding and
+  // not two open ends. They still are two groups: a joint is only what somebody has joined.
+  const pairs = meetingEnds(open), met = new Set();
+  for (const {a, b} of pairs) met.add(a).add(b);
+  for (const node of open) if (!met.has(node)) late.note('OPEN_END', node.routeId, node.point.id, openDetail);
+  for (const row of lineFindings({routes: routes.filter(route => fragments.has(route.id)), components: inline, connections, pairs,
+    groupOf: (routeId, nodeId) => { const node = nodeAt({routeId, nodeId}); return node && group(node); }})) {
+    const {code, routeId, entityId, detail, ...extra} = row;
+    // The network has said so already, port by port.
+    if (code === 'SIZE_AT_JOINT' && report.counts.FITTING_PORT_SIZE_MISMATCH && report.rows.some(r => r.code === 'FITTING_PORT_SIZE_MISMATCH' && row.parts.some(p => p.id === r.entityId))) continue;
+    report.note(code, routeId, entityId, detail, extra);
+  }
+  // What has to be looked at comes first, ends that may be meant to be open come last.
+  report.add(late);
   const topology = {rows: report.rows, counts: report.counts, omittedRows: report.omittedRows,
     networkCount, pipeCount, missingOD, excludedPipes, legacyInlineCount: inline.length};
   return {topology, direct, externalLinks, junctions};

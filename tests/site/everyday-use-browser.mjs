@@ -31,7 +31,7 @@ async function clash(){
  const {page,context,errors}=await openEditor(browser,site.url);await openProject(page,{name:'pipe-through-column.solidplan',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))},12);
  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>/^(Engineering )?diagnostics$/i.test(b.textContent.trim())).click());
  await page.getByRole('button',{name:'Detailed physical contacts'}).click();await page.waitForFunction(()=>document.querySelector('.engineering-contact-results')?.childElementCount>0,null,{timeout:30000});
- const report=await page.locator('dialog[open]').innerText();assert.match(report,/OPEN_END: 2\b/,'only the pipe has open ends');assert.match(report,/12 solids/);
+ const report=await page.locator('dialog[open]').innerText();assert.match(report,/Open ends: 2\b/,'only the pipe has open ends');assert.match(report,/12 solids/);
  assert.match(report,/CONNECTED_SURFACE_CONTACT: 19 · MESH_SURFACE_CONTACT: 1\b/);assert.match(report,/\nMESH_SURFACE_CONTACT[^\n]*C1:[^\n]*P1:/);done('A pipe through a column is the only clash; 19 frame joints count as connected');
  assert.deepEqual(errors,[]);await context.close();
 }

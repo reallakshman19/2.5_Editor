@@ -1,61 +1,14 @@
-import {ownWorkspaceDialog} from './workspace-overlay-lifecycle.js';
-import {engineeringTableViewport,engineeringDisclosure} from './engineering-ui-layout.js';
-import {MTO_COLUMNS,OCCURRENCE_COLUMNS,inventoryCsv} from '../../formats/engineering/export-mto-csv.js';
-import {inventorySheets,XLSX_MIME} from '../../formats/engineering/export-mto-xlsx.js';
-import {engineeringTablePages} from './engineering-table-pages.js';
-import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
-import {SUPPORT_COLUMNS,supportCell} from '../../core/engineering/support-schedule.js';
-import {nominalSizeLabel} from '../../core/engineering/nominal-size.js';
-import {FUNCTION_ONLY_SUPPORT} from '../../core/engineering/inventory-grouping.js';
-import {QUANTITY_FIELDS} from '../../core/engineering/engineering-quantities.js';
-import {steelScheduleSection,steelSummaryText} from './steel-schedule-section.js';
 import {EngineeringInventoryClient} from '../../runtime/engineering/inventory-client.js';
-const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-const columns=[['type','Component'],['size','Size'],['schedule','Schedule'],['pipingClass','Class'],['material','Material'],['insulation','Insulation'],['preset','Subtype / restraint'],['count','Count'],['lengthMm','Pipe length (m)'],['unresolved','Warnings'],['metalVolumeM3','Metal volume (m³)'],['capacityM3','Internal capacity (m³)'],['pipingLateralAreaM2','Piping lateral skin (m²)'],['supportTotalBoundaryAreaM2','Support total boundary (m²)'],['supportExteriorAccessibleAreaM2','Support exterior-accessible (m²)'],['supportEnclosedCavityAreaM2','Support enclosed cavity (m²)'],['insulationVolumeM3','Insulation volume (m³)'],['modeledMetalMassKg','Modeled metal mass (kg)'],['dryMassKg','Dry mass (kg)'],['contentsMassKg','Contents mass (kg)'],['insulationMassKg','Insulation mass (kg)'],['operatingMassKg','Operating mass (kg)']];
-const physicalColumns=[['rating','Rating'],['facing','Facing'],['endType','End type'],['catalogueRecordId','Catalogue record'],['catalogueRevision','Source revision'],['massNote','Weight note'],['placementStatus','Placement status'],['actualOdMm','Actual OD (mm)'],['actualWallMm','Actual wall (mm)'],['outletOdMm','Outlet / branch OD (mm)'],['outletWallMm','Outlet / branch wall (mm)'],['materialDensityKgM3','Material density (kg/m³)'],['fluid','Fluid'],['fluidDensityKgM3','Contents density (kg/m³)'],['fillFraction','Authored fill fraction'],['fillBasis','Contents basis'],['insulationThicknessMm','Insulation thickness (mm)'],['insulationDensityKgM3','Insulation density (kg/m³)']];
-const supportKeys=new Set(['supportHardwareStatus','hostPipeOdMm','hostPipeWallMm']);
-const detailColumns=[...MTO_COLUMNS.slice(0,3),...MTO_COLUMNS.filter(([key])=>supportKeys.has(key)),...MTO_COLUMNS.slice(3).filter(([key])=>!supportKeys.has(key))];
-function display(row,k,csv=false){if(QUANTITY_FIELDS.includes(k)){const n=row.known[k];return csv?(row[k]===null?'':String(row[k])):(n?row[k].toFixed(4)+' ('+n+'/'+row.count+')':'Unknown');}if(k==='size'&&!csv)return row[k]===null||row[k]===undefined||row[k]===''?'Unknown':nominalSizeLabel(row[k]);return k==='lengthMm'?(row[k]/1000).toFixed(3):String(row[k]??'');}
+/** The MTO button. Its window is loaded when it is first opened; the list for other windows needs only the client. */
 export function attachInventoryPanel(button,engine,scheduler,status,settings){
  if(!button)return ()=>{};
- const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,dialog=null,epoch=0,exportController=null,reportController=null;
+ const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,view=null;
  const open=async()=>{
-  if(dialog?.open)return;
-  const id=++epoch,snapshot=engine.getState().model,controller=new AbortController();reportController=controller;
-  const d=dialog=el('dialog');dialog.className='engineering-dialog engineering-dialog--wide engineering-dialog--report';
-  const heading=el('h3','Authored piping material and support inventory'),message=el('p','Calculating snapshot in independent worker…'),body=el('div');body.className='engineering-report-body';
-  const close=el('button','Close'),actions=el('footer');actions.className='engineering-dialog-actions';message.className='engineering-report-summary';close.onclick=()=>dialog?.close();actions.append(close);dialog.append(heading,message,body,actions);document.body.append(dialog);
-  const retire=()=>{if(dialog!==d)return;dialog=null;epoch++;reportController?.abort();reportController=null;exportController?.abort();exportController=null;if(d.open)d.close();d.remove();};d.addEventListener('close',retire,{once:true});ownWorkspaceDialog(d,retire);d.show();
-  try{
-   const result=await client.report(snapshot,{signal:controller.signal});if(closed||id!==epoch)return;
-   message.textContent=result.componentCount+' items · '+(result.pipeLengthMm/1000).toFixed(3)+' m pipe · '+result.unresolved+' warnings · '+(result.steel?steelSummaryText(result.steel)+' · ':'')+(result.trays?steelSummaryText(result.trays,'tray')+' · ':'')+result.source+(result.warning?' · '+result.warning:'')+(engine.getState().model!==snapshot?' · Snapshot: model has since changed':'');
-   body.append(engineeringDisclosure('Quantity basis and calculation notes',el('p','Uncut stock and catalogue pipe mass are separate from installed metal. No cutting allowance or fitting purchase mass is inferred. Quantity values are known-item subtotals, not complete totals unless coverage equals count. Metal and capacity describe the authored physical profile: pipes, bends, reducers, tees, flanges, valve bodies and support plates, box assemblies and simple polygon prisms. Modeled metal mass uses explicit density; complete valve dry mass requires explicit kg because unspecified trim, bonnet and actuator are not inferred. Support box overlaps count once; conflicting material overlap or missing part density leaves calculated assembly mass unknown. Unsupported geometry remains unknown. Independent derived Boolean solids are excluded from piping inventory to avoid double-counting the retained operands. Insulation quantities are calculated only for supported explicit physical geometry. Blank density or dimensions remain unknown. Contents use full capacity unless an authored fill fraction is present; structural supports have no process capacity. Insulation zero must be explicitly supplied. Detailed rows separate actual dimensions and densities; blank values are not inferred. Piping lateral skin excludes end faces, bores and bolt holes. Support total boundary includes sealed cavity faces; exterior-accessible and enclosed cavity areas are reported separately when established. Through-hole walls are exterior-accessible. Orthogonal box assemblies currently report total boundary only in the separate fields. These area bases do not establish a coating specification. Tolerance-sensitive solid quantities carry support-schedule warnings.')));
-   const supports=result.supports||[];
-   const reportRows=result.physicalRows||result.rows,reportColumns=result.physicalRows?detailColumns:columns;
-   if(supports.length){
-    const functionOnly=reportRows.reduce((count,row)=>count+(row.supportHardwareStatus===FUNCTION_ONLY_SUPPORT?row.count:0),0);
-    const supportNote=el('p',(functionOnly?functionOnly+' of '+supports.length+' supports are function only · hardware unspecified. ':'')+'Support rows show host pipe OD and wall, not support dimensions. Unknown quantities are not zero. ');
-    const jump=el('button','View support schedule');jump.type='button';jump.onclick=()=>{supportDetails.open=true;supportSummary.focus();};
-    supportNote.append(jump);body.append(supportNote);
-   }
-   const table=el('table'),head=el('tr'),thead=el('thead');for(const [,label] of reportColumns){const th=el('th',label);th.scope='col';head.append(th);}thead.append(head);table.append(thead);
-   const pageSize=()=>settings?.get().inventoryReportPageSize??RUNTIME_SETTINGS.inventoryReportPageSize.initial;
-   if(result.steel||result.trays){if(result.steel)body.append(steelScheduleSection(result.steel,{pageSize}));if(result.trays)body.append(steelScheduleSection(result.trays,{pageSize,kind:'tray'}));body.append(el('h4',reportRows.length?'Piping and supports':'Piping and supports: none in this model'));}
-   const pages=engineeringTablePages({table,count:()=>reportRows.length,pageSize,label:'Inventory rows',renderRow(i){const tr=el('tr');for(const [key] of reportColumns)tr.append(el('td',display(reportRows[i],key)));return tr;}});if(reportRows.length||!result.steel&&!result.trays)body.append(engineeringTableViewport(table,'Piping material inventory table'),pages.nav);
-   const supportDetails=el('details'),supportSummary=el('summary','Support schedule · '+supports.length+' individual supports'),supportTable=el('table'),supportHead=el('tr');
-   supportDetails.className='engineering-disclosure';supportDetails.append(supportSummary,el('p','Human-readable summary. The table and CSV do not carry every restraint axis or spring parameter. Use the 3D Solid Plan project file for a faithful restraint handoff.'),engineeringTableViewport(supportTable,'Individual support schedule'));const supportThead=el('thead');for(const [,label] of SUPPORT_COLUMNS){const th=el('th',label);th.scope='col';supportHead.append(th);}supportThead.append(supportHead);supportTable.append(supportThead);
-   const supportPages=engineeringTablePages({table:supportTable,count:()=>supports.length,pageSize,label:'Support rows',renderRow(i){const tr=el('tr');for(const [k] of SUPPORT_COLUMNS)tr.append(el('td',String(supportCell(supports[i],k))));return tr;}});supportDetails.append(supportPages.nav);body.append(supportDetails);
-   const supportCsv=el('button','Download support schedule CSV (summary)');supportCsv.onclick=()=>{const quote=v=>'"'+String(v).replaceAll('"','""')+'"',text=[SUPPORT_COLUMNS.map(([,l])=>quote(l)).join(','),...supports.map(row=>SUPPORT_COLUMNS.map(([k])=>quote(supportCell(row,k))).join(','))].join('\n');const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='support-schedule.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};actions.insertBefore(supportCsv,close);
-   const csv=el('button','Download CSV');csv.onclick=()=>{
-    const text=inventoryCsv(result,result.physicalRows?MTO_COLUMNS:columns);
-    const url=URL.createObjectURL(new Blob([text],{type:'text/csv'})),a=el('a');a.href=url;a.download='piping-inventory.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   };actions.insertBefore(csv,close);
-   const xlsx=el('button','Download Excel (.xlsx)');xlsx.onclick=async()=>{try{const {writeXlsx}=await import('../../formats/engineering/xlsx-writer.js'),url=URL.createObjectURL(new Blob([writeXlsx(inventorySheets(result))],{type:XLSX_MIME})),a=el('a');a.href=url;a.download='piping-inventory.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status?.(e.message,'active');}};actions.insertBefore(xlsx,close);
-   const occurrenceCsv=el('button','Download occurrence MTO CSV'),cancelExport=el('button','Cancel occurrence export'),exportMessage=el('span');exportMessage.setAttribute('aria-live','polite');cancelExport.hidden=true;cancelExport.onclick=()=>exportController?.abort();occurrenceCsv.onclick=async()=>{const controller=new AbortController();exportController?.abort();exportController=controller;try{cancelExport.hidden=false;exportMessage.textContent='Preparing occurrence CSV…';const details=await client.report(snapshot,{occurrenceCsv:true,signal:controller.signal});if(closed||id!==epoch||controller.signal.aborted||exportController!==controller)return;const url=URL.createObjectURL(new Blob(details.csvChunks,{type:'text/csv'})),a=el('a');a.href=url;a.download='engineering-mto-occurrences.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exportMessage.textContent=details.occurrenceCount+' occurrences exported';}catch(e){if(!closed&&id===epoch&&exportController===controller){if(e.name==='AbortError')exportMessage.textContent='Export cancelled';else{exportMessage.textContent=e.message;status(e.message,'active');}}}finally{if(exportController===controller){cancelExport.hidden=true;exportController=null;}}};actions.insertBefore(occurrenceCsv,close);actions.insertBefore(cancelExport,close);actions.insertBefore(exportMessage,close);
-  }catch(e){if(!closed&&id===epoch&&e.name!=='AbortError'){message.textContent=e.message;status?.(e.message,'active');}}finally{if(reportController===controller)reportController=null;}
+  try{const {inventoryDialog}=await import('../edit/index.js');if(closed)return;view??=inventoryDialog({engine,client,status,settings});await view.open();}
+  catch(e){status?.(e.message,'active');}
  };
  button.addEventListener('click',open);
- const dispose=()=>{closed=true;epoch++;reportController?.abort();exportController?.abort();button.removeEventListener('click',open);dialog?.remove();client.dispose();};
+ const dispose=()=>{closed=true;button.removeEventListener('click',open);view?.dispose();client.dispose();};
  dispose.report=(snapshot,options)=>client.report(snapshot,options);
  return dispose;
 }

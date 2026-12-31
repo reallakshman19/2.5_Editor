@@ -1,3 +1,4 @@
+import {refuseTurnBack} from './turns-back.js';
 import {nominalDn} from '../core/engineering/nominal-size.js';
 import {extendCollinearLine} from './collinear-line-continuation.js';
 import {inheritElevation} from './route-elevation.js';
@@ -33,6 +34,8 @@ export function appendRouteRecord(route,command,lookup=null){
  const segment=createRouteSegment(p.segmentId||uid('segment'),a.id,b.id,p.kind||'PIPE',classifySegmentOrientation(a,b));
  if(index.nodes.has(b.id)||index.segments.has(segment.id))throw Error('Duplicate route record identity');
  const incident=index.incident.get(a.id)||[],incoming=incident.map(id=>get('segments',id)).filter(s=>s.to===a.id),prior=incoming.length===1?incoming[0]:null;
+ // Only at the open end of one pipe: at a tee a branch may well run beside the pipe.
+ if(prior&&incident.length===1&&!(p.kind&&p.kind!=='PIPE'))refuseTurnBack([get('nodes',prior.from),a,b]);
  const props=segmentProperties(route,prior,p.properties);if(props)segment.properties=props;
  const warnings=[];
  if(!p.bend&&!p.tee)return {route:extendCollinearLine(route,{payload:p,a,b,prior,index,get,incident})||appendRouteCollections(route,[b],[segment]),warnings};

@@ -24,9 +24,10 @@ export async function runIrNativeExchange(page){
    const model={routes:[],components:[c],guides:[],connections:[]},snapshot={model};
    const assertPorts=(actual,coordsKey='origin')=>{if(g.ep1)require(near(actual.ep1,g.ep1),'EP1 mismatch');if(g.ep2)require(near(actual.ep2,g.ep2),'EP2 mismatch');if(g.cp)require(near(actual.cp,g.cp),'CP mismatch');if(g.bp)require(near(actual.bp,g.bp),'Branch mismatch');if(type==='SUPPORT')require(near(actual[coordsKey],g.origin),'Support station mismatch');};
    await check(type,'PCF',()=>{
-    const result=serializeEngineeringExport('pcf',snapshot),parsed=normalizePcfModel(parsePcfText(result.text)),item=parsed.components.find(x=>x.id===id);
-    require(item,'Missing native component');assertPorts(item,'coOrds');require(item.attributes.ISONOTE===c.attributes.ISONOTE,'Attribute lost');require(item.attributes['ENGINEERING-PLACEMENT-STATUS']==='SPAN_MATCHED','Placement state lost');
-    return {bytes:result.text.length,warnings:result.warnings.length,scope:'native coordinates and attributes'};
+    const result=serializeEngineeringExport('pcf',snapshot),parsed=normalizePcfModel(parsePcfText(result.text)).components,item=parsed.find(x=>x.type.startsWith(type));
+    // The common layout holds what a PCF reader knows: places, sizes and the line. What only this editor knows stays in its own files.
+    require(item&&parsed.length===1,'Missing native component');assertPorts(item,'coOrds');require(item.attributes['PIPELINE-REFERENCE']==='IR-NATIVE','Line lost');require(!/ENGINEERING-|ISONOTE/.test(result.text),'Private data in a PCF');
+    return {bytes:result.text.length,warnings:result.warnings.length,scope:'native coordinates, sizes and line'};
    });
    await check(type,'UXML',()=>{
     const result=serializeEngineeringExport('uxml',snapshot),item=uxmlToCeg(result.text,{skipCatalogueEnrichment:true}).components.find(x=>x.id===id);

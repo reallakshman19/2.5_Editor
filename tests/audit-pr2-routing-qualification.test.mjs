@@ -71,10 +71,11 @@ test('collinear merge refuses protected nodes, stations, fixed nodes, source ide
   [r=>r,{properties:{size:'150'}},p(5000,0)],
   [r=>r,{hasUnboundRouteComponents:true},p(5000,0)],
   [r=>r,{},p(3000,2000)],
-  [r=>r,{},p(1000,0)],
   [r=>r,{segmentId:'explicit'},p(5000,0)]
  ];
  for(const [transform,extra,to] of cases){const input=transform(base()),result=append(input,to,extra);assert.equal(result.segments.length,2,JSON.stringify(extra)+JSON.stringify(to));}
+ // A pipe back along itself is not merged and not drawn either.
+ assert.throws(()=>append(base(),p(1000,0)),/straight back on itself/);
 });
 test('unconstrained forward collinear continuation preserves segment and end identity',()=>{
  for(const v of [p(1,0),p(0,1),p(0,0,1),p(-1,2,3)]){

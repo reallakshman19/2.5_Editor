@@ -49,7 +49,9 @@ test('a genuine tee face can link separate lines and reach native export',async(
     const a={routeId:'branch',nodeId:'start'},b={routeId:'header',nodeId:'tap'};
     const before=await diagnostics(original);
     assert.equal(before.networkCount,2);
-    assert.equal(before.counts.OPEN_END,5);
+    // The two ends that meet are one finding of their own, not two open ends.
+    assert.equal(before.counts.OPEN_END,3);
+    assert.equal(before.counts.ENDS_NOT_JOINED,1);
     await assert.rejects(engine.executeNetwork({type:'linkBranch',a:{...a,nodeId:'end'},b,toleranceMm:0}),/outside connection tolerance/);
     assert.equal(engine.getState().model,original);
     await engine.executeNetwork({type:'linkBranch',id:'join',a,b,toleranceMm:0});
@@ -60,6 +62,7 @@ test('a genuine tee face can link separate lines and reach native export',async(
     const report=await diagnostics(after);
     assert.equal(report.networkCount,1);
     assert.equal(report.counts.OPEN_END,3);
+    assert.equal(report.counts.ENDS_NOT_JOINED,undefined);
     const exported=buildEngineeringExportGraph({model:after}).topologyLinks.find(link=>link.metadata?.connectionId==='join');
     assert.equal(exported.anchorIds.length,2);
     await engine.undoAsync();

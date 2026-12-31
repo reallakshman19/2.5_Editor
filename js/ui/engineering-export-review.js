@@ -1,4 +1,3 @@
-import {reviewEngineeringExport} from '../../core/engineering/export-preflight-review.js';
 import {exportContentDigest,exportFormatLosses,issueFindings,makeIssueReceipt} from '../../core/engineering/export-issue.js';
 import {projectFileStem} from '../../core/engineering/project-filenames.js';
 import {ownWorkspaceDialog} from './workspace-overlay-lifecycle.js';
@@ -92,7 +91,7 @@ export function attachExportReview(anchor,{engine,isCadActive,getStamp,getCleara
    state.textContent='Checking the current model revision…';
    await browserYield();
    try{
-    const out=await reviewEngineeringExport({model,format,native,yieldControl:browserYield,signal:controller.signal});
+    const {reviewEngineeringExport}=await import('../edit/index.js'),out=await reviewEngineeringExport({model,format,native,yieldControl:browserYield,signal:controller.signal});
     const evidence=native?null:await getClearanceEvidence(model,base.revision);
     if(controller!==job||controller.signal.aborted||engine.getState().model!==model||!stampCurrent())return;
     review=out;clearance=evidence;render(out,base);
