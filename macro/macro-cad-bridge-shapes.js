@@ -1,3 +1,6 @@
+import {leaderEntity} from '../geometry/cad/note-layout.js';
+import {currentStyles} from '../geometry/cad/drawing-setup.js';
+import {nextNoteHeight} from './macro-cad-bridge-edit.js';
 import {commitNativeMacro,finishNativeMacro} from './macro-native-transaction.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {committedWorkspaceCommand,createdWorkspaceEntities} from '../js/ui/cad/native-workspace-action.js';
@@ -92,21 +95,8 @@ export function executeShapeMacroCommand(cmdName, args, ctx, helpers) {
     const tip = parseCadPoint(lv[0], ctx.lastPoint || { x: 0, y: 0, z: 0 });
     const landing = parseCadPoint(lv[1], tip);
     const noteText = lv.slice(2).join(' ').replace(/^["']|["']$/g, '').trim() || 'NOTE';
-    const height = Math.max(10, Number(opts.H ?? opts.HEIGHT ?? 220));
-    const dx = landing.x - tip.x;
-    const leader = new DxfEntity({
-      type: 'LEADER',
-      layerId,
-      geometry: { vertices: [tip, landing] },
-      state: { generated: true, modified: true },
-    });
-    const mtext = new DxfEntity({
-      type: 'MTEXT',
-      layerId,
-      geometry: { insertionPoint: { x: landing.x + (dx >= 0 ? 40 : -40), y: landing.y + height * 0.5, z: landing.z || 0 }, direction: { x: 1, y: 0, z: 0 }, extrusion: { x: 0, y: 0, z: 1 } },
-      attributes: { text: noteText, height, rotation: 0, attachmentPoint: dx >= 0 ? 1 : 3, width: Math.max(1200, noteText.length * height * 0.8) },
-      state: { generated: true, modified: true },
-    });
+    const typed = Number(opts.H ?? opts.HEIGHT), height = typed > 0 ? typed : nextNoteHeight(target, [tip, landing]);
+    const { leader, note: mtext } = leaderEntity(tip, landing, noteText, height, layerId, currentStyles(session.document).text?.name);
     const cmd = new CompositeCadCommand([new AddEntityCommand(leader), new AddEntityCommand(mtext)], 'ADD_LEADER', 'Create Leader Callout');
     return finishNativeMacro(commitNativeMacro(session,cmd,ctx),res=>{renderer?.renderCadModel?.(res.renderModel,{autoFit:false});ctx.lastPoint={...landing};ctx.lastEntities=createdWorkspaceEntities(session,res);return {cadEntity:ctx.lastEntities[0],cadEntities:ctx.lastEntities,renderModel:res.renderModel,message:`CAD LEADER created ("${noteText}")`};});
   }

@@ -283,6 +283,7 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
     }
   }
 
+  if (entity.type === 'LEADER' && entity.attributes?.arrowSize) entity.attributes.arrowSize *= Math.abs(sy);
   if (entity.type === 'INSERT' && g.scale) {
     g.scale.x = (g.scale.x ?? 1) * sx;
     g.scale.y = (g.scale.y ?? 1) * sy;

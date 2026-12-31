@@ -167,8 +167,15 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
       if(marker>=0)rows.splice(marker,0,'100'+newline+DIMENSION_SUBCLASS[dimType]+newline);
       if(dimType===0) add(100,'AcDbRotatedDimension');
     }
+    // What other programs ask of a new leader: a style, an arrow, straight lines and no text of its own.
+    if(modern&&entity.type==='LEADER'&&!preserveFrom&&!entity.source?.copiedRawTags?.length&&!entity.source?.rawTags?.length){
+      const marker=rows.findIndex(x=>typeof x==='string' && x.startsWith('76'+newline));
+      rows.splice(marker,0,...[[3,'STANDARD'],[71,1],[72,0],[73,3],[74,1],[75,0],[40,1],[41,1]].map(([code,v])=>code+newline+v+newline));
+      point({x:0,y:0,z:1},210);point({x:1,y:0,z:0},211);
+    }
     // Text height (DIMSCALE, DIMTXT) and the factor of another unit (DIMLFAC) go out as the usual style overrides.
-    const styled=entity.type==='DIMENSION'&&doc.tables.appIds.hasRecord('ACAD')?ownStyleOverrides(doc,entity):[];
+    const arrow=entity.type==='LEADER'?Number(entity.attributes.arrowSize):0;
+    const styled=!doc.tables.appIds.hasRecord('ACAD')?[]:entity.type==='DIMENSION'?ownStyleOverrides(doc,entity):arrow>0?[[40,Number((arrow/2.5).toPrecision(12))],[41,2.5]]:[];
     if(styled.length) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],...styled.flatMap(([key,v])=>[[1070,key],[[79,179].includes(key)?1070:1040,v]]),[1002,'}']]) add(code,value);
   }
   const raw=entity.source?.affinePayloadRelocated?[]:(preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || []);

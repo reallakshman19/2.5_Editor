@@ -452,7 +452,7 @@ export function executeHudCadAction(action, ctx) {
       if (tool === 'mtext') {
         const pt = parsePt(inputs.coordInput) || { x: 0, y: 0, z: 0 };
         const txt = inputs.mtextText || 'PIPE NOTE';
-        const h = numOr(inputs.textHeight, 220);
+        const h = numOr(inputs.textHeight, ann.noteTextHeight([pt]));
         clearField?.('coordInput');
         return afterEdit(ann.processAction(pt,null,{text:txt,height:h}),res=>{
           if(!res?.ok)throw new Error(res?.error||'MText failed');
@@ -463,7 +463,7 @@ export function executeHudCadAction(action, ctx) {
         const tip = parsePt(inputs.tipPt) || ann.points?.[0] || { x: 0, y: 0, z: 0 };
         const land = parsePt(inputs.landingPt, tip) || { x: tip.x + 500, y: tip.y + 500, z: tip.z };
         const txt = inputs.leaderText || 'NOTE';
-        const h = numOr(inputs.textHeight, 220);
+        const h = numOr(inputs.textHeight, ann.noteTextHeight([tip, land]));
         clearField?.('tipPt');clearField?.('landingPt');
         return afterEdit(ann.placeLeader(tip,land,txt,h),res=>{
           if(!res?.ok)throw new Error(res?.error||'Leader failed');

@@ -2,7 +2,7 @@ import {COMMON_PALETTE,engineeringModifyIntent} from './shared-palette-intents.j
 import {NATIVE_COORDINATE_MODIFY} from './cad/native-coordinate-editor.js';
 const construction=new Set(['line','polyline','rectangle','polygon','spline','circle','arc','ellipse']);
 export function installThreeEditCommonCommands(commands,api){
- for(const d of COMMON_PALETTE)commands.register('common.'+d.id,()=>{
+ for(const d of COMMON_PALETTE)if(!d.only)commands.register('common.'+d.id,()=>{
   if(api.native()){
    if(['move','rotate','copy','delete'].includes(d.id))return api.nativeTransform(d.id);
    const tool=d.callback==='onActivateAnnotateTool'?d.arg.toUpperCase():d.id.toUpperCase();

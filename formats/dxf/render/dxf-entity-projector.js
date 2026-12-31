@@ -1,5 +1,5 @@
 import { dimensionDrawing, earlierHeight, strokes } from '../../../geometry/cad/dimension-drawing.js';
-import { dimensionEnds, dimensionLabel, kindOf } from '../../../geometry/cad/dimension-measure.js';
+import { dimensionStyleOverrides, dimensionEnds, dimensionLabel, kindOf } from '../../../geometry/cad/dimension-measure.js';
 import { statedTextHeight } from '../../../geometry/cad/dimension-size.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
@@ -177,9 +177,11 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
           const dy = p1.y - p0.y;
           const len = Math.sqrt(dx * dx + dy * dy);
 
+          // The arrow has the size that the leader states. Leaders without one keep the small arrow of earlier versions.
+          const over = dimensionStyleOverrides(entity), stated = Number(entity.attributes?.arrowSize) || Number(over.get(41)) * (Number(over.get(40)) || 1), size = transform ? Math.hypot(worldVector({ x: 1, y: 0, z: 0 }).x, worldVector({ x: 1, y: 0, z: 0 }).y) || 1 : 1;
           let arrow = null;
           if (len > 1e-6) {
-            const arrowLen = Math.min(len * 0.3, 2.5);
+            const arrowLen = Math.min(len * (stated > 0 ? 0.6 : 0.3), stated > 0 ? stated * size : 2.5);
             const ux = dx / len;
             const uy = dy / len;
             const vx = -uy;

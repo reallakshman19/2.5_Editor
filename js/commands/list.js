@@ -73,6 +73,9 @@ const GROUPS=[
   ['dim-linear','DIMLINEAR DL DIMLIN','Linear dimension','Along X or Y',all('dim-linear')],
   ['dim-aligned','DIMALIGNED DA','Aligned dimension','Along the line',all('dim-aligned')],
   ['dim-radius','DIMRADIUS DR DIMRAD','Radius dimension','Of a circle or arc',all('dim-radius')],
+  ['dim-diameter','DIMDIAMETER DDI DIMDIA','Diameter dimension','Across a circle or arc',{draw:'tool:dim-diameter'}],
+  ['dim-angular','DIMANGULAR DAN DIMANG','Angle dimension','Between two lines, of an arc, or a corner and two points',{draw:'tool:dim-angular'}],
+  ['dim-ordinate','DIMORDINATE DOR DIMORD','Ordinate dimension','X or Y from a zero point',{draw:'tool:dim-ordinate'}],
   ['hatch','HATCH H BH','Hatch','Fills a closed outline',all('hatch')],
   ['ocr','OCR OCRNATIVE OCRCONVERT','Read text from lines','Makes drawn letters into real text',{draw:'tool:ocr',edit:'3d:common.ocr'}]]],
  ['Pick and see',[

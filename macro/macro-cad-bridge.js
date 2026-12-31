@@ -1,4 +1,7 @@
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
+import {noteEntity} from '../geometry/cad/note-layout.js';
+import {currentStyles} from '../geometry/cad/drawing-setup.js';
+import {nextNoteHeight} from './macro-cad-bridge-edit.js';
 import {commitNativeMacro,finishNativeMacro} from './macro-native-transaction.js';
 import {contourMeasurement} from '../core/geometry/cad-contours.js';
 import { nativeMeasurementUnits } from '../formats/dxf/native-units.js';
@@ -311,13 +314,8 @@ export function executeCadMacroCommand(name, args, ctx) {
     const rawRest = textVals.slice(1);
     if (!pt || !rawRest.length) throw new Error(`${cmdName} requires coordinate and text: MTEXT x,y "note" [H=120]`);
     const text = rawRest.join(' ').replace(/^["']|["']$/g, '').trim();
-    const height = Math.max(10, Number(opts.H || opts.HEIGHT || 120));
-    const mtext = new DxfEntity({
-      type: 'MTEXT', layerId,
-      geometry: { insertionPoint: pt, direction: { x: 1, y: 0, z: 0 }, extrusion: { x: 0, y: 0, z: 1 } },
-      attributes: { text, height, rotation: 0, attachmentPoint: 1, width: Math.max(1200, text.length * height * 0.8) },
-      state: { generated: true, modified: true },
-    });
+    const height = Number(opts.H || opts.HEIGHT) > 0 ? Number(opts.H || opts.HEIGHT) : nextNoteHeight(target, [pt]);
+    const mtext = noteEntity(pt, text, height, layerId, currentStyles(target.session.document).text?.name);
     return commitEntity(target, mtext, ctx, `CAD MTEXT created: ${text}`, { lastPoint: pt });
   }
   if (cmdName === 'MIRROR') {
@@ -442,7 +440,7 @@ export const CAD_MACRO_COMMANDS = Object.freeze([
   'BLOCK', 'INSERT', 'LAYISO', 'LAYOFF', 'LAYON', 'LAYCUR',
   'COPY', 'COPY_ENT', 'MIRROR', 'SCALE', 'SCALE_ENT', 'ROTATE', 'ARRAY', 'AREA',
   'SECTIONPROPS', 'SECTIONCSV', 'SECTIONJSON', 'EXPORTCSV', 'CSV', 'EXPORTJSON', 'SCHEDULE', 'BOM', 'SELALL', 'LA', 'CUT',
-  'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'MTEXT',
+  'DIM_LINEAR', 'DIM_ALIGNED', 'DIM_RADIUS', 'DIM_DIAMETER', 'DIM_ANGULAR', 'DIM_ORDINATE', 'MTEXT',
   'FILLET', 'CHAMFER', 'OFFSET', 'TRIM', 'EXTEND', 'BREAK', 'JOIN', 'EXPLODE', 'MATCHPROP', 'AUTO_BEND', 'AUTO_TEE',
   'MOVE', 'STRETCH', 'DELETE', 'OCR_CONVERT',
   'LIST', 'DIST', 'INSPECT', 'SELECTSIMILAR', 'OSNAP', 'ORTHO', 'GRID', 'POLAR',

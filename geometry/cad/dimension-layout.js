@@ -106,7 +106,7 @@ export function anglePoints(lineA, lineB, at) {
 
 const dimension = (layerId, geometry, attributes) => new DxfEntity({ type: 'DIMENSION', layerId, geometry, attributes, state: { generated: true, modified: true } });
 /** The number is not stored: "<>" stands for the measurement, which the drawing shows as it is at that moment. */
-const following = (shown, { text = '<>', factor = 1, fixed = false } = {}) => (fixed ? { text: shown } : { text, ...(factor !== 1 ? { linearFactor: factor } : {}) });
+const following = (shown, { text = '<>', factor = 1, fixed = false, styleName } = {}) => ({ ...(fixed ? { text: shown } : { text, ...(factor !== 1 ? { linearFactor: factor } : {}) }), ...(styleName ? { styleName } : {}) });
 export const linearDimensionEntity = (mode, p1, p2, g, layerId, follow) => dimension(layerId, {
   defPoints: { p10: g.ext2, p11: g.midDim, p13: p1, p14: p2 }, actualMeasurement: g.value, ...(mode === 'DIM_LINEAR' ? { rotation: g.rotDeg } : {}),
 }, { dimType: mode === 'DIM_ALIGNED' ? 1 : 0, textHeight: g.h, ...following(g.text, follow) });
@@ -121,9 +121,9 @@ function stated(entity, text) {
   return entity;
 }
 /** An angle at a corner. The arc goes through `at`, on its side of the corner. */
-export function angularDimensionEntity(corner, p1, p2, at, layerId, { textHeight = 220 }) {
+export function angularDimensionEntity(corner, p1, p2, at, layerId, { textHeight = 220, follow }) {
   const z = corner.z ?? 0, h = heightOf(textHeight, [corner, p1, p2, at]);
-  const e = dimension(layerId, { defPoints: { p10: { ...at, z }, p13: { ...p1, z }, p14: { ...p2, z }, p15: { ...corner, z } } }, { dimType: 5, textHeight: h, text: '<>' });
+  const e = dimension(layerId, { defPoints: { p10: { ...at, z }, p13: { ...p1, z }, p14: { ...p2, z }, p15: { ...corner, z } } }, { dimType: 5, textHeight: h, ...following('', { styleName: follow?.styleName }) });
   const sweep = angularFrame(e)?.sweep; if (!(sweep > 0)) return null;
   e.geometry.actualMeasurement = sweep;
   return stated(e, '000.00°');

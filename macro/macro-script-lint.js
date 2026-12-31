@@ -38,6 +38,7 @@ const CAD_ONLY_COMMANDS = new Set([
   'FILLET', 'F', 'FL', 'CHAMFER', 'CH', 'CHA', 'OFFSET', 'O', 'OF', 'TRIM', 'TR', 'EXTEND', 'EX',
   'JOIN', 'J', 'EXPLODE', 'X', 'MATCHPROP', 'MA', 'SECTIONPROPS', 'SECTIONCSV', 'SECTIONJSON',
   'OCR_CONVERT', 'OCR', 'OCRNATIVE', 'OCRCONVERT', 'CUT', 'LAYER_NEW', 'LAYER_USE', 'LAYER_SET',
+  'DIM_DIAMETER', 'DDI', 'DIM_ANGULAR', 'DAN', 'DIM_ORDINATE', 'DOR',
 ]);
 
 export function lintMacroScriptEntries(entries = [], options = {}) {

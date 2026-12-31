@@ -15,7 +15,7 @@ const dims = s => s.document.entities.filter(e => e.type === 'DIMENSION' && !e.s
 const label = (s, i = 0) => dimensionLabel(dims(s)[i], s.document);
 /** The number as drawn, not as stored. */
 const drawn = s => s.renderModel.primitives.filter(p => /^(dimension|text|mtext)$/.test(p.type)).map(p => p.text);
-const saved = s => { const { bytes } = s.saveDxf('again.dxf'); return typeof bytes === 'string' ? bytes : new TextDecoder().decode(bytes); };
+const saved = (s, options) => { const { bytes } = s.saveDxf('again.dxf', options); return typeof bytes === 'string' ? bytes : new TextDecoder().decode(bytes); };
 const reopen = s => { const t = new CadDocumentSession(); t.loadDxf(saved(s), 'again.dxf'); return t; };
 
 function place(tool, ...points) {
@@ -81,10 +81,10 @@ test('typed text stays as typed, and is named as different from the measurement'
   s.executeCommand(new C.EditTextCommand(id, 'BY SITE')); assert.equal(typedNumberNotice(s.document), '');
 });
 
-/** A dimension as this editor wrote it before: the number itself, no style, no picture and no measured value. */
+/** A dimension as this editor wrote it before: the number itself, no style, no picture and no measured value, and nothing added for other programs. */
 function oldDrawing(text, end = 12000) {
   const s = place(CadAnnotateTool.DIM_LINEAR, P(0, 0), P(end, 0), P(6000, 1500));
-  const lines = saved(s).split(/\r?\n/), at = lines.indexOf('DIMENSION'), out = [];
+  const lines = saved(s, { plain: true }).split(/\r?\n/), at = lines.indexOf('DIMENSION'), out = [];
   for (let i = 0; i < lines.length - 1; i += 2) {
     const code = lines[i].trim();
     if (i > at && i < at + 60 && code === '42') continue;

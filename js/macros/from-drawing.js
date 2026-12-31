@@ -16,7 +16,10 @@ function shape(e,layer){
   case 'SPLINE':{const p=g.fitPoints?.length?g.fitPoints:g.controlPoints;return p?.length>1?'SPLINE '+p.map(at).join(' ')+on:null;}
   case 'MTEXT':case 'TEXT':return a.rotation?null:'MTEXT '+at(g.insertionPoint)+' '+words(a.text)+opt('H',num(a.height))+on;
   case 'RAY':case 'XLINE':return e.type+' '+at(g.point)+' @'+num(g.direction.x*1000)+','+num(g.direction.y*1000)+on;
-  case 'DIMENSION':{const d=g.defPoints||{};return a.dimType===0||a.dimType===1?(a.dimType?'DIM_ALIGNED ':'DIM_LINEAR ')+[d.p13,d.p14,d.p11].map(at).join(' ')+on:null;}
+  case 'DIMENSION':{const d=g.defPoints||{},kind=(a.dimType??0)&7;
+   if(kind===5)return 'DIM_ANGULAR '+[d.p15,d.p13,d.p14,d.p10].map(at).join(' ')+opt('H',num(a.textHeight))+on;
+   if(kind===6)return 'DIM_ORDINATE '+[d.p10,d.p13,d.p14].map(at).join(' ')+opt('AXIS',a.dimType&64?'X':'Y')+opt('H',num(a.textHeight))+on;
+   return a.dimType===0||a.dimType===1?(a.dimType?'DIM_ALIGNED ':'DIM_LINEAR ')+[d.p13,d.p14,d.p11].map(at).join(' ')+on:null;}
   case 'INSERT':{const s=g.scale||{},kind=a.componentType;if(kind&&['VALVE','FLANGE','TEE','SUPPORT'].includes(kind))return kind+' '+at(g.insertionPoint)+opt('ROT',num(g.rotation||0))+opt('SIZE',a.size)+opt('RATING',a.rating)+opt('TYPE',a.subtype)+on;return a.blockName?'INSERT '+(/\s/.test(a.blockName)?words(a.blockName):a.blockName)+' '+at(g.insertionPoint)+opt('ROT',num(g.rotation||0))+opt('SCALE',num(s.x??1))+on:null;}
   case 'HATCH':{const b=g.boundaries?.[0],p=b?.points||b?.vertices;return g.boundaries?.length===1&&p?.length>2&&!p.some(q=>q.bulge)?'HATCH '+p.map(at).join(' ')+opt('PATTERN',a.patternName)+opt('ANGLE',num(a.angle??0))+opt('SCALE',num(a.scale??1))+on:null;}
  }

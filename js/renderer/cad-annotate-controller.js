@@ -7,7 +7,8 @@ import {nearestObject,pointerReach} from './cad-pointer-reach.js';
  * Interactive 2D CAD Dimensioning & Annotations Controller.
  * - DIM_LINEAR: Horizontal / Vertical orthogonal distance dimensions.
  * - DIM_ALIGNED: True aligned segment distance dimensions.
- * - DIM_RADIUS: Circle / Arc radial callout dimensions.
+ * - DIM_RADIUS, DIM_DIAMETER: Circle / Arc radial callout dimensions.
+ * - DIM_ANGULAR, DIM_ORDINATE: see cad-dimension-steps.js.
  * - MTEXT: Planar multi-line note annotations (editable in Inspector).
  *
  * Commits native DXF DIMENSION (with anonymous *D<n> blocks) and MTEXT
@@ -19,7 +20,10 @@ import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/i
 import {nativeHatchBoundary,findHatchBoundary} from '../../geometry/cad/hatch-from-entity.js';
 import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../../geometry/cad/dimension-layout.js';
 import {followingText} from '../../geometry/cad/dimension-measure.js';
-import {newTextHeight} from '../../geometry/cad/dimension-size.js';
+import {newTextHeight,noteTextHeight} from '../../geometry/cad/dimension-size.js';
+import {currentStyles} from '../../geometry/cad/drawing-setup.js';
+import {leaderEntity,noteEntity} from '../../geometry/cad/note-layout.js';
+import {DIMENSION_STEPS,previewStrokes} from './cad-dimension-steps.js';
 import {formatDimensionLength} from '../../core/geometry/cad-unit-format.js';
 import { CadInlineTextPrompt } from '../ui/cad/cad-inline-text-prompt.js';
 
@@ -27,6 +31,9 @@ export const CadAnnotateTool = Object.freeze({
   DIM_LINEAR: 'DIM_LINEAR',
   DIM_ALIGNED: 'DIM_ALIGNED',
   DIM_RADIUS: 'DIM_RADIUS',
+  DIM_DIAMETER: 'DIM_DIAMETER',
+  DIM_ANGULAR: 'DIM_ANGULAR',
+  DIM_ORDINATE: 'DIM_ORDINATE',
   MTEXT: 'MTEXT',
   LEADER: 'LEADER',
   HATCH: 'HATCH',
@@ -55,8 +62,10 @@ export class CadAnnotateController {
     this.activeTool = null;
     this.points = [];
     this.targetCurve = null;
-    this.textHeight = 220;
+    this.sides = []; // of an angle
+    this.zero = null; // of ordinates
     this._typedHeight = null; // {document, height}: a dimension height that was typed holds for this drawing
+    this._typedNote = null; // the same for notes and leaders
     this.mtextText = 'PIPE NOTE';
     this.leaderText = 'NOTE';
     this.pendingText = 'PIPE NOTE';
@@ -130,9 +139,10 @@ export class CadAnnotateController {
     this.activeTool = upper;
     this.points = [];
     this.targetCurve = null;
+    this.sides = []; this.zero = null;
     this._explicitMtext = false;
     this._explicitLeader = false;
-    if (Number.isFinite(options.height) && options.height > 0) { if (upper.startsWith('DIM_')) this.setDimensionTextHeight(options.height); else this.textHeight = options.height; }
+    if (Number.isFinite(options.height) && options.height > 0) { if (upper.startsWith('DIM_')) this.setDimensionTextHeight(options.height); else this.setNoteTextHeight(options.height); }
     if (typeof options.text === 'string' && options.text.trim()) this.setPendingText(upper, options.text);
     if (typeof options.unitSuffix === 'string') { this.unitSuffix = options.unitSuffix; this.unitExplicit = true; } else { this.unitExplicit = false; }
     if (this.container) this.container.style.cursor = 'crosshair';
@@ -148,6 +158,7 @@ export class CadAnnotateController {
     this.activeTool = null;
     this.points = [];
     this.targetCurve = null;
+    this.sides = []; this.zero = null;
     this._clearPreview();
     this.renderer?.clearSnapGlyph?.();
     if (this.container) this.container.style.cursor = '';
@@ -166,10 +177,13 @@ export class CadAnnotateController {
     } else if (this.activeTool === CadAnnotateTool.HATCH) {
       const pat = this.hatchSolid ? 'SOLID' : this.hatchPattern;
       this.onPromptChange(`HATCH (${pat}): Click inside or on closed Polyline / Circle [SOLID|ANSI31, Esc: Cancel]`);
-    } else if (this.activeTool === CadAnnotateTool.DIM_RADIUS) {
+    } else if (DIMENSION_STEPS[this.activeTool]) {
+      this.onPromptChange(DIMENSION_STEPS[this.activeTool].prompt(this));
+    } else if (this._isRadial()) {
+      const [name, what] = this.activeTool === CadAnnotateTool.DIM_DIAMETER ? ['DIM DIAMETER', 'diameter'] : ['DIM RADIUS', 'radius'];
       this.onPromptChange(this.targetCurve
-        ? 'DIM RADIUS: Click leader text location [Esc: Cancel]'
-        : 'DIM RADIUS: Click a Circle or Arc to measure radius [Esc: Cancel]');
+        ? `${name}: Click leader text location [Esc: Cancel]`
+        : `${name}: Click a Circle or Arc to measure ${what} [Esc: Cancel]`);
     } else {
       const n = this.points.length;
       if (n === 0) this.onPromptChange(`${this.activeTool}: Specify first extension origin (O-Snap) [Esc: Cancel]`);
@@ -186,6 +200,7 @@ export class CadAnnotateController {
     return this.renderer.pickPlane ? this.renderer.pickPlane(ndcX, ndcY, planeZ) : null;
   }
 
+  _isRadial() { return this.activeTool === CadAnnotateTool.DIM_RADIUS || this.activeTool === CadAnnotateTool.DIM_DIAMETER; }
   _findNearbyCurve(pt) { return nearestObject(this, pt, 280, (ent) => ['CIRCLE', 'ARC'].includes(ent.type)); }
 
   handlePointerMove(ev) {
@@ -205,9 +220,11 @@ export class CadAnnotateController {
       if (geom) this._renderDimPreview(geom);
     } else if (this.activeTool === CadAnnotateTool.LEADER && this.points.length === 1) {
       this._renderPreviewLines([[this.points[0], pt]]);
-    } else if (this.activeTool === CadAnnotateTool.DIM_RADIUS && this.targetCurve) {
-      const rGeom = this._computeRadiusDimGeometry(this.targetCurve, pt);
-      if (rGeom) this._renderPreviewLines([[rGeom.center, rGeom.pOut]]);
+    } else if (this._isRadial() && this.targetCurve) {
+      this._renderPreviewLines(previewStrokes(radiusDimensionEntity(this._computeRadiusDimGeometry(this.targetCurve, pt), '0', this._dimensionStyle().follow)));
+    } else if (DIMENSION_STEPS[this.activeTool]) {
+      const next = DIMENSION_STEPS[this.activeTool].preview(this, pt);
+      if (next) this._renderPreviewLines(previewStrokes(next));
     }
   }
 
@@ -244,7 +261,8 @@ export class CadAnnotateController {
       return;
     }
     let target = null;
-    if (this.activeTool === CadAnnotateTool.DIM_RADIUS && !this.targetCurve) target = this._findNearbyCurve(rawPt);
+    if (this._isRadial() && !this.targetCurve) target = this._findNearbyCurve(rawPt);
+    else if (DIMENSION_STEPS[this.activeTool]) target = DIMENSION_STEPS[this.activeTool].target?.(this, rawPt) ?? null;
     else if (this.activeTool === CadAnnotateTool.HATCH) target = this._findNearbyBoundary(rawPt);
     this.processAction(pt, target);
     ev.stopPropagation();
@@ -279,7 +297,7 @@ export class CadAnnotateController {
 
     if (this.activeTool === CadAnnotateTool.MTEXT) {
       const text = options.text || this.mtextText;
-      const height = options.height || this.textHeight;
+      const height = options.height || this.noteTextHeight([p]);
       return yield* this._commitMText(p, text, height);
     }
 
@@ -290,7 +308,7 @@ export class CadAnnotateController {
         return { step: 2, point: p };
       }
       const [tip, landing] = this.points;
-      return yield* this._placeLeaderSteps(tip,landing,options.text||this.leaderText,options.height||this.textHeight);
+      return yield* this._placeLeaderSteps(tip,landing,options.text||this.leaderText,options.height||this.noteTextHeight());
     }
 
     if (this.activeTool === CadAnnotateTool.HATCH) {
@@ -302,11 +320,17 @@ export class CadAnnotateController {
       return yield* this._commitHatchFromEntity(boundaryEnt, options);
     }
 
-    if (this.activeTool === CadAnnotateTool.DIM_RADIUS) {
+    if (DIMENSION_STEPS[this.activeTool]) {
+      const res = yield* DIMENSION_STEPS[this.activeTool].step(this, p, hitEntity);
+      if (res?.ok) this._clearPreview();
+      return res;
+    }
+
+    if (this._isRadial()) {
       if (!this.targetCurve) {
         const curve = (hitEntity && ['CIRCLE', 'ARC'].includes(hitEntity.type)) ? hitEntity : this._findNearbyCurve(p);
         if (!curve) {
-          this.onPromptChange('DIM RADIUS: No Circle or Arc found at cursor.');
+          this.onPromptChange(`${this.activeTool.replace('_', ' ')}: No Circle or Arc found at cursor.`);
           return null;
         }
         this.targetCurve = curve;
@@ -338,9 +362,16 @@ export class CadAnnotateController {
     return doc && this._typedHeight?.document === doc.id ? this._typedHeight.height : newTextHeight(doc, this.cadSession?.renderModel?.bounds, points);
   }
   setDimensionTextHeight(height) { this._typedHeight = height > 0 && this.cadSession?.document ? { document: this.cadSession.document.id, height } : null; }
-  _dimensionStyle() { return { textHeight: (points) => this.dimensionTextHeight(points), format: (value) => this._dimensionText(value), follow: followingText(this.cadSession?.document, this.unitExplicit ? this.unitSuffix : 'doc') }; }
+  /** Text height of the next note or leader: by the same rule, so that all text of a drawing suits one sheet. */
+  noteTextHeight(points = this.points) {
+    const doc = this.cadSession?.document;
+    return doc && this._typedNote?.document === doc.id ? this._typedNote.height : noteTextHeight(doc, this.cadSession?.renderModel?.bounds, points);
+  }
+  setNoteTextHeight(height) { this._typedNote = height > 0 && this.cadSession?.document ? { document: this.cadSession.document.id, height } : null; }
+  _noteStyle() { return currentStyles(this.cadSession?.document).text?.name || null; }
+  _dimensionStyle() { return { textHeight: (points) => this.dimensionTextHeight(points), format: (value) => this._dimensionText(value), follow: { ...followingText(this.cadSession?.document, this.unitExplicit ? this.unitSuffix : 'doc'), styleName: currentStyles(this.cadSession?.document).dim?.name } }; }
   _computeDimGeometry(mode, p1, p2, p3) { return linearDimensionLayout(mode, p1, p2, p3, this._dimensionStyle()); }
-  _computeRadiusDimGeometry(curve, p3) { return radiusDimensionLayout(curve, p3, this._dimensionStyle()); }
+  _computeRadiusDimGeometry(curve, p3) { return radiusDimensionLayout(curve, p3, { ...this._dimensionStyle(), across: this.activeTool === CadAnnotateTool.DIM_DIAMETER }); }
 
   *_commitLinearOrAlignedDim(mode, p1, p2, p3) {
     const g = this._computeDimGeometry(mode, p1, p2, p3);
@@ -357,49 +388,18 @@ export class CadAnnotateController {
     const g = this._computeRadiusDimGeometry(curve, p3);
     const layerId = this.cadSession.activeLayer || '0';
     const dim = radiusDimensionEntity(g, layerId, this._dimensionStyle().follow);
-    return yield* this._commitEntity(dim, 'DIM_RADIUS_COMMIT', { text: g.text, radius: g.r });
+    return yield* this._commitEntity(dim, g.across ? 'DIM_DIAMETER_COMMIT' : 'DIM_RADIUS_COMMIT', { text: g.text, radius: g.r });
   }
 
   *_commitMText(pt, text, height) {
-    const layerId = this.cadSession.activeLayer || '0';
-    const mtext = new DxfEntity({
-      type: 'MTEXT',
-      layerId,
-      geometry: { insertionPoint: { ...pt }, direction: { x: 1, y: 0, z: 0 }, extrusion: { x: 0, y: 0, z: 1 } },
-      attributes: {
-        text: String(text || 'NOTE'),
-        height: Math.max(10, Number(height) || this.textHeight),
-        rotation: 0,
-        attachmentPoint: 1,
-        rectWidth: Math.max(1200, String(text || '').length * (Number(height) || this.textHeight) * 0.8),
-        width: Math.max(1200, String(text || '').length * (Number(height) || this.textHeight) * 0.8),
-      },
-      state: { generated: true, modified: true },
-    });
+    const mtext = noteEntity(pt, text, height, this.cadSession.activeLayer || '0', this._noteStyle());
     return yield* this._commitEntity(mtext, 'MTEXT_COMMIT', { text: mtext.attributes.text, height: mtext.attributes.height });
   }
 
   _findNearbyBoundary(pt){return findHatchBoundary(pt,this.cadSession,pointerReach(this,280));}
 
   *_commitLeader(tip, landing, text, height) {
-    const layerId = this.cadSession.activeLayer || '0';
-    const cleanText = String(text || 'NOTE');
-    const leader = new DxfEntity({
-      type: 'LEADER',
-      layerId,
-      geometry: { vertices: [{ ...tip }, { ...landing }] },
-      state: { generated: true, modified: true },
-    });
-    const dx = landing.x - tip.x;
-    const h = Math.max(10, Number(height) || this.textHeight);
-    const labelPt = { x: landing.x + (dx >= 0 ? 40 : -40), y: landing.y + h * 0.5, z: landing.z || 0 };
-    const mtext = new DxfEntity({
-      type: 'MTEXT',
-      layerId,
-      geometry: { insertionPoint: labelPt, direction: { x: 1, y: 0, z: 0 }, extrusion: { x: 0, y: 0, z: 1 } },
-      attributes: { text: cleanText, height: h, rotation: 0, attachmentPoint: dx >= 0 ? 1 : 3, rectWidth: Math.max(1200, cleanText.length * h * 0.8), width: Math.max(1200, cleanText.length * h * 0.8) },
-      state: { generated: true, modified: true },
-    });
+    const cleanText = String(text || 'NOTE'), { leader, note: mtext } = leaderEntity(tip, landing, cleanText, height || this.noteTextHeight([tip, landing]), this.cadSession.activeLayer || '0', this._noteStyle());
     try {
       const cmd = new CompositeCadCommand([new AddEntityCommand(leader), new AddEntityCommand(mtext)], 'ADD_LEADER', 'Create Leader Callout');
       const res = yield cmd;

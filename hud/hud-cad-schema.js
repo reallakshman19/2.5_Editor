@@ -19,6 +19,8 @@ const COLOR_BY_FAMILY = Object.freeze({
 
 
 
+// Without a height the note takes the one of the drawing's text style or scale.
+const noteHeight = inputs => (Number(inputs.textHeight) > 0 ? ` H=${Number(inputs.textHeight)}` : '');
 const numOr = (v, fb) => (String(v ?? '').trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : fb);
 const ptText = (p) => (p ? `${Math.round((Number(p.x) || 0) * 10) / 10},${Math.round((Number(p.y) || 0) * 10) / 10}` : '');
 
@@ -115,8 +117,8 @@ export function formatToolMacroPreview(snap = {}) {
     }
   }
   if (family === 'annotate') {
-    if (tool === 'mtext') return `MTEXT ${inputs.coordInput || '0,0'} "${inputs.mtextText || 'PIPE NOTE'}" H=${numOr(inputs.textHeight, 220)}`;
-    if (tool === 'leader') return `LEADER ${inputs.tipPt || ptText(chainPoints[0]) || '0,0'} ${inputs.landingPt || '500,500'} "${inputs.leaderText || 'NOTE'}" H=${numOr(inputs.textHeight, 220)}`;
+    if (tool === 'mtext') return `MTEXT ${inputs.coordInput || '0,0'} "${inputs.mtextText || 'PIPE NOTE'}"${noteHeight(inputs)}`;
+    if (tool === 'leader') return `LEADER ${inputs.tipPt || ptText(chainPoints[0]) || '0,0'} ${inputs.landingPt || '500,500'} "${inputs.leaderText || 'NOTE'}"${noteHeight(inputs)}`;
     if (tool === 'hatch') return `HATCH ${snap.selectedId ? `${snap.selectedId} ` : ''}${inputs.hatchPattern === 'SOLID' ? 'SOLID' : 'ANSI31'} ANGLE=${numOr(inputs.angle, 45)} SCALE=${numOr(inputs.scale, 1)}`;
     if (tool === 'dim_linear' || tool === 'dim_aligned') {
       const cmd = tool === 'dim_aligned' ? 'DIM_ALIGNED' : 'DIM_LINEAR';
@@ -459,7 +461,7 @@ export function buildCadToolViewSpec(snap = {}) {
       rows = [
         [{ id: 'mtextText', label: 'MText Content', type: 'textarea', val: inputs.mtextText ?? 'PIPE NOTE', flex: 1 }],
         [
-          { id: 'textHeight', label: 'Height', type: 'number', val: String(inputs.textHeight ?? 220), min: 10, flex: 1 },
+          { id: 'textHeight', label: 'Height', type: 'number', val: String(inputs.textHeight ?? ''), min: 0, flex: 1 },
           { id: 'coordInput', label: 'Place At (x,y)', type: 'text', val: inputs.coordInput || '', placeholder: 'Click or x,y', flex: 2 },
         ],
       ];
@@ -469,7 +471,7 @@ export function buildCadToolViewSpec(snap = {}) {
       rows = [
         [
           { id: 'leaderText', label: 'Callout', type: 'text', val: inputs.leaderText ?? 'NOTE', flex: 2 },
-          { id: 'textHeight', label: 'Height', type: 'number', val: String(inputs.textHeight ?? 220), min: 10, flex: 1 },
+          { id: 'textHeight', label: 'Height', type: 'number', val: String(inputs.textHeight ?? ''), min: 0, flex: 1 },
         ],
         [
           { id: 'tipPt', label: 'Tip (x,y)', type: 'text', val: inputs.tipPt || '', placeholder: 'x,y', flex: 1 },
