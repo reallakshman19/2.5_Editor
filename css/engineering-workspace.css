@@ -139,6 +139,11 @@ dialog.engineering-dialog--diagnostics[open] {
 .engineering-dialog--diagnostics h3 { flex: 0 0 auto; margin: 0; }
 .engineering-dialog--diagnostics progress { width: min(100%, 36rem); }
 .engineering-dialog--diagnostics h4 { margin: .75rem 0 .25rem; }
+.engineering-buying-list td { white-space: normal; font-variant-numeric: tabular-nums; }
+.engineering-buying-list :is(td, th):nth-child(n+9), .engineering-buying-list :is(td, th):nth-child(7) { text-align: right; }
+.engineering-buying-list .is-total td { font-weight: 600; border-top: 1px solid var(--steel); }
+.engineering-dialog--diagnostics .engineering-check-result { margin: 0 0 .5rem; font-size: 1.1em; font-weight: 600; }
+.engineering-dialog--diagnostics td { white-space: normal; vertical-align: top; overflow-wrap: break-word; }
 .engineering-report-summary {
   flex: 0 0 auto;
   margin: 0 !important;

@@ -18,7 +18,7 @@ export async function runBatchCApplication(context,address){
   });
   assert.equal(macro.segments,2);assert.equal(macro.od,114.3);assert.deepEqual(macro.ports,['runIn','runOut','center']);assert.ok(Math.abs(macro.ep1.x-850)<1e-8&&Math.abs(macro.ep2.z-150)<1e-8);
   await page.locator('#hifi-btn-engineering-diagnostics').click();
-  const dialog=page.locator('dialog').filter({hasText:'Engineering connectivity and pipe clearance'});
+  const dialog=page.locator('dialog').filter({hasText:'Check of lines and clearances'});
   const contactButton=dialog.getByRole('button',{name:'Detailed physical contacts'});await contactButton.click();
   const row=dialog.locator('tr').filter({hasText:'C04-plate-A'}).filter({hasText:'C04-plate-B'});
   try{await row.waitFor({state:'visible',timeout:60000});}catch(e){console.log('C04_LIVE_UI_FAILURE '+JSON.stringify({error:e.message,panel:await dialog.innerText().catch(()=>null),pageErrors:errors}));throw e;}

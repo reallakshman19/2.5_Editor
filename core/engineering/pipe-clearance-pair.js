@@ -1,6 +1,6 @@
 import {finitePipeEnvelope, sharedNodeCorner} from './finite-pipe-envelope.js';
 import {outletContact} from './pipe-outlet-contact.js';
-import {findings, nodePair} from './diagnostic-findings.js';
+import {findings, MEET_MM, nodePair} from './diagnostic-findings.js';
 
 export const PIPE_BOUNDS_TOLERANCE = 1e-7;
 const axes = ['x', 'y', 'z'];
@@ -42,6 +42,21 @@ export function clearanceFindings(maxRows, maxEvidenceRows = maxRows) {
   };
 }
 
+/** How far two pipes lie on one another along one centre line, in mm; 0 when they only touch, cross or run side by side. */
+export function sharedLength(a, b) {
+  const u = sub(a.b, a.a), length = Math.hypot(...u);
+  if (!(length > 1e-6)) return 0;
+  const axis = u.map(v => v / length), along = [], one = MEANT_SAME_MM;
+  for (const point of [b.a, b.b]) {
+    const v = sub(point, a.a), t = dot(v, axis);
+    if (Math.hypot(...v.map((n, i) => n - t * axis[i])) > one) return 0;
+    along.push(t);
+  }
+  const shared = Math.min(length, Math.max(...along)) - Math.max(0, Math.min(...along));
+  return shared > one ? shared : 0;
+}
+const MEANT_SAME_MM = 1;
+
 const routineContact = new Set(['SEPARATED_FLAT_ENVELOPES', 'FLAT_END_FACE_CONTACT', 'RADIAL_TANGENCY',
   'SHARED_NODE_BEND_CORNER', 'AUTHORED_OUTLET_TRANSITION']);
 
@@ -59,8 +74,15 @@ export function assessPipePair(snapshot, result, a, b, maxEvidenceRows) {
     if (snapshot.junctions.has(key)) junctionId = snapshot.junctions.get(key);
   }
   const peer = {otherRouteId: b.routeId, otherEntityId: b.id};
+  const twice = sharedLength(a, b);
+  if (twice) {
+    result.issues.note('PIPE_TWICE', a.routeId, a.id, Math.round(twice * 10) / 10 + ' mm of pipe lie on one another', peer);
+    return;
+  }
   if (!known) {
-    if (!linked) result.issues.note('CENTERLINE_INTERSECTION', a.routeId, a.id, 'Against ' + b.routeId + '/' + b.id + ' · OD unavailable', peer);
+    // End to end is no crossing; the network says when such ends are not joined.
+    const meets = [a.a, a.b].some(p => [b.a, b.b].some(q => Math.hypot(...sub(p, q)) <= MEET_MM));
+    if (!linked && !meets) result.issues.note('CENTERLINE_INTERSECTION', a.routeId, a.id, 'Against ' + b.routeId + '/' + b.id + ' · OD unavailable', peer);
     return;
   }
   result.capsuleCandidates++;

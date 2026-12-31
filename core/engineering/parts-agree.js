@@ -4,7 +4,7 @@
 //   CORNER, BRANCH      a turn without elbow, a branch without tee or outlet
 //   SUPPORT             made for another size           CUT          a beam end that does not suit what it sits on
 import {partNetwork,partRef,elbowTangent} from './part-change-geometry.js';
-import {effectivePipeSpecification} from './connected-pipe-specification.js';
+import {authoredPipeSpecificationValues,effectivePipeSpecification} from './connected-pipe-specification.js';
 import {resolvePipeSection} from './pipe-section.js';
 import {nominalDn} from './nominal-size.js';
 import {partName,kindName} from './part-names.js';
@@ -17,6 +17,7 @@ const dn=v=>{const n=nominalDn(v);return n===null?'':String(n);},bare=v=>String(
 export const SAME_OD_MM=1;
 export const STEEL_CUT_TOLERANCE_MM=.1;
 const wallOf=(size,schedule,given)=>given>0?given:present(schedule)&&size?resolvePipeSection({size,schedule})?.wallThicknessMm??null:null;
+const classOf=(route,segment)=>{const v=authoredPipeSpecificationValues(route.spec,segment.properties);return {rating:bare(v.rating),spec:bare(v.pipingClass)};};
 /** What a fitting offers at one of its ends. */
 function endOf(piece,i){
  const isSet=/SET$/.test(piece.type),e=isSet?i===0||piece.type==='BLIND_SET'?piece.rows[0]:piece.rows.at(-1):piece.record,p=e.payload||{};
@@ -32,19 +33,20 @@ function compare(a,b){
  const wa=wallOf(a.size,a.schedule,a.wall),wb=wallOf(b.size,b.schedule,b.wall);
  if(wa&&wb&&Math.abs(wa-wb)>.05)return present(a.schedule)&&present(b.schedule)&&bare(a.schedule)!==bare(b.schedule)?['WALL','schedule '+bare(a.schedule),'schedule '+bare(b.schedule)]:['WALL',mm(wa)+' mm wall',mm(wb)+' mm wall'];
  if(a.rating&&b.rating&&![a.rating,b.rating].includes('RTJ')){if(a.rating!==b.rating)return ['RATING','CL'+a.rating,'CL'+b.rating];if(a.facing&&b.facing&&a.facing!==b.facing&&![a.facing,b.facing].includes('NA'))return ['RATING',a.facing,b.facing];}
+ if(a.spec&&b.spec&&a.spec!==b.spec)return ['RATING','class '+a.spec,'class '+b.spec];
  return null;
 }
 /**
- * All findings of the lines, or only of those in `routeIds`.
+ * All findings of the lines, or only of those in `routeIds`. `pipeClass` also compares the class that a pipe is given.
  * @returns {{kind:string,level:'warn'|'note',text:string,parts:{routeId:string,id:string}[],key:string}[]}
  */
-export function partsAgree(model,{routeIds=null,steel=true,openEnds=false}={}){
+export function partsAgree(model,{routeIds=null,steel=true,openEnds=false,pipeClass=false}={}){
  const pipes=model.routes.filter(r=>!isSteelRoute(r)),wanted=routeIds&&new Set(routeIds),net=partNetwork({originals:pipes,components:model.components||[],links:model.connections||[]}),out=[],seen=new Set(),inScope=refs=>!wanted||refs.some(r=>!r.routeId||wanted.has(r.routeId));
  const byComponent=new Map((model.components||[]).map(c=>[c.id,c])),name=ref=>ref.routeId?partName(net.records.get(ref.routeId),ref.assemblyId||ref.id):partName(null,ref.id,byComponent.get(ref.id));
  const add=(kind,parts,text,level='warn')=>{if(!inScope(parts))return;const key=kind+':'+parts.map(p=>p.routeId+'/'+p.id).sort().join('|');if(seen.has(key))return;seen.add(key);out.push({kind,level,text,parts,key});};
  const groups=new Map(),pieces=new Set();
  for(const r of pipes){
-  for(const s of r.segments){if(!isPipe(s))continue;const spec=effectivePipeSpecification(r,s),end={size:dn(spec.size),od:spec.odMm,schedule:spec.schedule,wall:spec.wallThicknessMm},ref={routeId:r.id,id:s.id};
+  for(const s of r.segments){if(!isPipe(s))continue;const spec=effectivePipeSpecification(r,s),end={size:dn(spec.size),od:spec.odMm,schedule:spec.schedule,wall:spec.wallThicknessMm,...(pipeClass?classOf(r,s):{})},ref={routeId:r.id,id:s.id};
    for(const [n,other] of [[s.from,s.to],[s.to,s.from]]){const g=net.at(r.id,n);if(!groups.has(g.id))groups.set(g.id,{g,sides:[]});const a=net.point(r.id,n),b=net.point(r.id,other);groups.get(g.id).sides.push({ref,end,pipe:true,way:a&&b?sub(b,a):null});}}
   for(const e of r.engineering||[]){const piece=net.pieceOf(r.id,e.id);if(piece)pieces.add(piece);
    if(e.type==='SUPPORT'&&present(e.payload?.madeForSize)){const s=r.segments.find(s=>s.id===e.anchor?.segmentId),size=s&&dn(effectivePipeSpecification(r,s).size);if(size&&size!==dn(e.payload.madeForSize))add('SUPPORT',[{routeId:r.id,id:e.id}],name({routeId:r.id,id:e.id})+' is made for DN '+dn(e.payload.madeForSize)+', the pipe is DN '+size);}}

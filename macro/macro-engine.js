@@ -9,7 +9,7 @@ import {
   getCommandHandler,
   listRegisteredCommandNames,
 } from './macro-commands.js';
-import {requirePositiveDimensions} from './macro-input-guards.js';
+import {requirePositiveDimensions,namesPipeValues} from './macro-input-guards.js';
 import { registerMacroRouteAutoFitCommands } from './macro-route-auto-fit-commands.js';
 import { registerMacroRouteBreakSupportCommands } from './macro-route-break-support-commands.js';
 import { registerMacroRouteFlangeCommands } from './macro-route-flange-commands.js';
@@ -200,6 +200,10 @@ async function executeMacroInContext(line,context){
  const restoreSession=captureSession(context);
  context[ASYNC_ROUTE_CONTEXT]=true;
  try{
+  // The quote after a number would be lost with the quotes around texts, and 8 inches would become DN 8.
+  if(/\b(?:SIZE|NPS|BRANCH(?:_SIZE)?)=[\d./-]+"/i.test(line))throw Error('Write a size in inches as NPS=8, or SIZE=NPS8');
+  const [word,...values]=tokenize(line);
+  if(word&&context.getCatalogueResolver&&scriptEngine(context)&&namesPipeValues(word.toUpperCase(),values))await (await import('../js/edit/index.js')).checkPipeValues(word.toUpperCase(),values,context.getCatalogueResolver());
   const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
   if(!components.length||!engine?.executeAsync)return result;
   // Preserve the exact authored records (including text, guides and source

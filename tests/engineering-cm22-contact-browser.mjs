@@ -19,7 +19,7 @@ export async function runCm22ContactBrowser(context,address){
     const components=e.getDerivedComponents(),pipeIds=route=>components.filter(c=>c.attributes?.ROUTE_ID===route.id&&c.type==='PIPE').map(c=>c.id);
     const aa=pipeIds(a),bb=pipeIds(b);if(aa.length!==2||bb.length!==1)throw Error('Physical source spans absent');return {source:p.id,a:aa,b:bb[0],axis,od:p.odMm};
    },axis);
-   await page.locator('#hifi-btn-engineering-diagnostics').click();const dialog=page.locator('dialog').filter({hasText:'Engineering connectivity and pipe clearance'});
+   await page.locator('#hifi-btn-engineering-diagnostics').click();const dialog=page.locator('dialog').filter({hasText:'Check of lines and clearances'});
    await dialog.getByLabel('Surface clearance search (mm)').fill('30');await dialog.getByRole('button',{name:'Detailed physical contacts',exact:true}).click();
    const download=dialog.getByRole('button',{name:'Download contact report JSON'});await download.waitFor({timeout:120000});
    const getReport=async()=>{const pending=page.waitForEvent('download');await download.click();const d=await pending;return JSON.parse(await readFile(await d.path(),'utf8'));};

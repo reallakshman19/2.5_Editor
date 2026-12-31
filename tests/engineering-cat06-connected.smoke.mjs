@@ -1,3 +1,4 @@
+import {serializeEngineeringPcf} from '../formats/engineering/export-pcf.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildEngineeringExportGraph,serializeEngineeringExport} from '../formats/engineering/export-snapshot.js';
@@ -14,7 +15,7 @@ function fixture(i,linked){
 }
 for(let i=0;i<6;i++){
  const {model,length}=fixture(i,i%2===0),linked=i%2===0;
- test('connected '+i+' graph and PCF native explicit link',()=>{const graph=buildEngineeringExportGraph({model});assert.equal(graph.topologyLinks.length,linked?1:0);const result=serializeEngineeringExport('pcf',{model}),rows=normalizePcfModel(parsePcfText(result.text)).components;assert.equal(rows.length,2);assert.equal(rows.filter(c=>c.attributes['ENGINEERING-PORT-LINKS']).length,linked?1:0);assert.equal(rows[0].ep2.x,length);assert.equal(rows[1].ep1.x,length);});
+ test('connected '+i+' graph and PCF native explicit link',()=>{const graph=buildEngineeringExportGraph({model});assert.equal(graph.topologyLinks.length,linked?1:0);const result=serializeEngineeringPcf({model}),rows=normalizePcfModel(parsePcfText(result.text)).components;assert.equal(rows.length,2);assert.equal(rows.filter(c=>c.attributes['ENGINEERING-PORT-LINKS']).length,linked?1:0);assert.equal(rows[0].ep2.x,length);assert.equal(rows[1].ep1.x,length);});
  test('connected '+i+' DXF native centreline',()=>{const d=DxfDocumentParser.parse(serializeEngineeringExport('dxf',{model,policy:{exportDxfPipeMeshes:0}}).text);const lines=d.entities.filter(e=>e.type==='LINE');assert.equal(lines.length,2);assert.equal(lines[0].geometry.end.x,length);assert.equal(lines[1].geometry.start.x,length);});
  test('connected '+i+' portable authored topology recovery',()=>{const r=parseProject(serializeProject(createProject({model,selection:{ids:[]}}))).project.model;assert.deepEqual(r.connections,model.connections);assert.deepEqual(r.routes,model.routes);});
  test('connected '+i+' independent MTO mass and length',()=>{const inv=new EngineeringInventory();for(const r of model.routes)inv.updateRoute(r);const result=inv.result(),mass=Math.PI/4*(.1143**2-(.1143-2*.00602)**2)*2*length/1000*7850;assert.equal(result.pipeLengthMm,2*length);assert.equal(result.componentCount,2);assert.ok(Math.abs(result.quantities.dryMassKg.value-mass)<1e-8);});
@@ -39,7 +40,7 @@ test('IR29 unresolved wall never fabricates equipment solid',()=>{
  assert.throws(()=>createAuthoredEquipmentShell({id:'E',equipment:'E',start:p(0),end:p(0),odMm:500}),/distinct/);
 });
 test('IR29 PCF equipment extensions retain explicit native component identifiers',()=>{
- const model={routes:[],connections:[],guides:[],components:[shell,nozzle]},r=serializeEngineeringExport('pcf',{model});
+ const model={routes:[],connections:[],guides:[],components:[shell,nozzle]},r=serializeEngineeringPcf({model});
  assert.match(r.text,/ENGINEERING-COMPONENT-TYPE EQUIPMENT-SHELL/);assert.match(r.text,/ENGINEERING-COMPONENT-TYPE NOZZLE/);
  assert.match(r.text,/ENGINEERING-ID N1/);assert.ok(r.warnings.some(w=>w.includes('external readers')));
 });

@@ -172,7 +172,7 @@ class PipeClearanceReview {
       complete: this.nextBlock === this.blocks.length, coveredPipes: this.coveredPipes,
       completedPartitions: this.nextBlock, partitions: this.blocks.length,
       comparisons: this.total.comparisons + (pending?.comparisons || 0),
-      overlapCount: this.total.issues.counts.PIPE_OVERLAP || 0, assessedDimensions: topology.pipeCount - topology.missingOD,
+      overlapCount: (this.total.issues.counts.PIPE_OVERLAP || 0) + (this.total.issues.counts.PIPE_TWICE || 0), counts: {...this.total.issues.counts}, assessedDimensions: topology.pipeCount - topology.missingOD,
       cache: {reused: this.reused, evaluated: this.evaluated, bytes: this.cache.bytes, rebuiltRoutes, reusedRoutes},
     };
   }

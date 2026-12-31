@@ -6,7 +6,9 @@ import {parseDraftCommandOrThrow} from '../editor/draft-command-parser.js';
 import {parseMacroPointToken} from './macro-draft-parity.js';
 import {parsePointComponents} from './macro-utils.js';
 import {parseMacroRouteKv} from './macro-route-edit-results.js';
-import {createRecordFinder} from '../core/engineering/part-change-records.js';
+import {createRecordFinder,dnText} from '../core/engineering/part-change-records.js';
+import {insertPipeAttachment} from '../core/engineering/pipe-attachments.js';
+import {isVisualRouteCorner} from '../core/engineering/visual-route-corner.js';
 import {FIRST_OPTIONS,placeFamilies,placeChoices,pipeFrames,pipeValues,placeCommands,tryOnPipe,freeRange,nextSupportName} from '../core/engineering/place-on-pipe.js';
 import {pipingBasis,steelBasis,matchValues} from '../core/engineering/part-change-basis.js';
 import {planPartChange} from '../core/engineering/part-change-plan.js';
@@ -21,7 +23,7 @@ import {NAMED_MATERIALS} from '../core/engineering/named-materials.js';
 import {createSteelMemberRoute} from '../core/engineering/steel-member.js';
 import {nextSteelMark} from '../formats/dxf/semantic/steel-from-drawing.js';
 import {isTray,steelSection} from '../data/catalogue/steel-catalogue.js';
-import {kindName,readableMessage} from '../core/engineering/part-names.js';
+import {kindName,partName,readableMessage} from '../core/engineering/part-names.js';
 import {distanceText,areaText,outlineText} from '../core/engineering/measure.js';
 import {guideMeasurement} from '../geometry/engineering-guide-line-edit.js';
 import {partRefs,wholeScope,alikeScope,pickText} from '../js/edit/pick-scope.js';
@@ -44,8 +46,8 @@ function session(ctx){
  const done=(ok,message,extra={})=>{if(!ok||ok.applied===false)throw Error((ok?.warnings||[]).join('; ')||'Not changed');const warnings=engine.getState().diagnostics?.networkWarnings||[];return {message:message+(warnings.length?' · '+warnings.map(w=>readableMessage(w,engine.getRoutes(),engine.getInlineComponents())).join('; '):''),warnings:[],...extra};};
  return {ctx,engine,model,components,
   async send(type,payload,message,extra){return done(await engine.executeAsync(createCommand(type,payload,{source:'macro-smart-2d'})),message,extra);},
-  async network(command,message){return done(await engine.executeNetwork(command),message);},
-  async prepared(commands,message){return done(await engine.executePrepared(commands),message);},
+  async network(command,message){return done(await engine.executeNetwork({...command,by:'macro-smart-2d'}),message);},
+  async prepared(commands,message){return done(await engine.executePrepared(commands.map(c=>({...c,meta:{...c.meta,source:'macro-smart-2d'}}))),message);},
   resolver(){const r=ctx.getCatalogueResolver?.();if(!r)throw Error('The catalogue is not available here. Run this in the macro terminal of the page');return r;},
   /** The parts behind the names in a line: the id of a part, pipe, line, fitting or guide, or what is picked on the screen. */
   parts(ids,opts={}){
@@ -58,13 +60,39 @@ function session(ctx){
   guide(id){const g=(model().guides||[]).find(g=>g.id===id);if(!g)throw Error('There is no guide '+id);return g;},
  };
 }
+/** The fitting whose body holds this point, by name. */
+function partAt(s,p){
+ const off=(a,b)=>{const d={x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},l=d.x**2+d.y**2+d.z**2,f=l?Math.max(0,Math.min(1,((p.x-a.x)*d.x+(p.y-a.y)*d.y+(p.z-a.z)*d.z)/l)):0;return Math.hypot(a.x+d.x*f-p.x,a.y+d.y*f-p.y,a.z+d.z*f-p.z);};
+ const c=s.components().find(({type,geometry:g})=>!['PIPE','SUPPORT','GUIDE'].includes(type)&&g?.ep1&&g.ep2&&(g.cp?Math.min(off(g.ep1,g.cp),off(g.cp,g.ep2)):off(g.ep1,g.ep2))<=1);if(!c)return '';
+ const route=s.engine.getRoutes().find(r=>r.id===c.attributes?.ROUTE_ID);return partName(route,c.attributes?.ENGINEERING_ATTACHMENT_ID||c.id,c);
+}
+function branchDirection(opts,frame){
+ const d=String(opts.DIRECTION||'').toUpperCase(),level=Math.abs(frame.axis.z)<.999;if(!d)throw Error('Say where the branch goes: DIRECTION=x,y,z, UP or DOWN');
+ if(['UP','DOWN'].includes(d)&&!level)throw Error('On an upright pipe give DIRECTION=x,y,z');return d==='UP'?{x:0,y:0,z:1}:d==='DOWN'?{x:0,y:0,z:-1}:vector(opts.DIRECTION,'DIRECTION');
+}
+/** A weldolet, sockolet or thredolet on a pipe, with the outside diameter, hole and height of its catalogue row. */
+async function outlet(s,opts,frame,stationMm){
+ const type=String(opts.TYPE||'WELDOLET').toUpperCase(),kinds=['WELDOLET','SOCKOLET','THREDOLET'];if(!kinds.includes(type))throw Error('TYPE must be one of '+kinds.join(', '));if(!has(opts.BRANCH))throw Error('Say how large the branch is: BRANCH=50');
+ const direction=branchDirection(opts,frame),l=Math.hypot(direction.x,direction.y,direction.z),along=(direction.x*frame.axis.x+direction.y*frame.axis.y+direction.z*frame.axis.z)/l;if(!(Math.abs(along)<1e-6))throw Error('An outlet stands square on its pipe. This DIRECTION does not');
+ const resolver=s.resolver(),finder=createRecordFinder(resolver);await finder.prepare(['PIPE','OLET']);
+ const host=pipeValues(frame.route,frame.segment),bare=v=>String(v??'').toUpperCase().replace(/^(?:SCH(?:EDULE)?|CL(?:ASS)?)[\s.]*/,''),branch=dnText(opts.BRANCH),all=resolver.library.rows('OLET').filter(r=>r.subtype===type),here=all.filter(r=>dnText(r.size)===branch&&[r.oletOdMm,r.oletHoleMm,r.oletHeightMm].every(v=>v>0));
+ const name=kindName('OLET',{subtype:type});if(!here.length)throw Error('The catalogue has no '+name.toLowerCase()+' DN '+opts.BRANCH+' with its dimensions. It has DN '+[...new Set(all.map(r=>dnText(r.size)))].sort((a,b)=>a-b).join(', '));
+ // A weldolet goes by the wall of the branch, which is that of the pipe unless the line says so. The others go by their class.
+ const said=opts.CLASS??opts.RATING??opts.SCHEDULE,want=has(said)?bare(said):type==='WELDOLET'?host.schedule:'',names=new Set([want,...(want?finder.twins(branch,want):[]).map(bare)]),fits=here.filter(r=>names.has(bare(r.oletScheduleOrRating))),choice=[...new Set(here.map(r=>r.oletScheduleOrRating))],key=type==='WELDOLET'?'SCHEDULE':'CLASS';
+ const row=fits[0]??(choice.length===1&&!has(said)?here[0]:null);if(!row)throw Error((want?'There is no '+name.toLowerCase()+' DN '+branch+' '+want+'. ':'')+'Say which one: '+key+'= one of '+choice.map(bare).join(', '));
+ const id=opts.ID||'part:'+globalThis.crypto.randomUUID(),command=createCommand(CommandTypes.INSERT_PIPE_ATTACHMENT,{component:'OLET',id,routeId:frame.route.id,segmentId:frame.segment.id,stationMm,outlet:{row,bodyOdMm:row.oletOdMm,boreMm:row.oletHoleMm,riseMm:row.oletHeightMm,direction:{x:direction.x/l,y:direction.y/l,z:direction.z/l}}},{source:'macro-smart-2d'});
+ const trial=structuredClone(frame.route),made=insertPipeAttachment(trial,{...command.payload});if(made.type!=='OLET')throw Error(/another/.test(made.warning||'')?'Another outlet is too close to this place':name+' DN '+branch+' does not fit on this pipe DN '+(host.size||'?')+(host.size&&host.schedule?'':'. Give the pipe its size and schedule first'));
+ const face=trial.nodes.find(n=>n.id===made.ports.runOut);s.ctx.lastPoint={x:face.x,y:face.y,z:face.z};
+ return s.prepared([command],name+' DN '+branch+' '+row.oletScheduleOrRating+' placed at '+Math.round(stationMm*10)/10+' mm of '+frame.segment.id+'. Its open end is at '+['x','y','z'].map(k=>Math.round(face[k]*10)/10).join(','));
+}
 const COMMANDS={
  async PLACE(s,{opts,values}){
-  const kind=String(values[0]||opts.KIND||'').toUpperCase();if(!['VALVE','FLANGE','TEE','REDUCER','SUPPORT'].includes(kind))throw Error('Usage: PLACE VALVE|FLANGE|TEE|REDUCER|SUPPORT SEGMENT=id STATION=mm, or x,y,z on the pipe [TYPE= BRANCH= DIRECTION= ROUTE=]');
+  const kind=String(values[0]||opts.KIND||'').toUpperCase();if(!['VALVE','FLANGE','TEE','OLET','REDUCER','SUPPORT'].includes(kind))throw Error('Usage: PLACE VALVE|FLANGE|TEE|OLET|REDUCER|SUPPORT SEGMENT=id STATION=mm, or x,y,z on the pipe [TYPE= BRANCH= DIRECTION= ROUTE=]');
   const frames=pipeFrames(s.model()).filter(f=>!has(opts.ROUTE)||f.route.id===opts.ROUTE);let frame,stationMm;
   if(has(opts.SEGMENT)){frame=frames.find(f=>f.segment.id===opts.SEGMENT);if(!frame)throw Error('There is no pipe '+opts.SEGMENT+(has(opts.ROUTE)?' in '+opts.ROUTE:''));stationMm=has(opts.STATION)?num(opts.STATION,'STATION'):frame.length/2;}
-  else{const at=values[1]||opts.AT;if(!at)throw Error('Say where: SEGMENT=id STATION=mm, or a point x,y,z on a pipe');const p=points([at],s.ctx)[0],near=pipeNear(frames,p,1);if(!near)throw Error('There is no pipe at '+at);frame=near.frame;stationMm=near.stationMm;}
+  else{const at=values[1]||opts.AT;if(!at)throw Error('Say where: SEGMENT=id STATION=mm, or a point x,y,z on a pipe');const p=points([at],s.ctx)[0],near=pipeNear(frames,p,1);if(!near){const there=partAt(s,p);throw Error(there?'At '+at+' is already '+there+'. Give a point on the pipe beside it':'There is no pipe at '+at);}frame=near.frame;stationMm=near.stationMm;}
   if(!(stationMm>=0&&stationMm<=frame.length))throw Error('STATION must be between 0 and '+Math.round(frame.length*10)/10+' mm on this pipe');
+  if(kind==='OLET')return outlet(s,opts,frame,stationMm);
   const resolver=s.resolver(),finder=createRecordFinder(resolver),host=pipeValues(frame.route,frame.segment);await finder.prepare(placeFamilies(kind).filter(f=>f!=='FITTING').concat(kind==='TEE'?['TEE']:kind==='FLANGE'?['CAP']:[]));
   const given={type:opts.TYPE&&opts.TYPE.toUpperCase(),ends:opts.ENDS,joint:opts.JOINT&&opts.JOINT.toUpperCase(),branch:opts.BRANCH,flat:opts.FLAT&&opts.FLAT.toUpperCase(),shoe:opts.SHOE===undefined?undefined:/^(NO|NONE|FALSE|0|)$/i.test(opts.SHOE)?'':'SHOE',size:opts.SIZE,schedule:opts.SCHEDULE,rating:opts.CLASS??opts.RATING,gasketMm:has(opts.GASKET_MM)?num(opts.GASKET_MM,'GASKET_MM',{positive:true}):undefined},options={...FIRST_OPTIONS};
   for(const [k,v] of Object.entries(given))if(v!==undefined)options[k]=v;
@@ -80,7 +108,7 @@ const COMMANDS={
    const range=freeRange(frame.length,fitting);if(!range)throw Error(fitting.name+' needs '+Math.round(fitting.lengthMm)+' mm, this pipe has '+Math.round(frame.length)+' mm');
    if(stationMm<range.min||stationMm>range.max)throw Error('STATION must be between '+Math.ceil(range.min)+' and '+Math.floor(range.max)+' mm for this '+fitting.name);
   }
-  if(kind==='TEE'){const d=String(opts.DIRECTION||'').toUpperCase(),up=Math.abs(frame.axis.z)<.999;if(!d)throw Error('Say where the branch goes: DIRECTION=x,y,z, UP or DOWN');if(['UP','DOWN'].includes(d)&&!up)throw Error('On an upright pipe give DIRECTION=x,y,z');direction=d==='UP'?{x:0,y:0,z:1}:d==='DOWN'?{x:0,y:0,z:-1}:vector(opts.DIRECTION,'DIRECTION');}
+  if(kind==='TEE')direction=branchDirection(opts,frame);
   if(kind==='SUPPORT')fitting={...fitting,payload:{...fitting.payload,supportName:opts.NAME||nextSupportName(s.model())}};
   const chosen=Object.fromEntries(c.fields.map(f=>[f.key,f.value])),commands=placeCommands({frame,stationMm,fitting,host,values:chosen,id:opts.ID||'part:'+globalThis.crypto.randomUUID(),direction,nodeId}),trial=tryOnPipe(frame,commands),say=t=>readableMessage(t,s.engine.getRoutes(),s.engine.getInlineComponents());if(trial.problem)throw Error(say(trial.problem));
   s.ctx.lastPoint=along(frame,stationMm);return s.prepared(commands,fitting.name+(fitting.parts?' with '+fitting.parts:'')+' placed '+(nodeId?'at the open end':'at '+Math.round(stationMm*10)/10+' mm')+' of '+frame.segment.id);
@@ -185,7 +213,7 @@ async function change(s,parts,to,opts){
 /** Move, copy, turn, stretch and delete, as the selection bar does it. */
 async function edit(s,{opts,values},kind){
  const operand={move:t=>isPoint(t),copy:t=>isPoint(t),stretch:t=>isPoint(t),rotate:t=>Number.isFinite(Number(t))&&t!=='',delete:()=>false}[kind],named=values.length&&!(values.length===1&&operand(values[0])),parts=s.parts(named?list(values[0]):[],opts),given=values[named?1:0],model=s.model(),refs=partRefs(model,parts);
- const name=parts.length===1?parts[0].type==='GUIDE'?'Guide':kindName(parts[0].type,{subtype:parts[0].attributes?.SUBTYPE}):plural(parts.length,'part'),usage={move:'MOVE_PART id dx,dy,dz',copy:'COPY_PART id dx,dy,dz',rotate:'ROTATE_PART id degrees [PIVOT=x,y,z AXIS=Z]',stretch:'STRETCH_PART id dx,dy,dz [END=0|1]',delete:'DELETE_PART id [HEAL=YES]'}[kind];
+ const name=parts.length===1?parts[0].type==='GUIDE'?'Guide':kindName(parts[0].type,{subtype:parts[0].attributes?.SUBTYPE}):plural(parts.length,'part'),usage={move:'MOVE_PART id dx,dy,dz',copy:'COPY_PART id dx,dy,dz',rotate:'ROTATE_PART id degrees [PIVOT=x,y,z AXIS=Z]',stretch:'STRETCH_PART id dx,dy,dz [END=0|1]',delete:'DELETE_PART id [HEAL=NO]'}[kind];
  if(kind!=='delete'&&!has(given))throw Error('Usage: '+usage);
  const intent={kind,...(kind==='rotate'?{angle:num(given,'The angle'),axis:(opts.AXIS||'Z').toUpperCase(),...(has(opts.PIVOT)?{pivot:vector(opts.PIVOT,'PIVOT')}:{})}:kind==='delete'?{}:{delta:vector(String(given).replace(/^@/,''),'the distance')}),...(kind==='stretch'?{end:has(opts.END)?num(opts.END,'END'):1}:{})},text=name+' '+{move:'moved',copy:'copied',rotate:'turned',stretch:'stretched',delete:'deleted'}[kind];
  if(kind==='rotate'&&!['X','Y','Z'].includes(intent.axis))throw Error('AXIS must be X, Y or Z');if(kind==='stretch'&&![0,1].includes(intent.end))throw Error('END must be 0, the start, or 1, the end');
@@ -194,8 +222,8 @@ async function edit(s,{opts,values},kind){
   return s.send(CommandTypes.EDIT_SOLIDS,kind==='rotate'?{operation:'rotate',ids,pivot:intent.pivot||middle,axis:intent.axis,angle:intent.angle}:kind==='delete'?{operation:'delete',ids}:kind==='copy'?{operation:'copy',ids,delta:intent.delta,count:1,copyId:globalThis.crypto.randomUUID()}:kind==='stretch'?{operation:'stretch',ids,end:intent.end?'end':'start',delta:intent.delta}:{operation:'translate',ids,delta:intent.delta},text);
  }
  const target=editablePart(model,parts,refs);if(!target?.can[kind])throw Error(name+' cannot be '+{move:'moved',copy:'copied',rotate:'turned',stretch:'stretched',delete:'deleted'}[kind]+' by itself'+(target?.kind==='attachment'?'. It belongs to its pipe':''));
- // One fitting leaves its pipe open, as Delete on the screen does. HEAL=YES closes the pipe.
- if(kind==='delete'&&target.kind==='attachment'&&!/^(YES|TRUE|1)$/i.test(opts.HEAL||''))return s.send(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId:refs[0].routeId,id:refs[0].id,heal:false},text);
+ // Delete closes the pipe behind a fitting, for one as for many, on the screen and here. HEAL=NO leaves the gap open.
+ if(kind==='delete'&&target.kind==='attachment'&&/^(NO|FALSE|0)$/i.test(opts.HEAL||''))return s.send(CommandTypes.DELETE_PIPE_ATTACHMENT,{routeId:refs[0].routeId,id:refs[0].id,heal:false},text);
  if(kind==='delete'&&!target.steel&&target.kind!=='guide')return s.network({type:'deleteParts',routeId:refs[0].routeId,parts:refs},text);
  const c=partEditCommand(target,intent,{source:'macro-smart-2d'});return c.network?s.network(c.network,text):s.send(c.command.type,c.command.payload,text);
 }
@@ -210,7 +238,16 @@ function note(s,{opts,values},kind,count){
 async function auto(s,{opts,values},before,run,kind){
  const older=values.length||Object.keys(opts).some(k=>!['ROUTE','ROUTE_ID','ROUTEID'].includes(k));if(older||!s.ctx.getCatalogueResolver?.())return before([...values,...Object.entries(opts).map(([k,v])=>k+'='+v)],s.ctx);
  const routeId=opts.ROUTE||opts.ROUTE_ID||opts.ROUTEID||s.ctx.macroActiveRouteId||s.ctx.activeRouteId||s.engine.getActiveRoute?.()?.id;let said='';
- const made=await run({cad:null,routeEngine:s.engine,selectedComponent:routeId?{attributes:{ROUTE_ID:routeId}}:null,masterDbResolver:s.resolver(),refreshScene(){},selectComponent(){},emit(){},setViewerStatus(t){said=t;}},{source:'macro-'+kind.toLowerCase().replace('_','-')});
- if(!made)throw Error(said||kind+': nothing to do');return {message:said};
+ const once=part=>run({cad:null,routeEngine:s.engine,selectedComponent:part||(routeId?{attributes:{ROUTE_ID:routeId}}:null),masterDbResolver:s.resolver(),refreshScene(){},selectComponent(){},emit(){},setViewerStatus(t){said=t;}},{source:'macro-'+kind.toLowerCase().replace('_','-')});
+ const corners=()=>s.components().filter(c=>isVisualRouteCorner(c)&&c.attributes.ROUTE_ID===routeId);
+ if(kind!=='AUTO_BEND'||!corners().length){
+  if(kind==='AUTO_BEND'&&s.components().some(c=>c.type==='ELBOW'&&c.attributes?.ROUTE_ID===routeId))return {message:'Every corner has its elbow'};
+  if(!await once())throw Error(said||kind+': nothing to do');return {message:said};
+ }
+ // Every corner of the line, in one step of Undo. A corner that takes no elbow stays, and the answer says why.
+ const step=await s.engine.beginMacroScript?.(),told=[],left=[];
+ try{for(const c of corners()){said='';if(await once(c))told.push(said);else left.push((said||'not possible').replace(/^No elbow yet: /,''));}}catch(error){await step?.rollback();throw error;}
+ await step?.commit({sourceName:kind,lines:told.length});if(!told.length)throw Error(left[0]);
+ const kinds=[...new Set(told)];return {message:(told.length===1?told[0]:told.length+' corners: '+kinds.join('; '))+(left.length?'. '+plural(left.length,'corner')+' without an elbow: '+[...new Set(left)].join('; '):''),warnings:left};
 }
 export async function runSmart2d(name,args,ctx,before){return COMMANDS[name](session(ctx),parseMacroRouteKv(args),before);}

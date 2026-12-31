@@ -1,4 +1,5 @@
 // Shapes and placed files in projects and in the exchange formats.
+import {serializeEngineeringPcf} from '../formats/engineering/export-pcf.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createRouteEngine} from '../editor/route-engine.js';
@@ -45,6 +46,6 @@ test('walls go to UXML and PCF with every value, and to DXF as closed solids',()
  const c=wall(),snapshot={model:{routes:[],components:[c],guides:[]}},graph=buildEngineeringExportGraph(snapshot),back=uxmlToCeg(cegToUxmlXml(graph),{idNamespace:'in'}).components[0];
  assert.equal(back.type,'SHAPE');assert.deepEqual(back.geometry.openings,c.geometry.openings);assert.equal(back.attributes.NAME,'West wall');assert.equal(shapeSolid(back).volumeMm3,shapeSolid(c).volumeMm3);
  const mesh=DxfDocumentParser.parse(serializeEngineeringExport('dxf',snapshot).text).entities.find(x=>x.type==='MESH');assert.equal(mesh.geometry.vertices.length,shapeSolid(c).positions.length/3);assert.deepEqual([Math.min(...mesh.geometry.vertices.map(v=>v.x)),Math.max(...mesh.geometry.vertices.map(v=>v.z))],[100,3000]);
- const pcf=serializeEngineeringExport('pcf',snapshot);assert.match(pcf.text,/ENGINEERING-COMPONENT-TYPE SHAPE/);assert.match(pcf.warnings.join(' '),/will not show it/);
+ const pcf=serializeEngineeringPcf(snapshot);assert.match(pcf.text,/ENGINEERING-COMPONENT-TYPE SHAPE/);assert.match(pcf.warnings.join(' '),/will not show it/);
  assert.equal(inventoryIncludes(c),false);
 });

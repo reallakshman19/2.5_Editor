@@ -102,7 +102,7 @@ export function buildPlanStudioBodyHtml() {
   </div>
   <div class="studio-toast" id="planErrorToast"><span id="planErrorMsg"></span><button type="button" class="btn sm" id="planDismissErr">Dismiss</button></div>
   <div class="warn-strip">
-    <div class="warn-chips" id="warnChips"></div>
+    <div class="warn-chips" id="warnChips" data-steel></div>
     <div style="display:flex;gap:6px;">
       <button type="button" class="btn warn" id="acceptFallbacksBtn">Preview A3 Sheets</button>
       <button type="button" class="btn" id="resetBtn">Reset</button>
@@ -121,17 +121,17 @@ export function buildPlanStudioBodyHtml() {
       <div class="stage">
         <div id="interactiveStage">
           <div class="svg-frame" id="svgContainer"></div>
-          <div class="pill-bar" id="quickClickActions" style="margin-top:8px;"></div>
+          <div class="pill-bar" id="quickClickActions" data-steel style="margin-top:8px;"></div>
         </div>
         <div id="pdfPreviewStage" class="cad-sheets-wrap" style="display:none;"></div>
       </div>
       <div class="inspector-bar">
-        <div id="inspectorMsg">Click amber hotspots on the drawing or hold chips above to update connections and MTO live.</div>
-        <button type="button" class="btn" id="revertFallbackBtn">Revert Focused</button>
+        <div id="inspectorMsg" data-steel>Click amber hotspots on the drawing or hold chips above to update connections and MTO live.</div>
+        <button type="button" class="btn" data-steel id="revertFallbackBtn">Revert Focused</button>
       </div>
     </div>
     <div class="side-pane">
-      <div class="sec-card">
+      <div class="sec-card" data-steel>
         <h3><span>Quantities</span><span id="mtoModeTag">Members + Plates</span></h3>
         <div class="mini-kpi">
           <div class="kpi-box"><div class="lbl">Rolled Steel</div><div class="val" id="kpiRolled">0 kg</div></div>
@@ -158,7 +158,7 @@ export function buildPlanStudioBodyHtml() {
           <div class="field"><label>Start Y-Grid</label><input type="text" id="kb_gridY" maxlength="3" placeholder="A" /></div>
         </div>
       </div>
-      <div class="sec-card">
+      <div class="sec-card" data-steel>
         <h3><span>General Joint Forces</span></h3>
         <div class="field-grid">
           <div class="field"><label>Shear (kN)</label><input type="number" id="kb_shearKn" placeholder="Gen. Note" /></div>

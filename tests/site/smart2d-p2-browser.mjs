@@ -132,13 +132,13 @@ try {
     await phase(page,'complete');
     const elapsedMs=performance.now()-started;
     assert.equal(await coverage(page),spans);
-    const finding=panel(page).getByRole('row').filter({hasText:'POSITIVE_PARALLEL_ENVELOPE_OVERLAP'});
+    const finding=panel(page).getByRole('row').filter({hasText:'Pipes run into each other'});
     await finding.waitFor();
     assert.equal(await finding.count(),1);
     assert.match(await finding.innerText(),/witness-200.*witness-240/s);
     receipt.review={paused,covered:spans,elapsedMs,findings:1};
     const initialGroups=summaryGroups(await panel(page).locator('.engineering-report-summary').textContent());
-    await finding.getByRole('button',{name:'Zoom to pair'}).click();
+    await finding.getByRole('button',{name:'Show',exact:true}).click();
     assert.deepEqual((await page.evaluate(()=>window.__viewerShell.getSharedSelection())).sort(),['route:witness-200:seg:s','route:witness-240:seg:s']);
     await exactPick(page,{x:1100500,y:200,z:0},'route:witness-200:seg:s');
 
@@ -146,11 +146,11 @@ try {
     await phase(page,'complete');
     await page.evaluate(()=>window.__viewerShell.getRouteEngine().executeNetworkSync({type:'translate',routeId:'witness-240',dx:0,dy:500,dz:0}));
     await phase(page,'stale');
-    assert.equal(await panel(page).getByRole('button',{name:'Zoom to pair'}).count(),0);
+    assert.equal(await panel(page).getByRole('button',{name:'Show',exact:true}).count(),0);
     await panel(page).getByRole('button',{name:'Recheck current model'}).click();
     await phase(page,'complete');
     assert.equal(await coverage(page),spans);
-    await panel(page).getByText('PIPE_OVERLAP: 0',{exact:true}).waitFor();
+    await panel(page).getByText('Pipes that run into each other: 0',{exact:true}).waitFor();
     await page.evaluate(()=>window.__viewerShell.getRouteEngine().executeNetworkSync({type:'unlink',id:'scale-link-3'}));
     await phase(page,'stale');
     await panel(page).getByRole('button',{name:'Recheck current model'}).click();

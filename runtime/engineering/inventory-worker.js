@@ -13,7 +13,7 @@ self.onmessage=({data:m})=>{
    if(m.inline!==undefined)inventory.updateInline(m.inline);
    if(m.routeOrder)inventory.setRouteOrder(m.routeOrder);
    revision=m.revision;const sources=[...inventory.occurrenceSources()],limit=m.cacheLimitBytes??0;csvCache.configure(sources,limit);
-   const result=m.occurrenceCsv?await csvCache.encode(sources,{chunkRows:m.chunkRows,limit,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):inventory.result({includeOccurrences:m.includeOccurrences===true});
+   const result=m.occurrenceCsv?await csvCache.encode(sources,{chunkRows:m.chunkRows,limit,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):inventory.result({includeOccurrences:m.includeOccurrences===true,buying:m.buying===true});
    self.postMessage({id:m.id,revision,result},result.csvChunks||[]);
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
  };

@@ -1,3 +1,4 @@
+import {dnOfNps} from './macro-input-guards.js';
 import { parseMacroKeyValues, parsePointComponents, requireRouteEngine } from './macro-utils.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 import {
@@ -160,11 +161,13 @@ export const routeEngineOrThrow = requireRouteEngine;
 
 const explicitPositive=v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):undefined;
 export function buildPipelineSpec(opts = {}, ctx = {}) {
+  // NPS=8 is 8 inches, DN 200. A bare number is a DN everywhere else.
+  const inches = opts.NPS && dnOfNps(opts.NPS);
   return withoutEmptyValues({
     pipelineRef: opts.PIPELINE || opts.PIPELINE_REF || ctx.pipeline || '',
     pipeline: opts.PIPELINE || ctx.pipeline || '',
-    size: opts.SIZE || opts.NPS || opts.NOMINAL_SIZE,
-    nominalSize: opts.NOMINAL_SIZE || opts.SIZE || opts.NPS,
+    size: opts.SIZE || inches || opts.NOMINAL_SIZE,
+    nominalSize: opts.NOMINAL_SIZE || opts.SIZE || inches,
     sch: opts.SCH || opts.SCHEDULE,
     schedule: opts.SCHEDULE || opts.SCH,
     rating: opts.RATING || opts.CLASS,

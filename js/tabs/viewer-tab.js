@@ -174,7 +174,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
     }
     (await damaged()).refuseDamagedPcf(text);const components=domain.parse(text,sourceName,appLogger),graph=pcfToUxmlCeg(components,sourceName);
     if(!current())return [];
-    const editable=readEditablePcfProject(text,graph,sourceName);if(editable.project){if(!await _engineeringWorkspace.restoreProject({...editable,restoreMeta:{sourceName,sourceType:'pcf'},sourceCurrent:current})||!current())return [];return getSceneComponents();}
+    const editable=readEditablePcfProject(text,graph,sourceName);if(editable.project){if(!await _engineeringWorkspace.restoreProject({...editable,restoreMeta:{sourceName,sourceType:'pcf'},sourceCurrent:current})||!current())return [];return getSceneComponents();} /* A PCF from another program opens as a model too; only one without pipe or fittings stays a picture. */const made=(await damaged()).pcfToModel(components,sourceName);if(made.project){const said=[...editable.warnings,...made.warnings];if(!await _engineeringWorkspace.restoreProject({...made,warnings:said,restoreMeta:{sourceName,sourceType:'pcf'},sourceCurrent:current})||!current())return [];setViewerStatus(components.length+' PCF parts opened for editing'+(said.length?' · '+said.join('; '):''),said.length?'active':'ok');return getSceneComponents();}
     await engine?.setReferenceAsync({kind:'pcf',name:sourceName,components,graph},{isCurrent:current});
     if(!current())return [];
     parkDrawing(_cad);_sceneRenderer?.clearReferenceGLB();setReference({components,graph});

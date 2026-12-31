@@ -63,6 +63,9 @@ function stubAllowance(doc, perBay) {
   return { count, lengthM };
 }
 
+/** False for a model of pipe only: there is no member, tray or detail that a steel check could be about. */
+export const hasSteel = doc => ['columns', 'beams', 'trays', 'Supports', 'Connections'].some(k => doc?.[k]?.length);
+
 export function computeSourceMto(state, source) {
   const { doc } = applyPlanChoices(state, source), rows = [], holds = [], hold = text => { if (!holds.includes(text)) holds.push(text); };
   const push = (cat, scope, size, qty, unit, lv, mass, basis, cls = '') => rows.push({ cat, scope, size, qty, unit, lv, mass, basis, cls });
@@ -179,6 +182,8 @@ export function computeSourceMto(state, source) {
   for (const c of doc.Connections) if (c.reviewRequired) { hold('H5: some connections now meet the other face of a column and need checking'); break; }
   const open = rows.some(r => r.mass === 'HOLD');
   rows.splice(grossAt, 0, { cat: 'Gross steel subtotal', scope: 'Rolled members + plates', size: '', qty: rolledQty + plQty, unit: 'pcs', lv: '', mass: mGross.toFixed(3), basis: open ? 'Known quantities only; see held and provisional rows' : doc.inferredJoints || rolledMass-authoredMass > 1e-8 ? 'Drawing estimate; provisional details/quantities identified above' : 'From the file; not fabrication approval', cls: 'total' });
+  // Four subtotals of nothing would read as a steel list that was checked.
+  if (!hasSteel(source)) rows.splice(0, rows.length, { cat: 'No steel in this model', scope: 'Pipe quantities are in the buying list of the editor', size: '', qty: '', unit: '', lv: '', mass: '', basis: '', cls: 'sub' }, ...rows.filter(r => r.cat.startsWith('Reference')));
   const byRef = ref => doc.Connections.filter(c => c.detailRef === ref).length;
   return { rows, rolledMass, authoredMass, provisionalMass: rolledMass-authoredMass, heldMembers, mPl, mGross, totalBolts, linearWeldM, holds, d1Qty: bound.filter(b => b.use === 'base' && b.id !== INTENT_ONLY).length, d2aQty: byRef('D2A'), d2bQty: byRef('D2B'), d3Qty: byRef('D3'), d4Qty: clips.length };
 }

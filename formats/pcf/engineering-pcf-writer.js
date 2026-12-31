@@ -108,13 +108,15 @@ export function isShortPipe(c,graph){
  return !!a&&!!b&&Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)<=MIN_PIPE_LENGTH_MM;
 }
 export function writeEngineeringPcf(graph,editableProject=null){const warnings=[],text=[...engineeringPcfBlocks(graph,warnings,editableProject)].join('');return {text,warnings};}
-// Byte file path never materializes the complete PCF text. Chunk size comes
-// from the runtime setting and final contiguous buffer preserves file API.
-export function writeEngineeringPcfChunks(graph,chunkBlocks,editableProject=null){
+// The file is written in parts, so that the whole text of a large model never stands in memory.
+// The size of a part comes from the runtime setting; one buffer is made only where one is asked for.
+export function encodePcfBlocks(blocks,chunkBlocks){
  if(!Number.isSafeInteger(chunkBlocks)||chunkBlocks<1)throw Error('Valid native export chunk setting required');
- const warnings=[],encoder=new TextEncoder(),chunks=[];let block=[],length=0;
+ const encoder=new TextEncoder(),chunks=[];let block=[],length=0;
  const flush=()=>{if(!block.length)return;const bytes=encoder.encode(block.join(''));chunks.push(bytes.buffer);length+=bytes.byteLength;block=[];};
- for(const text of engineeringPcfBlocks(graph,warnings,editableProject)){block.push(text);if(block.length>=chunkBlocks)flush();}flush();
- return {fileParts:chunks,byteLength:length,warnings};
+ for(const text of blocks){block.push(text);if(block.length>=chunkBlocks)flush();}flush();
+ return {fileParts:chunks,byteLength:length};
 }
-export function writeEngineeringPcfBytes(graph,chunkBlocks,editableProject=null){const {fileParts,byteLength,warnings}=writeEngineeringPcfChunks(graph,chunkBlocks,editableProject),bytes=new Uint8Array(byteLength);let offset=0;for(const part of fileParts){bytes.set(new Uint8Array(part),offset);offset+=part.byteLength;}return {bytes:bytes.buffer,warnings};}
+export function joinPcfParts(fileParts,byteLength){const bytes=new Uint8Array(byteLength);let offset=0;for(const part of fileParts){bytes.set(new Uint8Array(part),offset);offset+=part.byteLength;}return {bytes:bytes.buffer};}
+export function writeEngineeringPcfChunks(graph,chunkBlocks,editableProject=null){const warnings=[];return {...encodePcfBlocks(engineeringPcfBlocks(graph,warnings,editableProject),chunkBlocks),warnings};}
+export function writeEngineeringPcfBytes(graph,chunkBlocks,editableProject=null){const {fileParts,byteLength,warnings}=writeEngineeringPcfChunks(graph,chunkBlocks,editableProject);return {...joinPcfParts(fileParts,byteLength),warnings};}
