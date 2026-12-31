@@ -6,6 +6,12 @@ import {ChangeLayerCommand,ChangePropertiesCommand,EditTextCommand,EditGeometryC
 import {nativeMeasurementUnits} from '../../formats/dxf/native-units.js';
 import {DXF_ACI_RGB,rgbToHex,resolveEntityStyle} from '../../formats/dxf/render/dxf-style-resolver.js';
 import {openPalette} from './palette.js';
+import {currentStyles,dimStyles,textStyles} from '../../geometry/cad/drawing-setup.js';
+import {annotationScale,scaleText,SCALES} from '../../geometry/cad/sheet.js';
+import {drawnTextHeight,newTextHeight,noteTextHeight} from '../../geometry/cad/dimension-size.js';
+import {applyStyle} from '../sheets/style-plan.js';
+import {SetDimensionStyleCommand,SetSetupCommand} from '../../core/commands/cad/index.js';
+import {openStyles} from '../sheets/styles-window.js';
 const NAMES={LINE:'Line',LWPOLYLINE:'Polyline',POLYLINE:'Polyline',CIRCLE:'Circle',ARC:'Arc',TEXT:'Text',MTEXT:'Multiline text',INSERT:'Block',DIMENSION:'Dimension',HATCH:'Hatch',ELLIPSE:'Ellipse',SPLINE:'Spline',LEADER:'Leader',POINT:'Point',SOLID:'Solid',ATTDEF:'Attribute definition'};
 export const kindOfEntity=e=>{const t=String(e?.type||'').toUpperCase();return NAMES[t]||t||'Object';};
 const COLORS=['Red','Yellow','Green','Cyan','Blue','Magenta','White/Black','Dark grey','Light grey'],WEIGHTS=[0,5,9,13,15,18,20,25,30,35,40,50,53,60,70,80,90,100,106,120,140,158,200,211],MAX_VERTICES=60;
@@ -55,7 +61,7 @@ function vertexRows(e){
  return list.flatMap((p,i)=>['x','y'].map(axis=>({key:'v'+i+axis,label:'Vertex '+(i+1)+' '+axis.toUpperCase(),axis,type:'number',digits:6,value:p[axis],many:false,set:v=>new GripEditCommand(e.id,i,{x:p.x,y:p.y,z:p.z??0,[axis]:v})})));
 }
 /** The rows of the older sheet, so that every kind keeps all it had. */
-function sheetRows(e,doc){
+function sheetRows(e,doc,bounds){
  const out=[],text=['TEXT','MTEXT'].includes(up(e.type)),more=extra(e,nativeMeasurementUnits(doc).unit),used=new Set();
  for(const r of formatCadInspectorSections(e,null,doc).slice(1).flatMap(s=>s.rows)){
   if(more?.drop.includes(r.label)||used.has(r.field||r.label))continue;used.add(r.field||r.label);
@@ -65,10 +71,12 @@ function sheetRows(e,doc){
   else if(r.type==='number'||r.type==='mtext-format-num'){const angle=/°$/.test(String(r.value));out.push({...base,type:'number',unit:angle?'°':undefined,value:r.rawValue===''?null:r.rawValue,empty:r.type!=='number',min:r.min===0.001||r.min===1e-8?null:r.min??null,above:r.min===0.001||r.min===1e-8?0:null,max:r.max??null,digits:6,
    set:v=>r.type!=='number'?textUpdate(v===null?'':v):text&&['height','rotation'].includes(r.field)?new EditTextCommand(e.id,r.isMTextRad?{rotation:rad(v)}:{[r.field]:v}):geometry(e,{[r.field]:v})});}
   else if(r.type==='boolean-select'||r.type==='mtext-format-bool')out.push({...base,type:'list',value:String(Boolean(r.rawValue)),options:[['true','Yes'],['false','No']],set:v=>r.type==='boolean-select'?geometry(e,{[r.field]:v==='true'}):textUpdate(v==='true')});
-  else if(r.type==='geometry-select'||r.type==='style-select'){const now=String(r.rawValue??''),list=[...new Set([...(r.type==='style-select'?['STANDARD']:[]),...(r.options||[]),now].filter(Boolean))];out.push({...base,type:'list',value:now,options:list.map(v=>[v,v]),set:v=>r.type==='style-select'?textUpdate(v):geometry(e,{[r.field]:v})});}
+  else if(r.type==='geometry-select'||r.type==='style-select'){const styles=r.type==='style-select',now=String(r.rawValue??''),list=[...new Set([...(styles?['STANDARD']:[]),...(r.options||[]),...(styles?textStyles(doc).map(s=>s.name):[]),now].filter(Boolean))];out.push({...base,type:'list',value:now,options:list.map(v=>[v,v]),set:v=>styles?applyStyle(doc,bounds,'text',v,[e]):geometry(e,{[r.field]:v})});}
   else if(r.type==='mtext-strip-btn')out.push({...base,type:'button',value:null,text:'Remove formatting inside the text',set:()=>textUpdate(null)});
   else out.push({...base,type:up(e.type)==='MTEXT'?'long':'text',keep:true,empty:up(e.type)==='DIMENSION',hint:r.placeholder,value:String(r.rawValue??r.value??''),...(r.canUseMeasurement?{button:{label:'Use measurement',run:send=>send('')}}:{}),set:v=>textUpdate(v??'')});
  }
+ if(up(e.type)==='DIMENSION'){const now=e.attributes.styleName||'',names=[...new Set(['',...dimStyles(doc).map(s=>s.name),...(doc.tables?.dimStyles?.orderedRecords||[]).map(r=>r.name),now])].filter(n=>n!==undefined);
+  out.push({key:'dimStyle',field:'dimStyle',label:'Dimension style',type:'list',value:now,options:names.map(n=>[n,n||'No style']),set:v=>applyStyle(doc,bounds,'dim',v||'',[e])},num('dimTextHeight','Text height',drawnTextHeight(e,doc),v=>new SetDimensionStyleCommand([e.id],now,v),{above:0,digits:6,help:'In units of the drawing. Its style and the scale of the sheet give it at first'}));}
  const at=out.findIndex(r=>r.fixed),rows=more?.rows||[];if(up(e.type)==='LINE'||at<0)out.push(...rows);else out.splice(at,0,...rows);return out;
 }
 /** What the grid shows for the picked objects. `commit(command,ids)` is one undo step. */
@@ -77,7 +85,7 @@ export function drawSubject({session,entities,commit,pick}){
  const layers=[...new Set(['0',...collectDocumentLayerEntries(doc).map(l=>l.name)])].map(v=>[v,v]),types=[...new Set(['BYLAYER','BYBLOCK','CONTINUOUS',...(doc.tables?.lineTypes?.orderedRecords||[]).map(r=>up(r.name)).filter(Boolean)])].map(v=>[v,v==='BYLAYER'?'ByLayer':v==='BYBLOCK'?'ByBlock':v]);
  const unit=nativeMeasurementUnits(doc).unit,live=id=>{const e=session.getEntity(id);return e&&!e.state?.deleted?e:null;};
  // Older checks and macros know the fields of many objects under these names.
- const groups=e=>{const rows=general(e,doc,layers,types);if(!one)for(const r of rows)if(['layer','color','lineType'].includes(r.key))r.field='batch-'+r.key;const geo=sheetRows(e,doc),points=vertexRows(e);
+ const groups=e=>{const rows=general(e,doc,layers,types);if(!one)for(const r of rows)if(['layer','color','lineType'].includes(r.key))r.field='batch-'+r.key;const geo=sheetRows(e,doc,session.renderModel?.bounds),points=vertexRows(e);
   if(!one){const len=computeEntityLength(e),area=computeEntityArea(e);if(len>0&&!geo.some(r=>r.key==='length'))geo.push(fixed('length','Length',len,{unit}));if(area>0&&!geo.some(r=>/^area$/i.test(r.key)))geo.push(fixed('area','Area',area,{unit:unit+'²'}));for(const r of geo)if(['length','area'].includes(r.key))r.total=true;}
   return [{id:'general',title:'General',rows},{id:'geometry',title:'Geometry',rows:geo},...(points.length&&one?[{id:'vertices',title:'Vertices ('+points.length/2+')',closed:true,rows:points}]:[])].filter(g=>g.rows.length).map(g=>({...g,rows:g.rows.map(r=>({...r,part:e.id}))}));};
  return {key:'draw:'+doc.id+':'+entities.map(e=>e.id).join(','),parts:entities.map(e=>({id:e.id,kind:kindOfEntity(e),entity:e})),pick,
@@ -94,10 +102,18 @@ export function drawSubject({session,entities,commit,pick}){
    return row.label+' changed'+(ids.length>1?' on '+ids.length+' objects':'');
   }};
 }
-/** With nothing picked: what the next object gets, and what the drawing is. */
-export function drawingSettings({session,refresh=()=>{}}){
- const doc=session.document,layers=[...new Set(['0',...collectDocumentLayerEntries(doc).map(l=>l.name)])].map(v=>[v,v]);
+/** With nothing picked: what the next object gets, and what the drawing is. `cad` gives a change to the drawing. */
+export function drawingSettings({session,refresh=()=>{},commit=null,cad=null}){
+ const doc=session.document,layers=[...new Set(['0',...collectDocumentLayerEntries(doc).map(l=>l.name)])].map(v=>[v,v]),setup=()=>doc.setup||{},bounds=()=>session.renderModel?.bounds,unit=nativeMeasurementUnits(doc).unit;
+ const styled=(key,label,list,now)=>({key,label,type:'list',set:true,value:now?.name||'',options:[['','No style'],...list.map(s=>[s.name,s.name])],change:v=>({...setup(),[key]:v||undefined})});
+ const texts=()=>{const now=currentStyles(doc),scale=setup().scale,of=annotationScale(doc);return [styled('currentText','Text style',textStyles(doc),now.text),styled('currentDim','Dimension style',dimStyles(doc),now.dim),
+  {key:'scale',label:'Texts are sized for',type:'list',set:true,value:scale?String(scale):'',options:[['',of&&!scale?scaleText(of)+', as the first sheet':'the size of the drawing'],...[...new Set([...SCALES,...(scale?[scale]:[])])].map(s=>[String(s),scaleText(s)])],change:v=>({...setup(),scale:v?Number(v):undefined})},
+  fixed('noteHeight','Next text',round(noteTextHeight(doc,bounds(),[])),{unit,help:'How high the next note is in the drawing'}),fixed('dimHeight','Next dimension',round(newTextHeight(doc,bounds(),[])),{unit,help:'How high the text of the next dimension is in the drawing'}),
+  ...(cad?[{key:'styles',label:'Styles',type:'button',value:null,text:'Text and dimension styles…',set:true}]:[])];};
  return {key:'draw-settings:'+doc.id,parts:[{id:'settings',kind:'Drawing'}],title:()=>'New objects',
-  groups:()=>[{id:'current',title:'Values for the next object',rows:[{key:'currentLayer',label:'Current layer',type:'list',value:session.activeLayer||'0',options:layers,set:true},{key:'unit',label:'Drawing unit',type:'text',value:nativeMeasurementUnits(doc).unit,fixed:true}]}],
-  async apply(row,input){session.setActiveLayer(input.value);refresh();return null;}};
+  groups:()=>[{id:'current',title:'Values for the next object',rows:[{key:'currentLayer',label:'Current layer',type:'list',value:session.activeLayer||'0',options:layers,set:true},{key:'unit',label:'Drawing unit',type:'text',value:unit,fixed:true}]},{id:'texts',title:'Texts and dimensions',rows:texts()}],
+  async apply(row,input){
+   const key=row.id.split('/').at(-1);if(key==='currentLayer'){session.setActiveLayer(input.value);refresh();return null;}if(key==='styles'){openStyles({cad});return null;}
+   const now=texts().find(r=>r.key===key);if(!now?.change||!commit)throw Error('This value can not be changed here');const done=await commit(new SetSetupCommand(now.change(input.value),'Change '+now.label.toLowerCase()));if(done!==true)throw Error(typeof done==='string'?done:'The drawing did not take this value');refresh();return row.label+' changed';
+  }};
 }

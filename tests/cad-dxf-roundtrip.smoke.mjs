@@ -10,6 +10,7 @@
  * 5. Multiline EditTextCommand on existing parsed DXF serializes via dxf-field-overlays.js (\P) cleanly.
  */
 
+import { textWidth } from '../geometry/cad/text-width.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -223,7 +224,8 @@ test('Mini-Phase 15: Full multi-entity Blank 2D DXF export & re-import roundtrip
 
   const reparsedMtext = reparsed.entities.find((e) => e.type === 'MTEXT');
   assert.equal(reparsedMtext.attributes.text, 'LINE 1\\PLINE 2');
-  assert.ok(reparsedMtext.attributes.rectWidth >= 1200);
+  // Wide enough for 'LINE 2' at 150 high in Arial, so that no other program breaks the line.
+  assert.ok(reparsedMtext.attributes.rectWidth >= textWidth('LINE 2', 150));
 
   const projected = DxfRenderAdapter.buildRenderModel(reparsed);
   assert.ok(projected.primitives.some((p) => p.type === 'dimension'));

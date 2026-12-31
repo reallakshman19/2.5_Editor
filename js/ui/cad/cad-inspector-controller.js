@@ -94,7 +94,7 @@ export class CadInspectorController {
     this.container.innerHTML = '';
     this.container.classList.remove('empty');
 
-    this.panel?.drawing(this.cadSession,list,async(cmd,ids)=>{this._lastError=null;return await this._commitInspectorCommand(cmd,ids,{documentId:this.cadSession.document.id,baseRevision:this.cadSession.document.revision})||this._lastError;});
+    this.panel?.drawing(this.cadSession,list,async(cmd,ids)=>{this._lastError=null;return await this._commitInspectorCommand(cmd,ids,{documentId:this.cadSession.document.id,baseRevision:this.cadSession.document.revision})||this._lastError;},{session:this.cadSession,renderer:this.renderer,inspectorController:this});
     // 1. Render Top Export & Actions Toolbar
     const toolbar = this._createToolbar(list);
     this.container.appendChild(toolbar);
@@ -270,7 +270,7 @@ export class CadInspectorController {
     this._lastError=err.message;if(!this.panel&&this.container&&typeof document!=='undefined'){this.container.querySelector('[data-cad-command-error]')?.remove();const msg=document.createElement('div');msg.setAttribute('data-cad-command-error','');msg.textContent=err.message;this.container.prepend(msg);}
   }
   async _commitInspectorCommand(cmd, targetIds = [], context={}) {
-    if (!cmd || !targetIds.length || !this.cadSession?.hasDocument?.()) return false;
+    if (!cmd || !targetIds.length && cmd.name !== 'SET_SETUP' || !this.cadSession?.hasDocument?.()) return false;
     const doc=this.cadSession.document,selection=this.cadSession.selectionManager.getIds();
     let res;try{res=await this.cadSession.submitCommand(cmd,context);}catch(err){if(doc.id===this.cadSession.document?.id)this._showCommandError(err);return false;}
     if(doc.id!==this.cadSession.document?.id||res.document!==this.cadSession.document)return false;

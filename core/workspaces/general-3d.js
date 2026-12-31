@@ -11,7 +11,7 @@ export default {
  // In these menus only the named entries are offered, also when a later version adds more.
  only:{
   '#hifi-menu-check':['#hifi-btn-engineering-inventory','#hifi-btn-engineering-diagnostics'],
-  '#hifi-menu-export':['#hifi-btn-export-glb','#hifi-btn-export-dxf','#hifi-btn-export-dxf+.hifi-btn','#hifi-btn-save-dwg','#hifi-btn-export-steel','#hifi-btn-cancel-native-exports'],
+  '#hifi-menu-export':['#hifi-btn-export-glb','#hifi-btn-export-dxf','#hifi-btn-export-dxf+.hifi-btn','#hifi-btn-save-dwg','#hifi-btn-export-pdf','#hifi-btn-export-steel','#hifi-btn-cancel-native-exports'],
  },
  hide:[
   '[data-overlay=support-symbols]',

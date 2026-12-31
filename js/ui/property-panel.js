@@ -24,7 +24,7 @@ export function createPropertyPanel({status=()=>{},pick,change,side=null}={}){
     const own=ids.map(id=>find(id)||(fresh&&first?.id===id?first:null)).filter(Boolean);fresh=false;return !own.length||lib.allRoomParts(own)?null:lib.modelSubject({engine,components:own,resolver:resolver(),change,pick,refresh:draw,basisCache:cache});};
    if(want)want.live=true;draw();
   },
-  drawing(session,entities,commit){follow?.picked(session?.document?entities.length:0);want=session?.document?lib=>entities.length?lib.drawSubject({session,entities,commit,pick}):lib.drawingSettings({session,refresh:draw}):null;draw();},
+  drawing(session,entities,commit,cad=null){follow?.picked(session?.document?entities.length:0);want=session?.document?lib=>entities.length?lib.drawSubject({session,entities,commit,pick}):lib.drawingSettings({session,refresh:draw,commit,cad}):null;draw();},
   /** Somebody opened or closed the side panel. */
   byHand:open=>follow?.hand(open),focus:key=>grid?.focus(key),refresh:draw,settled:async()=>{await load();await grid?.settled();},get grid(){return grid;},
  };

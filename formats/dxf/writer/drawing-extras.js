@@ -12,6 +12,7 @@ import { composeBytes } from './dxf-field-overlays.js';
 import { cleanSetup, dimStyleCodes, dimStyles, ownDimStyle, ownTextStyle, textStyles } from '../../../geometry/cad/drawing-setup.js';
 import { layoutTags } from '../blank-drawing.js';
 import { pictureRecords, plainSigns } from './dimension-pictures.js';
+import { fitFactor } from '../../../geometry/cad/text-width.js';
 import { fieldValues, paperName, sheetSize, titleBlockOf, unitMm, viewCaption } from '../../../geometry/cad/sheet.js';
 
 const MARK = '2D-DRAW-EXTRAS', CHUNK = 240, ascii = new TextEncoder(), latin = new TextDecoder('latin1');
@@ -177,7 +178,7 @@ const weightCode = mm => { const v = Math.round((mm || 0.25) * 100); return [0, 
 const fontFile = font => /\.(shx|ttf|otf|ttc)$/i.test(font) || /^(txt|simplex|romans|isocp)$/i.test(font) ? font : ({ ARIAL: 'arial.ttf', 'TIMES NEW ROMAN': 'times.ttf', 'COURIER NEW': 'cour.ttf' })[font.toUpperCase()] || font.toLowerCase().replace(/\s+/g, '') + '.ttf';
 /** A text on a sheet as group codes. One that would leave its cell is set narrower. */
 function words(t, text, style, fit = false) {
-  const align = { CENTER: 1, RIGHT: 2 }[t.align] || 0, wide = String(text).length * t.h * 0.62, squeeze = fit && t.width && wide > t.width ? Math.max(0.3, Number((t.width / wide).toFixed(3))) : 1;
+  const align = { CENTER: 1, RIGHT: 2 }[t.align] || 0, squeeze = fit ? fitFactor(text, t.h, t.width) : 1;
   return [10, t.x, 20, t.y, 30, 0, 40, t.h, 1, plainSigns(text), ...(t.turn ? [50, t.turn] : []), ...(squeeze !== 1 ? [41, squeeze] : []), ...(style ? [7, style] : []), ...(align ? [72, align, 11, t.x, 21, t.y, 31, 0] : [])];
 }
 const withoutMarkers = tags => { const out = []; for (let i = 0; i < tags.length; i += 2) if (tags[i] !== 100) out.push(tags[i], tags[i + 1]); return out; };
