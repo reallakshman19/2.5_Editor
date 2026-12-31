@@ -19,6 +19,7 @@ import { AddEntityCommand, CompositeCadCommand } from '../../core/commands/cad/i
 import {nativeHatchBoundary,findHatchBoundary} from '../../geometry/cad/hatch-from-entity.js';
 import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../../geometry/cad/dimension-layout.js';
 import {followingText} from '../../geometry/cad/dimension-measure.js';
+import {newTextHeight} from '../../geometry/cad/dimension-size.js';
 import {formatDimensionLength} from '../../core/geometry/cad-unit-format.js';
 import { CadInlineTextPrompt } from '../ui/cad/cad-inline-text-prompt.js';
 
@@ -55,6 +56,7 @@ export class CadAnnotateController {
     this.points = [];
     this.targetCurve = null;
     this.textHeight = 220;
+    this._typedHeight = null; // {document, height}: a dimension height that was typed holds for this drawing
     this.mtextText = 'PIPE NOTE';
     this.leaderText = 'NOTE';
     this.pendingText = 'PIPE NOTE';
@@ -130,7 +132,7 @@ export class CadAnnotateController {
     this.targetCurve = null;
     this._explicitMtext = false;
     this._explicitLeader = false;
-    if (Number.isFinite(options.height) && options.height > 0) this.textHeight = options.height;
+    if (Number.isFinite(options.height) && options.height > 0) { if (upper.startsWith('DIM_')) this.setDimensionTextHeight(options.height); else this.textHeight = options.height; }
     if (typeof options.text === 'string' && options.text.trim()) this.setPendingText(upper, options.text);
     if (typeof options.unitSuffix === 'string') { this.unitSuffix = options.unitSuffix; this.unitExplicit = true; } else { this.unitExplicit = false; }
     if (this.container) this.container.style.cursor = 'crosshair';
@@ -330,7 +332,13 @@ export class CadAnnotateController {
     return res;
   }
 
-  _dimensionStyle() { return { textHeight: this.textHeight, format: (value) => this._dimensionText(value), follow: followingText(this.cadSession?.document, this.unitExplicit ? this.unitSuffix : 'doc') }; }
+  /** Text height of the next dimension: the typed one, else by the scale of the drawing. */
+  dimensionTextHeight(points = this.points) {
+    const doc = this.cadSession?.document;
+    return doc && this._typedHeight?.document === doc.id ? this._typedHeight.height : newTextHeight(doc, this.cadSession?.renderModel?.bounds, points);
+  }
+  setDimensionTextHeight(height) { this._typedHeight = height > 0 && this.cadSession?.document ? { document: this.cadSession.document.id, height } : null; }
+  _dimensionStyle() { return { textHeight: (points) => this.dimensionTextHeight(points), format: (value) => this._dimensionText(value), follow: followingText(this.cadSession?.document, this.unitExplicit ? this.unitSuffix : 'doc') }; }
   _computeDimGeometry(mode, p1, p2, p3) { return linearDimensionLayout(mode, p1, p2, p3, this._dimensionStyle()); }
   _computeRadiusDimGeometry(curve, p3) { return radiusDimensionLayout(curve, p3, this._dimensionStyle()); }
 

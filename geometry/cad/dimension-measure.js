@@ -17,12 +17,9 @@ export function dimensionValue(entity) {
   return kind === 3 || kind === 4 ? stated ?? null : null;
 }
 
-export function dimensionStyleFields(document, dimension) {
-  const name = dimension.attributes?.styleName || 'STANDARD';
-  const tags = document?.tables?.dimStyles?.getRecord?.(name)?.source?.rawTags ?? [];
-  const values = new Map(nativeTags(tags).map(t => [t.code, t.value]));
-  // Per-dimension style overrides are typed code/value pairs in ACAD DSTYLE XDATA.
-  const raw = dimension.source?.rawTags ?? [];
+/** Per-dimension style overrides are typed code/value pairs in ACAD DSTYLE XDATA. */
+export function dimensionStyleOverrides(dimension) {
+  const values = new Map(), raw = dimension?.source?.rawTags ?? [];
   const start = raw.findIndex((tag, i) => tag.code === 1000 && String(tag.value).trim() === 'DSTYLE' &&
     raw[i + 1]?.code === 1002 && String(raw[i + 1].value).trim() === '{');
   if (start >= 0) {
@@ -30,8 +27,27 @@ export function dimensionStyleFields(document, dimension) {
       values.set(Number(raw[i].value), raw[i + 1].value);
     }
   }
-  if (dimension.attributes?.linearFactor > 0) values.set(144, dimension.attributes.linearFactor);
   return values;
+}
+
+export function dimensionStyleFields(document, dimension) {
+  const name = dimension.attributes?.styleName || 'STANDARD';
+  const tags = document?.tables?.dimStyles?.getRecord?.(name)?.source?.rawTags ?? [];
+  const values = new Map([...nativeTags(tags).map(t => [t.code, t.value]), ...dimensionStyleOverrides(dimension)]);
+  for (const [code, value] of ownStyleOverrides(document, dimension)) values.set(code, value);
+  return values;
+}
+
+/** What a dimension made here states beyond its style: the factor of another unit, and the scale that gives its text height. */
+export function ownStyleOverrides(document, dimension) {
+  const { linearFactor, textHeight } = dimension.attributes || {}, out = [];
+  if (textHeight > 0) {
+    const tags = document?.tables?.dimStyles?.getRecord?.(dimension.attributes.styleName || 'STANDARD')?.source?.rawTags ?? [];
+    const text = Number(nativeTags(tags).find(t => t.code === 140)?.value) || 2.5;
+    out.push([40, Number((textHeight / text).toPrecision(12))], [140, text]);
+  }
+  if (linearFactor > 0) out.push([144, linearFactor]);
+  return out;
 }
 
 /** The number for a length, by the style of the dimension. */

@@ -14,11 +14,12 @@ on:
       - 'tests/site/smart-2d-tools-*'
       - 'tests/site/workbench-*'
       - 'tests/site/hand.mjs'
+      - 'tests/site/drawing-edit-speed-browser.mjs'
       - '.github/workflows/cad-2d-tools.yml'
   workflow_dispatch:
     inputs:
       only:
-        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too; "workbench" for only that job'
+        description: 'Smart 2D Model tools to test, separated by commas; empty for all, and 2D Draw too; "workbench" or "speed" for only that job'
         default: ''
       report:
         description: 'Write every result and do not fail'
@@ -58,7 +59,7 @@ jobs:
           path: reports/cad-2d-tools
   model:
     name: Smart 2D Model ${{ matrix.part }}
-    if: ${{ inputs.only != 'workbench' }}
+    if: ${{ inputs.only != 'workbench' && inputs.only != 'speed' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -116,3 +117,33 @@ jobs:
         with:
           name: workbench
           path: reports/workbench
+  speed:
+    name: Speed of edits in large drawings
+    if: ${{ !inputs.only || inputs.only == 'speed' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - name: Key press to screen, in 1,000, 7,300 and 50,000 objects
+        run: node tests/site/drawing-edit-speed-browser.mjs --site reports/site --shots reports/edit-speed ${{ inputs.report && '--report' || '' }}
+      - name: Which functions take the time
+        if: ${{ inputs.report }}
+        run: node tests/site/drawing-edit-speed-browser.mjs --report --profile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edit-speed
+          path: reports/edit-speed

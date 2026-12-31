@@ -27,7 +27,10 @@ async function journey(url){
  out.catalogue=await page.evaluate(async base=>(await fetch(new URL('data/catalogue/snapshot/manifest.json',base))).ok,url);
  await page.evaluate(()=>document.getElementById('hifi-btn-new-dxf').click());await page.waitForFunction(()=>window.__cadCoordinator?.session?.hasDocument?.());
  await drawLine(page);
- out.drawing=await picture(page);out.workers=[...workers].sort().join();
+ out.drawing=await picture(page);
+ // Edits of very many objects go to the second worker, so its packed file has to work too.
+ await page.evaluate(()=>{window.__cadCoordinator.session.localEditObjects=()=>0;});await drawLine(page,'LINE 0,0 700,0');await page.waitForFunction(()=>window.__cadCoordinator.session.getTransactionStatus().lastAcknowledgement?.execution==='worker-lease');
+ out.workers=[...workers].sort().join();
  const redraws=await page.evaluate(async()=>{const r=window._sceneRenderer,draw=r.renderNow;await new Promise(f=>setTimeout(f,1500));let n=0;r.renderNow=function(...a){n++;return draw.apply(this,a);};await new Promise(f=>setTimeout(f,1000));delete r.renderNow;return n;});
  assert.deepEqual(errors,[]);assert.equal(redraws,0,'the canvas must rest when nothing changes');await context.close();return out;
 }

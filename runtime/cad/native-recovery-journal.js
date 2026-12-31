@@ -1,9 +1,11 @@
-import {captureNativeCheckpoint,restoreNativeCheckpoint} from './native-authority-checkpoint.js';
+import {captureNativeCheckpointSteps,restoreNativeCheckpoint} from './native-authority-checkpoint.js';
+import {PACK_FROM,packCheckpointSteps,unpackCheckpoint} from './packed-checkpoint.js';
+import {DeferredRecovery} from './deferred-recovery.js';
 import {DocumentAuthority} from './document-authority.js';
 import {legacyRecoveryCheckpointSteps} from './recovery-checkpoint-encoding.js';
 import {sha256,requireDwg} from '../../formats/dwg/probe.js';
 import {bindProjection} from '../../formats/dwg/identity.js';
-import {runCadSteps} from '../../core/cad-work-slices.js';
+import {drainCadSteps,runCadSteps} from '../../core/cad-work-slices.js';
 import {applyLineGripCheckpoint,readLineGripCheckpoint} from './line-grip-checkpoint.js';
 import {applyDimensionGripCheckpoint,readDimensionGripCheckpoint} from './dimension-grip-checkpoint.js';
 const DB='native-dxf-recovery-v1',STORE='checkpoints',META='metadata',PREFERENCE='native-dxf-recovery-enabled';
@@ -13,7 +15,8 @@ const completion=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabor
 export function recoveryEnabled(){try{return globalThis.localStorage?.getItem(PREFERENCE)!=='off';}catch{return true;}}
 export function setRecoveryEnabled(enabled){globalThis.localStorage?.setItem(PREFERENCE,enabled?'on':'off');}
 export const recoveryKey=()=>globalThis.crypto.randomUUID();
-export function captureRecoveryRecord(session,key){
+export function captureRecoveryRecord(session,key){return drainCadSteps(captureRecoverySteps(session,key));}
+export function* captureRecoverySteps(session,key){
  const a=session.authority,d=a.document;
  const record={schema,key,documentId:d.id,revision:d.revision,contentStateId:d.contentStateId,sourceName:session.sourceName,dirty:session.isDirty(),savedContentStateId:session._savedContentStateId,activeLayer:session.activeLayer,selection:session.selectionManager?.getIds()||[],updatedAt:Date.now()};
  if(session.dwgBinding){
@@ -27,7 +30,7 @@ export function captureRecoveryRecord(session,key){
      record.gripCheckpoints=lease.gripCheckpoints;
    }else if(checkpoint&&checkpoint.documentId===d.id&&checkpoint.revision===d.revision&&checkpoint.contentStateId===d.contentStateId){
      record.checkpoint={...checkpoint,source:d.tokenStream.preparedPacket()};
-   }else record.checkpoint=captureNativeCheckpoint(a);
+   }else record.checkpoint=yield* captureNativeCheckpointSteps(a);
    record.mode='checkpoint';
  }
  catch(error){record.bytes=a.save().bytes;record.mode='bytes';record.warning='Drawing bytes retained; native undo history could not be persisted: '+error.message;}
@@ -69,7 +72,9 @@ export async function openNativeRecoveryDb(factory=globalThis.indexedDB){
 // durable record is complete; a transaction must not span scheduler yields.
 export async function prepareDurableRecoveryRecord(record,options={}){
  // Grip recovery already uses a base plus small native graphs. Preserve the shared base without re-encoding it every time.
- if(record.mode!=='checkpoint'||record.gripCheckpoints?.length)return record;
+ if(record.mode!=='checkpoint'||record.gripCheckpoints?.length||record.checkpoint?.packed)return record;
+ // A large graph goes into the store as text: storing it as objects holds the page for seconds.
+ if(record.checkpoint.nodes?.length>=PACK_FROM)return {...record,checkpoint:await runCadSteps(packCheckpointSteps(record.checkpoint),options)};
  const checkpoint=await runCadSteps(legacyRecoveryCheckpointSteps(record.checkpoint),options);
  return checkpoint===record.checkpoint?record:{...record,checkpoint};
 }
@@ -102,7 +107,7 @@ export async function readRecoveryRecord(db,key){
  const base=row?.gripBase?await request(store.get(baseRecordKey(key))):null;
  await done;
  if(!row)throw Error('Native recovery snapshot no longer exists');
- if(!row.gripBase)return row;
+ if(!row.gripBase)return row.checkpoint?.packed?{...row,checkpoint:unpackCheckpoint(row.checkpoint)}:row;
  if(base?.checkpoint?.documentId!==row.documentId||!sameBase(row.gripBase,baseReference(base.checkpoint,base.dwgSource))){
   throw Error('Native recovery checkpoint base differs');
  }
@@ -121,11 +126,12 @@ export async function deleteRecoveryRecord(db,key){
  * Coalesce superseded pending revisions within each independent drawing lineage.
  * Storage failure never cancels an acknowledged engineering transaction. */
 export class NativeRecoveryJournal{
- constructor({factory=globalThis.indexedDB,onStatus=()=>{}}={}){this.factory=factory;this.onStatus=onStatus;this.pending=new Map();this.tail=null;}
+ constructor({factory=globalThis.indexedDB,onStatus=()=>{}}={}){this.factory=factory;this.onStatus=onStatus;this.pending=new Map();this.tail=null;this.deferred=new DeferredRecovery();}
  enqueue(record){if(!this.factory)return;this.pending.set(record.key,record);if(!this.tail)this.tail=Promise.resolve().then(()=>this.drain());}
  async drain(){
   try{while(this.pending.size){const rows=[...this.pending.values()];this.pending.clear();for(const row of rows){let db;try{db=await openNativeRecoveryDb(this.factory);const receipt=await persistRecoveryRecord(db,row);this.onStatus({...receipt,status:'stored'});}catch(e){this.onStatus({key:row.key,revision:row.revision,status:'warning',warning:'Native recovery not stored: '+e.message});}finally{db?.close();}}}}
   finally{this.tail=null;}
  }
- whenIdle(){return this.tail||Promise.resolve();}
+ /** Everything up to now is stored, a copy that waits for a pause included. */
+ whenIdle(){this.deferred.flush();return this.tail||Promise.resolve();}
 }

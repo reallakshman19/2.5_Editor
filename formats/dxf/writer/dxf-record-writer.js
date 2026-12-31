@@ -2,6 +2,7 @@ import { writeEntity } from './entity-writers/index.js';
 import {encodeNativeTagBlock,encodeNativeValue} from './dxf-native-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
+import { ownStyleOverrides } from '../../../geometry/cad/dimension-measure.js';
 
 const SUBCLASS = {RAY:'AcDbRay',XLINE:'AcDbXline',MESH:'AcDbSubDMesh',LINE:'AcDbLine',CIRCLE:'AcDbCircle',ARC:'AcDbCircle',POINT:'AcDbPoint',
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
@@ -155,8 +156,9 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
       if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbAlignedDimension'+newline);
       if(dimType===0) add(100,'AcDbRotatedDimension');
     }
-    // A dimension shown in another unit than the drawing carries its factor (DIMLFAC) as the usual style override.
-    if(entity.type==='DIMENSION' && entity.attributes.linearFactor>0 && doc.tables.appIds.hasRecord('ACAD')) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],[1070,144],[1040,entity.attributes.linearFactor],[1002,'}']]) add(code,value);
+    // Text height (DIMSCALE, DIMTXT) and the factor of another unit (DIMLFAC) go out as the usual style overrides.
+    const styled=entity.type==='DIMENSION'&&doc.tables.appIds.hasRecord('ACAD')?ownStyleOverrides(doc,entity):[];
+    if(styled.length) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],...styled.flatMap(([key,v])=>[[1070,key],[1040,v]]),[1002,'}']]) add(code,value);
   }
   const raw=entity.source?.affinePayloadRelocated?[]:(preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || []);
   const originalType=preserveFrom?.type || raw.find(t=>t.code===0)?.value?.trim()?.toUpperCase() || entity.type;

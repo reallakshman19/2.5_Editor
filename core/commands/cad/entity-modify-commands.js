@@ -41,15 +41,11 @@ export class DeleteEntitiesCommand extends CadCommand {
     const originalPositions=new Map(document.entities.map((e,i)=>[e.id,i]));
     for (const id of this.entityIds) {
       const entity = document.getEntity(id);
-      if (!entity) continue;
-
-      const snapshot = snapshotEntityState(entity);
-      const res = document.removeEntity(entity);
-      if (res) {
-        this.deletedRecords.push({ entity: res.entity, index: originalPositions.get(entity.id), snapshot });
-        changeSet.addDeleted(res.entity, res.index);
-      }
+      if (!entity || !originalPositions.has(entity.id)) continue;
+      this.deletedRecords.push({ entity, index: originalPositions.get(entity.id), snapshot: snapshotEntityState(entity) });
+      changeSet.addDeleted(entity);
     }
+    document.removeEntities(this.deletedRecords.map((r) => r.entity.id));
 
     this.executed = true;
     return changeSet;
@@ -63,9 +59,9 @@ export class DeleteEntitiesCommand extends CadCommand {
 
     for (const rec of this.deletedRecords) {
       restoreEntityState(rec.entity, rec.snapshot, document);
-      document.addEntity(rec.entity, rec.index);
       changeSet.addAdded(rec.entity);
     }
+    document.restoreOrderedEntities(this.deletedRecords);
 
     this.executed = false;
     return changeSet;

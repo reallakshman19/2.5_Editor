@@ -99,13 +99,14 @@ export class CadNativeLinePages {
   for(const p of rows)(eligible(p)&&cadPageOrigin(p)?lines:other).push(p);
   return {lines,other};
  }
- replaceSource(id,rows){
-  const entries=this.bySource.get(id),removed=entries?.size??0;
-  if(!removed&&!rows.length)return;
-  for(const entry of entries||[])this.remove(entry.prim.id);
+ /** Puts `rows` in the place of everything the sources in `ids` have here. */
+ replaceSources(ids,rows){
+  let touched=rows.length;
+  for(const id of ids)for(const entry of [...(this.bySource.get(id)||[])]){this.remove(entry.prim.id);touched++;}
   for(const p of rows)this.add(p);
-  if(!rows.length){this.selected.delete(id);if(this.hover===id)this.hover=null;}
-  this.flushBounds();this.publicationStats.sparse++;this.publicationStats.lastTouched=removed+rows.length;
+  for(const id of ids)if(!this.bySource.has(id)){this.selected.delete(id);if(this.hover===id)this.hover=null;}
+  if(!touched)return;
+  this.flushBounds();this.publicationStats.sparse++;this.publicationStats.lastTouched=touched;
  }
  reconcile(rows){
   this.publicationStats.full++;this.publicationStats.lastTouched=rows.length;

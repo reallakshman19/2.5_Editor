@@ -65,7 +65,11 @@ export class DxfDocument {
   adoptEntity(entity, definitionId = null) {
     if (!entity) return;
     this.adoptRecord(entity, entity.source.rawTags);
-    if (!entity.id) entity.id = this.id + ':generated-view:' + this.entityIndex.size;
+    if (!entity.id) {
+      // After a delete the next number may still be in use. Two objects of one name would be picked and deleted as one.
+      let n = this.entityIndex.size;while (this.entityIndex.has(this.id + ':generated-view:' + n)) n++;
+      entity.id = this.id + ':generated-view:' + n;
+    }
     entity.documentId = this.id;
     entity.definitionId = definitionId;
     entity.spaceId = definitionId || entity.layoutId || entity.ownerHandle || entity.space;
@@ -143,8 +147,9 @@ export class DxfDocument {
   getEntity(idOrHandle) {
     if(this.entityIndex.has(idOrHandle)) return this.entityIndex.get(idOrHandle);
     const handle=String(idOrHandle || '').trim().toUpperCase().replace(/^DXF:ENTITY:/,'');
-    const matches=[...this.entityIndex.values()].filter(e=>e.handle===handle);
-    return matches.length===1?matches[0]:null;
+    let match=null;
+    for(const e of this.entityIndex.values())if(e.handle===handle){if(match)return null;match=e;}
+    return match;
   }
   getEntityIdsOnLayer(name) { return new Set(this.layerEntityIndex.get(String(name).trim().toUpperCase()) || []); }
   getEntitiesOnLayer(name) { return [...this.getEntityIdsOnLayer(name)].map(id=>this.entityIndex.get(id)).filter(e=>e && !e.state.deleted); }

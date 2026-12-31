@@ -21,8 +21,8 @@ import {
   offsetLineSegment,
   offsetCircleGeometry,
   offsetArcGeometry,
-  offsetPolylineVertices,cleanupClosedOffset,
 } from '../../../geometry/cad-offset-math.js';
+import {offsetOutline} from '../../../geometry/cad-offset-outline.js';
 
 import {sourcePlaneZ} from '../../../geometry/cad-source-plane.js';
 function assertPlanarCorner(a,b){
@@ -237,11 +237,7 @@ export class OffsetCommand extends CadCommand {
     } else if (type === 'LWPOLYLINE' || type === 'POLYLINE') {
       const verts = target.geometry.vertices || [];
       const closed = Boolean(target.geometry.closed);
-      const res = offsetPolylineVertices(verts, closed, this.distance, this.sidePoint);
-      if (res.length > 0){
-        const loops=closed?cleanupClosedOffset(res,Math.max(1e-8,this.distance*1e-9)):[res];
-        geometries=loops.map(vertices=>({vertices,closed,elevation:target.geometry.elevation??verts[0]?.z??0}));
-      }
+      geometries = offsetOutline(verts, closed, this.distance, this.sidePoint).map(outline => ({ ...outline, elevation: target.geometry.elevation ?? verts[0]?.z ?? 0 }));
     }
 
     geometries??=newGeometry?[newGeometry]:[];
