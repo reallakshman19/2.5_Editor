@@ -5,6 +5,7 @@ import {classifySegmentOrientation} from '../../editor/route-metrics.js';
 import {normalizeInlineComponent,uid} from '../../editor/route-engine-utils.js';
 import {bindFittingPort} from '../../core/engineering/legacy-fitting-ports.js';
 import {supportRestraints} from '../../core/engineering/support-restraints.js';
+import {boltMmToInches} from '../../core/engineering/bolt-size.js';
 import {boreToMm,coordToMm} from './pcf-units.js';
 import {dnToNps} from '../../core/engineering/nominal-size.js';
 import {PROJECT_FORMAT,PROJECT_VERSION} from '../../core/engineering/project-format.js';
@@ -48,7 +49,7 @@ export function pcfToModel(components,name='PCF'){
    custom:{...(skey?{SKEY:skey}:{}),...(code?{'ITEM-CODE':code}:{}),...(said?{'ITEM-DESCRIPTION':said}:{}),...Object.fromEntries(Object.entries(a).filter(([k,v])=>/^(?:COMPONENT-ATTRIBUTE\d+|SPOOL-IDENTIFIER|INSULATION-SPEC|TRACING-SPEC|UCI|FLAT-DIRECTION|BOLT-(?:DIA|LENGTH|QUANTITY))$/.test(k)&&text(v)).map(([k,v])=>[k,k==='BOLT-DIA'?inch(v,units.boltDia):k==='BOLT-LENGTH'?inch(v,units.boltLength):v]))}};
  };
  /** A part that is only carried along. Its values are in millimetres from here on, so its lines as read no longer hold. */
- const loose=c=>{const copy=structuredClone(c),a=copy.attributes||{},bore=copy.metadata?.pcf?.coordBore;if(bore>0&&!copy.geometry?.bore){copy.geometry={...copy.geometry,bore};a.SIZE||=String(bore);}delete copy.metadata?.pcf;for(const [k,u] of [['BOLT-DIA',units.boltDia],['BOLT-LENGTH',units.boltLength]])if(a[k]!==undefined)a[k]=inch(a[k],u);return copy;};
+ const loose=c=>{const copy=structuredClone(c),a=copy.attributes||{},bore=copy.metadata?.pcf?.coordBore;if(bore>0&&!copy.geometry?.bore){copy.geometry={...copy.geometry,bore};a.SIZE||=String(bore);}delete copy.metadata?.pcf;for(const [k,u] of [['BOLT-DIA',units.boltDia],['BOLT-LENGTH',units.boltLength]])if(a[k]!==undefined)a[k]=inch(a[k],u);const unc=boltMmToInches(a['BOLT-DIA']);if(unc)a['BOLT-SIZE-UNC']=unc;return copy;};
  /** A record that this editor does not know keeps its lines; places and bores in them are written in millimetres like the rest. */
  const unknown=c=>{const copy=structuredClone(c),kept=copy.metadata.pcf;kept.verbatim=(kept.verbatim||[]).map(l=>l.replace(/^(\s*(?:END-POINT|CENTRE-POINT|BRANCH\d+-POINT|CO-ORDS)\s+)(.*)$/,(_,k,v)=>k+v.trim().split(/\s+/).map((t,i)=>num(t)===undefined?t:i<3?coordToMm(Number(t),units):i===3?boreToMm(Number(t),units):t).join(' ')));delete kept.document;return copy;};
  // Every part with its ends; olets and supports find their pipe afterwards.
