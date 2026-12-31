@@ -60,23 +60,30 @@ export function planPolylineCorner(polyline,pick1,pick2,style){
 }
 function toward(corner,far){const length=pointDistance(corner,far);return {length,u:length<EPSILON?null:{x:(far.x-corner.x)/length,y:(far.y-corner.y)/length}};}
 
-/** A line or an open polyline, turned so that its picked end comes last. */
+/** A line or an open polyline, with the picked end side last. free: both its ends are open, so either side of the corner can stay. */
 function chain(entity,pick){
  const g=entity.geometry;
- if(entity.type==='LINE')return {vertices:[g.start,g.end].map(p=>({x:p.x,y:p.y,bulge:0})),line:true};
+ if(entity.type==='LINE')return {vertices:[g.start,g.end].map(p=>({x:p.x,y:p.y,bulge:0})),free:true};
  const v=g.vertices,n=v.length;if(g.closed)throw Error('Pick the two sides of the corner on the closed outline itself.');
  const s=nearestOnPolyline(pick||v[n-1],v,false).segIdx;
  if(s!==0&&s!==n-2)throw Error('Pick the first or last side of the polyline.');
- const atEnd=n===2?pointDistance(pick||v[1],v[1])<=pointDistance(pick||v[1],v[0]):s===n-2;
- const vertices=(atEnd?v.map(p=>({...p})):reversePolyline(v));
+ const vertices=s===n-2?v.map(p=>({...p})):reversePolyline(v);
  if(!straight(vertices[n-2],vertices[n-1]))throw Error('Pick two straight sides.');
- return {vertices};
+ return {vertices,free:n===2};
+}
+/**
+ * Leaves in the chain what is on the picked side of the corner, its cut end last, and returns that arm.
+ * The end side of a longer polyline keeps the rest of the polyline, unless the piece behind the crossing was picked.
+ */
+function keepArm(c,corner,pick){
+ const [a,b]=c.vertices.slice(-2),arm=cornerArm(a,b,corner,pick||(c.free?null:a));if(arm.nearEnd)return arm;
+ if(!c.free&&(corner.x-a.x)*(b.x-a.x)+(corner.y-a.y)*(b.y-a.y)<0)throw Error('The two sides meet behind the picked side. Pick a side that points to the other one.');
+ c.vertices=reversePolyline(c.vertices.slice(-2));return arm;
 }
 /** A line and the end of a polyline, or the ends of two polylines, become one open polyline. */
 export function planJoinedCorner(entity1,entity2,pick1,pick2,style){
  const A=chain(entity1,pick1),B=chain(entity2,pick2),ends=c=>c.vertices.slice(-2),[a,b]=ends(A),[c,d]=ends(B),hit=intersectLineLine(a,b,c,d);if(!hit)return null;
- const arm=(c,s,e,pick)=>{if(!c.line)return {far:s,...toward(hit.point,s)};const k=cornerArm(s,e,hit.point,pick);if(!k.nearEnd)c.vertices.reverse();return k;};
- const cut=cornerCut(hit.point,arm(A,a,b,pick1),arm(B,c,d,pick2),style);if(!cut)return null;
+ const cut=cornerCut(hit.point,keepArm(A,hit.point,pick1),keepArm(B,hit.point,pick2),style);if(!cut)return null;
  const head=A.vertices.slice(0,-1),tail=reversePolyline(B.vertices).slice(1);
  return [...head,...between(cut,{}),...tail];
 }
