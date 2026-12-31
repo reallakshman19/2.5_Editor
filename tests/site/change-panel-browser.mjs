@@ -30,6 +30,14 @@ async function steps({page,context,errors},three,theme){
  await me.double(await at([10200,3250,4500]));await me.until(()=>me.picked(),ids=>assert.equal(ids.length,32),'whole line');await open();await me.type(210);await listed(/Size DN 210 is not in the catalogue. Near: 200, 250/);
  await me.type(200);await listed(/Gate valve set\s+2/);await shot('list');await me.key('Escape');await gone();assert.ok(same(await me.model(),start),'Esc changes nothing');done(name+': a wrong size is named, Esc leaves everything as it was');
 
+ // A press that comes before the bar has caught up with a new pick counts for what is picked now. The next pictures are held back
+ // for this, as on a slow machine. The bar still shows the buttons of the valve when Change is pressed for the whole line.
+ await me.key('Escape');await me.click(await at([3000,0,2500]));await me.until(()=>page.getByRole('button',{name:'Swap selection',exact:true}).locator('visible=true').count(),n=>n===1,'the bar of the valve');
+ const twice=await at([10200,3250,4500]);await page.evaluate(()=>{const draw=window.requestAnimationFrame;window.__draw=draw;window.requestAnimationFrame=f=>setTimeout(()=>draw(f),2500);});
+ await me.double(twice);await me.until(()=>me.picked(),ids=>assert.equal(ids.length,32),'whole line');const stale=await page.getByRole('button',{name:'Swap selection',exact:true}).locator('visible=true').count();
+ await button('Change');await page.waitForTimeout(3000);await page.evaluate(()=>{window.requestAnimationFrame=window.__draw;});assert.equal(stale,1,'the bar had not caught up yet');
+ assert.equal(await panel.count(),1,'the panel stays open: '+await me.status());await listed(/One undo step|Size|Shortest/);await me.key('Escape');await gone();assert.ok(same(await me.model(),start));done(name+': a press before the bar has caught up counts');
+
  // The bottom of the pipe stays, the supports suit the new size, an eccentric reducer.
  await open();await me.type(200);await listed(/Shortest pipe left/);await me.press(panel.getByLabel('bottom of pipe'),'bottom of pipe');await listed(/25.4 mm up/);
  await panel.getByRole('combobox',{name:/^Support/}).selectOption({label:'it suits DN 200'});await listed(/One undo step/);await panel.getByRole('combobox',{name:/^Reducer/}).selectOption({label:'eccentric'});await me.until(()=>panel.getByRole('combobox',{name:/^Reducer/}).inputValue(),v=>v==='ECCENTRIC','the answer stays');await listed(/One undo step/);
