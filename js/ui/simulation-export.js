@@ -1,3 +1,5 @@
+import {captureSolidContactSnapshot} from '../renderer/engineering-solid-snapshot.js';
+
 // Author an optional stroke on a detached part. Never change the drawing.
 export function chooseStroke(snapshot) {
   const dialog=document.createElement('dialog');
@@ -38,4 +40,27 @@ export function chooseStroke(snapshot) {
     document.body.append(dialog);
     dialog.showModal();
   });
+}
+
+export async function exportSimulationGeometry({settings,engine,root,components,domain,geometryClient,status}) {
+  try {
+    const project=window.prompt('Stable simulation project ID');
+    if (!project?.trim()) return;
+    const revision=engine.getModelRevision();
+    const isCurrent=()=>revision===engine?.getModelRevision();
+    if (root?.userData?.awaitingFile) throw Error('Relink the GLB before exporting');
+    const snapshot=await captureSolidContactSnapshot(components,domain,root,{
+      isCurrent,geometryClient,policy:settings.get(),
+      engineeringModel:engine.getState().model,asShown:true
+    });
+    const {writeGeometry}=await import('../../formats/uxml/simulation-geometry.js');
+    if (!await chooseStroke(snapshot)) return;
+    if (!isCurrent()) throw Error('Model changed during export. Retry.');
+    const xml=writeGeometry(snapshot,project.trim(),revision);
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));
+    link.download='Geometry.uxml';
+    try { link.click(); } finally { setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
+    status('Exported Geometry.uxml','active');
+  } catch (error) { status(error.message,'error'); }
 }

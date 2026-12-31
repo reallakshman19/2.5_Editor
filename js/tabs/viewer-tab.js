@@ -216,31 +216,6 @@ function ensureCadWorkspace() {
   return false;
 }
 const runUxmlExport = async (format) => (await import('../popups/index.js')).exportEditorUxml(format, { cad: _cad, routeEngine: _routeEngine, engineeringWorkspace: _engineeringWorkspace, cegGraph: _cegGraph, components: _components, sceneComponents: getSceneComponents(), bridge: { exportModelToUXML, prepareModelUXML, cegToUxmlXml }, status: setViewerStatus });
-async function exportSimulationGeometry(settings) {
-  try {
-    const project=window.prompt('Stable simulation project ID');
-    if (!project?.trim()) return;
-    const revision=_routeEngine.getModelRevision();
-    const isCurrent=()=>revision===_routeEngine?.getModelRevision();
-    const root=_sceneRenderer?._glbReference?.root;
-    if (root?.userData?.awaitingFile) throw Error('Relink the GLB before exporting');
-    const snapshot=await captureSolidContactSnapshot(getSceneComponents(),getDomain(),root,{
-      isCurrent,geometryClient:_engineeringGeometry,policy:settings.get(),
-      engineeringModel:_routeEngine.getState().model,asShown:true
-    });
-    const {writeGeometry}=await import('../../formats/uxml/simulation-geometry.js');
-    const {chooseStroke}=await import('../ui/simulation-export.js');
-    if (!await chooseStroke(snapshot)) return;
-    if (!isCurrent()) throw Error('Model changed during export. Retry.');
-    const xml=writeGeometry(snapshot,project.trim(),revision);
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));
-    link.download='Geometry.uxml';
-    try { link.click(); } finally { setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
-    setViewerStatus('Exported Geometry.uxml','active');
-  } catch (error) { setViewerStatus(error.message,'error'); }
-}
-
 function buildViewerUiBindingsConfig(settings) {
   return {
     store: _viewerUiStore,
@@ -282,17 +257,16 @@ function buildViewerUiBindingsConfig(settings) {
     onDxfVersion:()=>{if(!_cad.hasDocument()){setViewerStatus('Open native DXF to choose a source-compatible version','active');return;}chooseNativeDxfVersion({session:_cad.session,save:(name,options)=>_cad.saveDxf(name,options),status:m=>setViewerStatus(m,'active')});},
     onSaveDwg:()=>{if(!_cad.hasDocument()){setViewerStatus('Open or create a native 2D drawing first','active');return;}chooseDwgSave(_cad.session,setViewerStatus,{exportDxf:()=>_cad.submitSaveDxf()});},
     onExportDxf: async () => {
-      if (_cad.hasDocument()) {
-        await _cad.submitSaveDxf();
-      } else {
-        const snapshot={asShown:true,sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
-        try{
-          if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
-          else {const {exportCegToDXF,exportToDXF}=await import('../popups/index.js'),result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
-        }catch(e){setViewerStatus(e.message,'error');}
-      }
+      if (_cad.hasDocument()) return _cad.submitSaveDxf();
+      const snapshot={asShown:true,sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
+      try{
+        if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
+        else {const {exportCegToDXF,exportToDXF}=await import('../popups/index.js'),result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
+      }catch(e){setViewerStatus(e.message,'error');}
     },
-    onExportGeometry: () => exportSimulationGeometry(settings),
+    onExportGeometry: async () => (await import('../ui/simulation-export.js')).exportSimulationGeometry({
+      settings,engine:_routeEngine,root:_sceneRenderer?._glbReference?.root,components:getSceneComponents(),
+      domain:getDomain(),geometryClient:_engineeringGeometry,status:setViewerStatus }),
     onExportUxml: () => runUxmlExport('uxml'),
     onExportUxmlGz: () => runUxmlExport('uxmlgz'),
     onExportUxmlZ: () => runUxmlExport('uxmlz'),
