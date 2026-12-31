@@ -14,22 +14,28 @@ const START_PX=4,END_PX=11,zero=()=>({x:0,y:0,z:0}),AXES=['X','Y','Z'];
 
 export function createSelectionBar(options){
  const {host,renderer,container,source,busy,panning=()=>false,snapOn=()=>true,status,select=()=>{}}=options,canvas=renderer._renderer.domElement;
- let subject=null,key=null,owner=null,frame=null,gizmo=null,mode=null,drag=null,running=false,swallow=false,queued=false,destroyed=false;
- let clicked=options.clicked||null;const mods={free:false,one:false},view=buildBar(host,{open:kind=>open(kind),remove,run:action=>{cancel();action.run();}}),box=buildBox(host,{changed:typed,apply:()=>void commit(),cancel});
+ let subject=null,key=null,owner=null,frame=null,gizmo=null,mode=null,drag=null,running=false,swallow=false,queued=false,destroyed=false,actions=[];
+ let clicked=options.clicked||null;const mods={free:false,one:false},view=buildBar(host,{open:kind=>{refresh();open(kind);},remove,run:press}),box=buildBox(host,{changed:typed,apply:()=>void commit(),cancel});
  const changer=createChangeTools({host,renderer,source,components:options.components,resolver:options.resolver,choose:options.choose||(()=>{}),status,pickId:options.pickId,canvas,changed:()=>later()});
  const sourceKey=s=>s&&[s.native,s.owner?.id??'',s.revision??'',...s.ids].join('|');
  const currentSource=()=>{const s=source();return s&&s.owner===owner&&sourceKey(s)===key?s:null;};
  const live=()=>Boolean(subject)&&Boolean(currentSource())&&!running&&!busy()&&!changer.isOpen();
 
+ /** The bar follows a new pick with the next picture. A press that comes before it counts for what is picked now. */
+ function press(action){
+  const was=key;refresh();const now=key===was?action:actions.find(a=>a.label===action.label);cancel();
+  if(now)now.run();else status(action.label+' does not work on what is picked now','active');
+ }
+
  /* ---- what is selected ---- */
  function refresh(){
   if(destroyed)return;const s=source(),next=sourceKey(s);
   if(!s||next!==key||s.owner!==owner){
-   if(drag||running)return;if(next?.split('|').slice(3).join('|')!==key?.split('|').slice(3).join('|'))changer.close();end();subject?.destroy();subject=null;key=next||null;owner=s?.owner;
+   if(drag||running)return;if(next?.split('|').slice(3).join('|')!==key?.split('|').slice(3).join('|'))changer.close();end();subject?.destroy();subject=null;actions=[];key=next||null;owner=s?.owner;
    if(s){
     frame=createViewFrame(renderer,s.native);
     try{subject=s.native?createDrawingSubject({session:s.session,ids:s.ids,renderer,container,commit:options.commitDrawing}):createModelSubject({engine:s.engine,ids:s.ids,components:options.components(),renderer,pickId:options.pickId,remove:options.removeModelPart});}catch(e){status(e.message,'error');}
-    if(subject){arrows(s.native);const operator=subject.rotateOperator?[{label:'Turn valve operator 90°',icon:'rotate',run:()=>subject.rotateOperator()}]:[];view.fill(subject,[...changer.actions(subject),...operator,...options.actions(subject)]);}
+    if(subject){arrows(s.native);const operator=subject.rotateOperator?[{label:'Turn valve operator 90°',icon:'rotate',run:()=>subject.rotateOperator()}]:[];view.fill(subject,actions=[...changer.actions(subject),...operator,...options.actions(subject)]);}
    }
   }
   if(mode&&!live()&&!running)end();show();
