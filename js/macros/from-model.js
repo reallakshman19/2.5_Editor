@@ -23,6 +23,13 @@ function guideText({guideType,points,options={}}){
 const TRANSFORM={mirror:t=>opt('PIVOT',pt(t.pivot))+opt('ANGLE',num(t.angle)),scale:t=>opt('PIVOT',pt(t.pivot))+opt('FACTOR',num(t.factor)),array:t=>opt('DELTA',pt(t.delta))+opt('COUNT',t.count),stretch:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),trim:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),extend:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),break:t=>opt('POINT',pt(t.point)),offset:t=>opt('DISTANCE',num(t.distance)),explode:()=>'',
  join:()=>' WITH=PICKED2',matchprop:()=>' WITH=PICKED2',fillet:t=>' WITH=PICKED2'+opt('RADIUS',num(t.radius)),chamfer:t=>' WITH=PICKED2'+opt('DISTANCE1',num(t.distance1))+opt('DISTANCE2',num(t.distance2))};
 const WAYS={translate:c=>'MOVE_PART @'+pt(c.delta),copy:c=>(c.count||1)===1?'COPY_PART @'+pt(c.delta):null,rotate:c=>'ROTATE_PART '+num(c.angle)+opt('PIVOT',pt(c.pivot))+opt('AXIS',c.axis),stretch:c=>'STRETCH_PART @'+pt(c.delta)+opt('END',c.end==='start'?0:1),delete:()=>'DELETE_PART',set:c=>c.values?.material&&Object.keys(c.values).length===1?'MATERIAL PICKED '+words(c.values.material):null};
+/** An outlet with the dimensions of its catalogue row. Dimensions typed by hand and a branch pipe drawn with it have no words. */
+function outletText(p,model){
+ const o=p.outlet,row=o?.row,r=model.routes.find(r=>r.id===p.routeId),seg=r?.segments.find(s=>s.id===p.segmentId),at=id=>r.nodes.find(n=>n.id===id);
+ if(!seg||!row||o.branchPipe||o.branchUseClass||o.bodyOdMm!==row.oletOdMm||o.boreMm!==row.oletHoleMm||o.riseMm!==row.oletHeightMm)return null;
+ const a=at(seg.from),b=at(seg.to),f=p.stationMm/Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z),way=(k)=>a[k]+(b[k]-a[k])*f;
+ return 'PLACE OLET '+pt({x:way('x'),y:way('y'),z:way('z')})+opt('TYPE',row.subtype)+opt('BRANCH',row.size)+opt(row.subtype==='WELDOLET'?'SCHEDULE':'CLASS',row.oletScheduleOrRating)+opt('DIRECTION',pt(o.direction));
+}
 /**
  * {lines, group}: with the same `group` as the step before, the lines take its place, as when a pipe goes on point by point.
  * `parts(model)` gives the parts as they are drawn. Null when there are no words for it.
@@ -49,6 +56,7 @@ export function modelLines(command,before,after,parts){
  if(first.type==='GUIDE_MOVE'&&p.delta)return {lines:[pick([p.id]),'MOVE_PART @'+pt(p.delta)]};
  if(first.type==='GUIDE_DELETE')return {lines:[pick([p.id]),'DELETE_PART']};
  if(first.type==='DELETE_PIPE_ATTACHMENT')return {lines:[pick([p.id]),'DELETE_PART'+(p.heal?'':' HEAL=NO')]};
+ if(first.type==='INSERT_PIPE_ATTACHMENT'&&p.component==='OLET'){const line=outletText(p,before);return line?{lines:[line]}:null;}
  if(first.type==='AUTO_BEND'||first.type==='AUTO_TEE')return {lines:[first.type]};
  return null;
 }
