@@ -6,7 +6,7 @@ import {ownWorkspaceDialog} from '../ui/workspace-overlay-lifecycle.js';
 import {el} from '../ui/steel-fields.js';
 import {giveToDrawing} from './give.js';
 import {applyStyle,checkStyles,styleCommand,usersOf} from './style-plan.js';
-import {sheetStyle} from './window-style.js';
+import {holdFocus,sheetStyle} from './window-style.js';
 const FONTS=['Arial','Arial Narrow','Calibri','Courier New','Segoe UI','Tahoma','Times New Roman','Verdana'];
 /** `draft` {get, set} lets the sheets window keep the styles with its own changes instead of giving them to the drawing. */
 export function openStyles({cad,status=()=>{},draft=null}){
@@ -44,5 +44,5 @@ export function openStyles({cad,status=()=>{},draft=null}){
    if(!same||kind)status((kind?name+' given to what is picked':'Styles changed')+' · Ctrl+Z undoes it','ok');d.close();
   }catch(e){say(e.message,true);}finally{busy=done.disabled=false;}
  }
- done.onclick=()=>void save();x.onclick=()=>d.close();d.onclose=()=>d.remove();for(const n of ['keydown','wheel'])d.addEventListener(n,e=>e.stopPropagation());draw();document.body.append(d);ownWorkspaceDialog(d,()=>d.close());d.showModal();return d;
+ done.onclick=()=>void save();x.onclick=()=>d.close();d.onclose=()=>d.remove();for(const n of ['keydown','wheel'])d.addEventListener(n,e=>e.stopPropagation());draw();document.body.append(d);ownWorkspaceDialog(d,()=>d.close());holdFocus(d);d.showModal();return d;
 }

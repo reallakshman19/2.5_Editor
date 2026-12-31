@@ -13,7 +13,7 @@ import {writePdf} from './pdf.js';
 import {addSheet,changePaper,changeSheet,changeView,copySheet,fieldValue,fittedView,hasOwnBlock,newView,nextScale,openFields,pannedView,removeSheet,resizedView,scaledView,setField,setTitleBlock,sheetNotes,sheetOf,sheetsOf,shiftSheet} from './draft.js';
 import {titleBlockFrom} from './title-block-file.js';
 import {openStyles} from './styles-window.js';
-import {sheetStyle} from './window-style.js';
+import {holdFocus,sheetStyle} from './window-style.js';
 const plain=name=>String(name||'drawing').replace(/\.[a-z0-9]{2,9}$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').trim()||'drawing',SIDES=['nw','n','ne','e','se','s','sw','w'];
 const PICTURES=new Set(['copy','trash']),tidy=v=>v===null||v===undefined||v===''?'':String(Math.round(v*100)/100);
 export function openSheets({cad,status=()=>{}}){
@@ -68,7 +68,7 @@ export function openSheets({cad,status=()=>{}}){
   const pick=(g,label,key,options,value,set)=>{const i=el('select');for(const [o,t] of options){const p=el('option',t);p.value=o;i.append(p);}i.value=value;i.onchange=()=>set(i.value);return row(g,label,i,key);};
   const tick=(g,label,key,on,set)=>{const i=el('input');i.type='checkbox';i.checked=on;i.onchange=()=>set(i.checked);const r=row(g,label,i,key);r.parentNode.classList.add('is-tick');return r;};
   const a=group('Sheet');text(a,'Name','name',s.name,t=>put(changeSheet(setup,at,{name:t||s.name})));
-  pick(a,'Paper','size',Object.entries(SHEET_SIZES).map(([k,[w,h]])=>[k,`${k} · ${w} x ${h} mm`]),s.size,size=>put(changePaper(setup,at,{size,portrait:s.portrait},picture)));pick(a,'Lies','portrait',[['','Landscape'],['1','Portrait']],s.portrait?'1':'',t=>put(changePaper(setup,at,{size:s.size,portrait:Boolean(t)},picture)));tick(a,'Print the colours of the drawing','color',Boolean(s.color),on=>put(changeSheet(setup,at,{color:on})));
+  pick(a,'Paper','size',Object.entries(SHEET_SIZES).map(([k,[w,h]])=>[k,`${k} · ${w} x ${h}`]),s.size,size=>put(changePaper(setup,at,{size,portrait:s.portrait},picture)));pick(a,'Lies','portrait',[['','Landscape'],['1','Portrait']],s.portrait?'1':'',t=>put(changePaper(setup,at,{size:s.size,portrait:Boolean(t)},picture)));tick(a,'Print the colours of the drawing','color',Boolean(s.color),on=>put(changeSheet(setup,at,{color:on})));
   const b=group(s.views.length>1&&v?'View '+(s.views.indexOf(v)+1)+' of '+s.views.length:'View');
   if(v){
    const known=SCALES.includes(v.scale);pick(b,'Scale','scale',[...SCALES.map(n=>[String(n),scaleText(n)]),...(known?[]:[[String(v.scale),scaleText(v.scale)]]),['…','Another…']],String(v.scale),t=>{if(t==='…')return put(setup),other();patch(scaledView(v,Number(t),picture.mm));});
@@ -78,7 +78,7 @@ export function openSheets({cad,status=()=>{}}){
   const ways=el('div');ways.className='sheet-ways';b.append(ways);if(v)button('Fit the drawing',()=>patch(fittedView(v,picture)),ways);button('Add a view',()=>{const n=newView(setup,s,picture),k=s.views.length;if(k){n.w=Math.round(n.w/2);n.h=Math.round(n.h/2);n.x+=k%2*n.w;Object.assign(n,fittedView(n,picture));}view=n.id;put(changeSheet(setup,at,{views:[...s.views,n]}));},ways);if(v)button('Remove the view',dropView,ways);
   const t=group('Title block');for(const f of openFields(setup,s))text(t,(FIELD_NAMES[f.tag]||f.prompt||f.tag.replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase()))+(SHARED_FIELDS.includes(f.tag)?' (all sheets)':''),'f-'+f.tag,fieldValue(setup,s,f.tag),value=>put(setField(setup,at,f.tag,value),{fields:false}));
   const mine=el('div');mine.className='sheet-ways';t.append(mine);button(hasOwnBlock(setup,s)?'Another title block…':'Use your own title block…',()=>{file.value='';file.click();},mine).title='A DXF with the title block at 1:1 in mm. Its attributes become the fields, on every sheet of this paper size';if(hasOwnBlock(setup,s))button('Use the plain one',()=>put(setTitleBlock(setup,s,null)),mine);
-  const g=group('Texts');pick(g,'New texts are sized for','textscale',[['','the first view'],...SCALES.map(n=>[String(n),scaleText(n)])],setup.scale?String(setup.scale):'',t=>put({...setup,scale:t?Number(t):undefined}));const more=el('div');more.className='sheet-ways';g.append(more);button('Text and dimension styles…',()=>openStyles({cad,status,draft:{get:()=>setup,set:next=>put(next)}}),more);
+  const g=group('Texts');pick(g,'New texts are sized for','textscale',[['','the first view'],...SCALES.map(n=>[String(n),scaleText(n)])],setup.scale?String(setup.scale):'',t=>put({...setup,scale:t?Number(t):undefined}));const more=el('div');more.className='sheet-ways';g.append(more);button('Text and dimension styles…',()=>openStyles({cad,status,draft:{get:()=>setup,set:next=>put(next)}}).addEventListener('close',()=>back()),more);
   if(had)side.querySelector(`[data-key="${had}"]`)?.focus({preventScroll:true});
  }
  /** A scale that is not in the list. */
@@ -101,11 +101,11 @@ export function openSheets({cad,status=()=>{}}){
   }catch(e){say('The PDF could not be made: '+e.message,true);}finally{busy=false;rows();}
  }
  function close(){watch?.disconnect();if(d.open)d.close();}
- let asked=false;
- /** Closing without Done asks once when something was arranged. */
- function leave(){if(asked||busy||sameSetup(setup,started)||sameSetup(cleanSetup(setup),cleanSetup(doc.setup)))return close();asked=true;say('Keep these sheets with the drawing?');const yes=button('Keep them',()=>void keep().then(ok=>ok&&close()),foot,'is-main');button('Leave as before',close);for(const b of [pdf,print,done])b.hidden=true;yes.focus();}
+ let asked=null;
+ /** Closing without Done asks when something was arranged; asking to close once more goes back to the sheets. */
+ function leave(){if(asked){for(const b of asked)b.remove();asked=null;for(const b of [pdf,print,done])b.hidden=false;return say();}if(busy||sameSetup(setup,started)||sameSetup(cleanSetup(setup),cleanSetup(doc.setup)))return close();say('Keep these sheets with the drawing?');const yes=button('Keep them',()=>void keep().then(ok=>ok&&close()),foot,'is-main');asked=[yes,button('Leave as before',close)];for(const b of [pdf,print,done])b.hidden=true;yes.focus();}
  /** Escape in the field of another scale only leaves that field. */
- const own=()=>ownWorkspaceDialog(d,why=>{if(why!=='escape')return close();if(document.activeElement?.matches?.('input[data-key=scale]')){panel();return own();}leave();});
+ const own=()=>ownWorkspaceDialog(d,why=>{if(why!=='escape')return close();if(document.activeElement?.matches?.('input[data-key=scale]'))panel();else leave();if(d.open)own();});
  x.onclick=leave;d.addEventListener('cancel',e=>{e.preventDefault();leave();});d.onclose=()=>d.remove();for(const n of ['keydown','wheel'])d.addEventListener(n,e=>e.stopPropagation());
- document.body.append(d);own();d.showModal();const watch=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;watch?.observe(stage);rows();panel();show();return d;
+ document.body.append(d);own();const back=holdFocus(d);d.showModal();const watch=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;watch?.observe(stage);rows();panel();show();return d;
 }

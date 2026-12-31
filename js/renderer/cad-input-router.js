@@ -23,6 +23,8 @@ export class CadInputRouter {
   handleKeyDown(ev) {
     const coord = this.coordinator;
     if (!coord?.hasDocument?.() || ev?.defaultPrevented || coord._ctx?.isViewerActive?.()===false) return false;
+    // An open window has the keys: Delete on one of its buttons must not reach the drawing behind it.
+    if (globalThis.document?.querySelector?.('dialog:modal')) return false;
 
     const fnKey = String(ev.key || '').toUpperCase();
     const target = ev.target || (typeof document !== 'undefined' ? document.activeElement : null);
