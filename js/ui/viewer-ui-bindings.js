@@ -180,6 +180,7 @@ export function initViewerUiBindings(config) {
     onExportDxf,
     onSaveDwg,
     onDxfVersion,
+    onExportGeometry,
     onExportUxml,
     onExportUxmlGz,
     onExportUxmlZ,
@@ -336,6 +337,7 @@ export function initViewerUiBindings(config) {
   const exportUxml=byId(VIEWER_UI_IDS.exportUxml);
   if(exportUxml&&onExportUxmlGz&&onExportUxmlZ){
     const mk=(id,text,title,fn)=>{const b=document.createElement('button');b.type='button';b.className=exportUxml.className;b.id=id;b.textContent=text;b.title=title;b.addEventListener('click',fn);unsubs.push(()=>{b.removeEventListener('click',fn);b.remove();});return b;};
+    if(onExportGeometry) exportUxml.after(mk('hifi-btn-export-geometry','Export simulation geometry','Save Geometry.uxml for ProcessSimulator',onExportGeometry));
     exportUxml.after(mk('hifi-btn-export-uxmlgz','Export UXML.GZ','Lossless gzip-compressed UXML (.uxmlgz)',onExportUxmlGz),mk('hifi-btn-export-uxmlz','Export UXMLZ','Verified ZIP32 UXML package (.uxmlz)',onExportUxmlZ));
   }
   bindClick(VIEWER_UI_IDS.openMasterDb, () => onOpenMasterDb?.(), unsubs);

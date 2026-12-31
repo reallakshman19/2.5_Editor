@@ -216,7 +216,7 @@ function ensureCadWorkspace() {
   return false;
 }
 const runUxmlExport = async (format) => (await import('../popups/index.js')).exportEditorUxml(format, { cad: _cad, routeEngine: _routeEngine, engineeringWorkspace: _engineeringWorkspace, cegGraph: _cegGraph, components: _components, sceneComponents: getSceneComponents(), bridge: { exportModelToUXML, prepareModelUXML, cegToUxmlXml }, status: setViewerStatus });
-function buildViewerUiBindingsConfig() {
+function buildViewerUiBindingsConfig(settings) {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _workModes.newDrawing(), onOpenFile: (file,handle) => _workModes.openFile(file,handle), onOpen: () => _workModes.open(),
@@ -257,16 +257,16 @@ function buildViewerUiBindingsConfig() {
     onDxfVersion:()=>{if(!_cad.hasDocument()){setViewerStatus('Open native DXF to choose a source-compatible version','active');return;}chooseNativeDxfVersion({session:_cad.session,save:(name,options)=>_cad.saveDxf(name,options),status:m=>setViewerStatus(m,'active')});},
     onSaveDwg:()=>{if(!_cad.hasDocument()){setViewerStatus('Open or create a native 2D drawing first','active');return;}chooseDwgSave(_cad.session,setViewerStatus,{exportDxf:()=>_cad.submitSaveDxf()});},
     onExportDxf: async () => {
-      if (_cad.hasDocument()) {
-        await _cad.submitSaveDxf();
-      } else {
-        const snapshot={asShown:true,sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
-        try{
-          if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
-          else {const {exportCegToDXF,exportToDXF}=await import('../popups/index.js'),result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
-        }catch(e){setViewerStatus(e.message,'error');}
-      }
+      if (_cad.hasDocument()) return _cad.submitSaveDxf();
+      const snapshot={asShown:true,sourceGraph:_cegGraph,sourceComponents:_components,model:_routeEngine?.getState().model||{}};
+      try{
+        if(_engineeringWorkspace?.export)await _engineeringWorkspace.export('dxf',snapshot);
+        else {const {exportCegToDXF,exportToDXF}=await import('../popups/index.js'),result=_cegGraph?exportCegToDXF(_cegGraph):exportToDXF(getSceneComponents());setViewerStatus(result.warning,'active');}
+      }catch(e){setViewerStatus(e.message,'error');}
     },
+    onExportGeometry: async () => (await import('../ui/simulation-export.js')).exportSimulationGeometry({
+      settings,engine:_routeEngine,root:_sceneRenderer?._glbReference?.root,components:getSceneComponents(),
+      domain:getDomain(),geometryClient:_engineeringGeometry,status:setViewerStatus }),
     onExportUxml: () => runUxmlExport('uxml'),
     onExportUxmlGz: () => runUxmlExport('uxmlgz'),
     onExportUxmlZ: () => runUxmlExport('uxmlz'),
@@ -576,7 +576,7 @@ export function initViewerTab() {
     appLogger.warn('VIEWER_TAB_MACRO_INIT_WARN', { message: String(err?.message || err) });
   }
   try {
-    _viewerUiBindings = initViewerUiBindings(buildViewerUiBindingsConfig());
+    _viewerUiBindings = initViewerUiBindings(buildViewerUiBindingsConfig(runtimeSettings));
   } catch (err) {
     appLogger.warn('VIEWER_TAB_UI_BINDINGS_INIT_WARN', { message: String(err?.message || err) });
   }
