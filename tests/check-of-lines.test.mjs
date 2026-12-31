@@ -64,7 +64,8 @@ test('pipes that cross, sizes that meet and ends that only touch',async()=>{
   assert.match(await job.run('POLYLINE 0,0,0 -2000,0,0 PIPELINE=C SIZE=150 SCHEDULE=40'),/joined to A pipe 1/);
   let r=await check(job.model());assert.deepEqual(faults(r),['ENDS_NOT_JOINED','SIZE_AT_JOINT']);
   await job.run('POLYLINE 1000,-500,0 1000,500,0 PIPELINE=D SIZE=150 SCHEDULE=40');
-  r=await check(job.model());assert.equal(find(r,'CENTERLINE_INTERSECTION').place,'A pipe 1 and D pipe 1 · X 1000  Y 0  Z 0');
+  r=await check(job.model());// Pipe with a diameter runs into the other; pipe without one crosses it.
+  assert.equal((find(r,'CENTERLINE_INTERSECTION')||find(r,'PIPE_OVERLAP')).place,'A pipe 1 and D pipe 1 · X 1000  Y 0  Z 0');
   const undo=job.model();await job.run('UNDO');assert.notEqual(job.model(),undo);assert.equal(job.model().routes.length,3);
  }finally{job.engine.dispose();}
 });

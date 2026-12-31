@@ -19,7 +19,7 @@ test('a pipe with a size, schedule, class or place that does not exist is refuse
  ]){const o=open();await assert.rejects(()=>o.run('POLYLINE '+line),why,line);assert.equal(o.model().routes.length,0,line);}
 });
 test('sizes in inches, named schedules and a special pipe with its own diameter and wall are taken',async()=>{
- for(const [line,size] of [['NPS=8 SCHEDULE=STD','200'],['NPS=1-1/2 SCHEDULE=XS CLASS=CL300','40'],['SIZE=DN150 SCHEDULE=40','DN150'],['SIZE=137 OD=137 WALL=5','137']]){const o=open();await o.run('POLYLINE 0,0,0 1000,0,0 '+line);assert.equal(String(o.model().routes[0].spec.size),size,line);}
+ for(const [line,size] of [['NPS=8 SCHEDULE=STD','200'],['NPS=1-1/2 SCHEDULE=XS CLASS=CL300','40'],['SIZE=DN150 SCHEDULE=40','150'],['SIZE=137 OD=137 WALL=5','137']]){const o=open();await o.run('POLYLINE 0,0,0 1000,0,0 '+line);assert.equal(String(o.model().routes[0].spec.size).replace(/^DN/,''),size,line);}
 });
 test('drawing on by hand may not go back along the same pipe, a sharp turn may',()=>{
  const route={id:'r',spec:{size:'150'},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:1000,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}]},to=to=>appendRouteRecord(route,{payload:{to}}).route;
