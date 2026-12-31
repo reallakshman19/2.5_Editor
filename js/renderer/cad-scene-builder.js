@@ -9,7 +9,7 @@
 import {drainCadSteps} from '../../core/cad-work-slices.js';
 import { buildCadPlanarText } from './cad-text-builder.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
-import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
+import { computeHatchPatternLines, hatchSpacing } from '../../core/geometry/cad-primitive-generators.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
 
@@ -129,7 +129,7 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       if (!prim.isSolid) {
         const hatchSegs = computeHatchPatternLines(bounds, {
           angleDeg: prim.angle ?? 45,
-          spacing: Math.max(10, 120 * (Number(prim.scale) || 1)),
+          spacing: hatchSpacing(prim.scale),
         });
         if (hatchSegs.length) {
           const flat = [];

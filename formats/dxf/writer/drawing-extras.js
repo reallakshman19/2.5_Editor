@@ -1,6 +1,6 @@
 /**
  * What this editor adds to a finished DXF so that other CAD programs show the same drawing: the picture of each dimension,
- * the styles, and the sheets as real layouts with viewports and title block. The additions are inserted into the bytes of
+ * the lines of each hatch, the styles, and the sheets as real layouts with viewports and title block. The additions are inserted into the bytes of
  * the file, and a comment at its end says where. undressDrawing takes them out again byte for byte, so the editor always
  * works on the drawing itself. When another program has written the file anew, the comment is gone and all of it is
  * ordinary content of that file.
@@ -12,6 +12,8 @@ import { composeBytes } from './dxf-field-overlays.js';
 import { cleanSetup, dimStyleCodes, dimStyles, ownDimStyle, ownTextStyle, textStyles } from '../../../geometry/cad/drawing-setup.js';
 import { layoutTags } from '../blank-drawing.js';
 import { pictureRecords, plainSigns } from './dimension-pictures.js';
+import { hatchLineFamily, hatchSpacing } from '../../../core/geometry/cad-primitive-generators.js';
+import { sampleHatchBoundary } from '../../../geometry/cad/native-hatch.js';
 import { fitFactor } from '../../../geometry/cad/text-width.js';
 import { fieldValues, paperName, sheetSize, titleBlockOf, unitMm, viewCaption } from '../../../geometry/cad/sheet.js';
 
@@ -24,12 +26,12 @@ export function crc32(bytes) {
 const toBase64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const fromBase64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-/** Dimensions that are to get a picture: what was drawn or changed here, and what had one of ours when the file was opened. */
+/** Dimensions that are to get a picture, and hatches that are to get their lines: what was drawn or changed here, and what had one of ours when the file was opened. */
 function unpictured(document) {
   const ours = new Set(document.ownPictures || []), out = new Map();
   for (const list of [document.entities, ...document.blockRecords.map(b => b.entities)]) for (const e of list) {
-    if (e.type !== 'DIMENSION' || e.state?.deleted || !e.handle) continue;
-    if (e.attributes.blockName && document.getBlock(e.attributes.blockName)) continue;
+    if (!['DIMENSION', 'HATCH'].includes(e.type) || e.state?.deleted || !e.handle || e.type === 'HATCH' && e.attributes.isSolid) continue;
+    if (e.type === 'DIMENSION' && e.attributes.blockName && document.getBlock(e.attributes.blockName)) continue;
     if (!e.source?.span || e.state?.modified || ours.has(e.handle)) out.set(e.handle.toUpperCase(), e);
   }
   return out;
@@ -86,6 +88,12 @@ export function dressDrawing(bytes, document, { sheets = true, comment = true } 
     blocks.push(...block(name, 1, record, records.map(([type, subclass, ...rest]) => [0, type, ...id(handle()), ...owner(record), ...sub('AcDbEntity'), 8, '0', 62, 0, ...sub(subclass), ...(modern ? rest : withoutMarkers(rest))])));
     if (place.block) set(place.block, name); else insert(place.at, [2, name]);
     if (place.flags) { const flags = Number(place.flags.value) || 0; if (!(flags & 32)) set(place.flags, flags | 32); } else insert(place.at, [70, 32]);
+  }
+  // Other programs draw a hatch from the lines that the file describes, not from the name of the pattern.
+  for (const place of file.hatches) {
+    const e = dimensions.get(place.handle), family = e && Number(place.count.value) === 0 && hatchLines(e); if (!family) continue;
+    pictured.push(place.handle); set(place.count, 1);
+    insert(place.at, [53, e.attributes.angle ?? 45, 43, family.first.x, 44, family.first.y, 45, family.nx * family.spacing, 46, family.ny * family.spacing, 79, 0]);
   }
   function block(name, flags, record, entities, layout = false) {
     const paper = layout && modern ? [67, 1] : [];
@@ -181,16 +189,21 @@ function words(t, text, style, fit = false) {
   const align = { CENTER: 1, RIGHT: 2 }[t.align] || 0, squeeze = fit ? fitFactor(text, t.h, t.width) : 1;
   return [10, t.x, 20, t.y, 30, 0, 40, t.h, 1, plainSigns(text), ...(t.turn ? [50, t.turn] : []), ...(squeeze !== 1 ? [41, squeeze] : []), ...(style ? [7, style] : []), ...(align ? [72, align, 11, t.x, 21, t.y, 31, 0] : [])];
 }
+/** The lines of a hatch as the screen shows them. */
+function hatchLines(e) {
+  try { return hatchLineFamily(e.geometry.boundaries.map(b => ({ points: sampleHatchBoundary(b) })), { angleDeg: e.attributes.angle ?? 45, spacing: hatchSpacing(e.attributes.scale ?? 1) }); } catch { return null; }
+}
 const withoutMarkers = tags => { const out = []; for (let i = 0; i < tags.length; i += 2) if (tags[i] !== 100) out.push(tags[i], tags[i + 1]); return out; };
 
 /** Where things are in a DXF: tables, sections, dimensions, the dictionary of layouts, and the highest handle. */
 function survey(stream) {
-  const tokens = stream.tokens, out = { sections: {}, tables: {}, names: { BLOCK: new Map() }, dimensions: [], layoutNames: [], highest: 0, seed: 0, seedToken: null, handles: false, eof: stream.byteLength };
+  const tokens = stream.tokens, out = { sections: {}, tables: {}, names: { BLOCK: new Map() }, dimensions: [], hatches: [], layoutNames: [], highest: 0, seed: 0, seedToken: null, handles: false, eof: stream.byteLength };
   let section = null, tab = null, record = null, header = '';
   const close = end => {
     if (!record) return;
     if (record.type === 'DICTIONARY' && record.handle) (out.dictionaries ??= new Map()).set(record.handle, { handle: record.handle, end: record.xdata ?? end, entries: record.entries });
     if (record.type === 'DIMENSION' && record.handle) out.dimensions.push({ handle: record.handle, block: record.block, flags: record.flags, at: record.first ?? end });
+    if (record.type === 'HATCH' && record.handle && record.count) out.hatches.push({ handle: record.handle, count: record.count, at: record.after });
     if (tab && record.name && record.type === tab.name) { (out.names[tab.name] ??= new Map()).set(record.name.toUpperCase(), record.handle); tab.records++; }
     if (record.type === 'BLOCK' && record.name) out.names.BLOCK.set(record.name.toUpperCase(), record.handle);
     if (record.type === 'LAYOUT' && record.layout) out.layoutNames.push(record.layout);
@@ -216,6 +229,7 @@ function survey(stream) {
     if (code >= 1000) { record.xdata ??= t.start; continue; }
     if (code === 100) record.sub = t.value.trim();
     if (record.type === 'DIMENSION') { if (code === 2) record.block ??= t; else if (code === 70) record.flags ??= t; else if (code === 10) record.first ??= t.start; }
+    else if (record.type === 'HATCH') { if (code === 78) { record.count = t; record.after = tokens[i + 1]?.start ?? out.eof; } }
     else if (code === 2) record.name ??= t.value.trim();
     else if (record.type === 'DICTIONARY' && code === 3) (record.entries ??= []).push([t.value.trim(), tokens[i + 1]?.value.trim().toUpperCase()]);
     else if (record.type === 'LAYOUT' && code === 1 && record.sub === 'AcDbLayout') record.layout ??= t.value.trim();

@@ -32,7 +32,7 @@ export class DxfDocument {
     this.handles = new DxfHandleRegistry(params.handles?.seed || '1');
     this.tokenStream = params.tokenStream || null;
     this.setup = null; // styles, sheets and title block of this editor: see geometry/cad/drawing-setup.js
-    this.ownPictures = null; // handles of the dimensions whose picture this editor put into the file it read
+    this.ownPictures = null; // handles of the dimensions and hatches whose picture this editor put into the file it read
     this.revision = 0;
     this.contentStateId = this.id + ':content:0';
     this.savedContentStateId = this.contentStateId;

@@ -88,14 +88,15 @@ export function buildEllipseGeometry(center, majorPoint, minorInput) {
   };
 }
 
-/**
- * Compute clipped 2D hatch line segments `[a, b]` across polygon boundaries.
- */
-export function computeHatchPatternLines(boundaries = [], options = {}) {
+/** Distance of the lines of a pattern in drawing units. */
+export const hatchSpacing = (scale) => Math.max(10, 120 * (Number(scale) || 1));
+
+/** The parallel lines of a pattern: a point on the first one, their direction and distance. The saved file names the same ones. */
+export function hatchLineFamily(boundaries = [], options = {}) {
   const paths = (Array.isArray(boundaries) ? boundaries : [])
     .map((b) => (Array.isArray(b?.points) ? b.points : Array.isArray(b) ? b : []))
     .filter((pts) => pts.length >= 3);
-  if (!paths.length) return [];
+  if (!paths.length) return null;
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   let avgZ = 0, zCount = 0;
@@ -110,11 +111,11 @@ export function computeHatchPatternLines(boundaries = [], options = {}) {
       zCount++;
     }
   }
-  if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return [];
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
 
   const z = zCount ? avgZ / zCount : 0;
   const diag = Math.hypot(maxX - minX, maxY - minY);
-  if (!(diag > 1e-6)) return [];
+  if (!(diag > 1e-6)) return null;
 
   const angleRad = ((Number(options.angleDeg ?? 45) || 0) * Math.PI) / 180;
   const cos = Math.cos(angleRad);
@@ -128,6 +129,16 @@ export function computeHatchPatternLines(boundaries = [], options = {}) {
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
   const halfSpan = diag * 0.55;
+  return { paths, z, cos, sin, nx, ny, cx, cy, halfSpan, spacing, first: { x: cx - nx * halfSpan, y: cy - ny * halfSpan } };
+}
+
+/**
+ * Compute clipped 2D hatch line segments `[a, b]` across polygon boundaries.
+ */
+export function computeHatchPatternLines(boundaries = [], options = {}) {
+  const family = hatchLineFamily(boundaries, options);
+  if (!family) return [];
+  const { paths, z, cos, sin, nx, ny, cx, cy, halfSpan, spacing } = family;
   const segments = [];
 
   for (let d = -halfSpan; d <= halfSpan; d += spacing) {

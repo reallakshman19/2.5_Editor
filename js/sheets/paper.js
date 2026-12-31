@@ -3,7 +3,7 @@
 //   clip(rect) · unclip() · lines(paths, {w, c, dash}) · areas(polygons, c) · text(string, {x, y, h, turn, wide, c, bold, italic, slant})
 // where x and y are the start of the base line and h is the height of a capital letter.
 import {DxfRenderAdapter} from '../../formats/dxf/render/dxf-render-adapter.js';
-import {computeHatchPatternLines} from '../../core/geometry/cad-primitive-generators.js';
+import {computeHatchPatternLines,hatchSpacing} from '../../core/geometry/cad-primitive-generators.js';
 import {fieldValues,titleBlockOf,unitMm,viewCaption,viewTransform} from '../../geometry/cad/sheet.js';
 import {fitFactor,textWidth} from '../../geometry/cad/text-width.js';
 const BLACK=0,GREY=0xc2c2c2,THIN=.13,DOT=.5,FAR=1e9;
@@ -34,7 +34,7 @@ export function drawingPicture(doc){
    case 'polyline':if(p.strokeTriangles?.length){area(p.strokeTriangles);for(const g of p.strokeCenterlineSegments||[])line(g.points);}else line(p.closed&&p.points.length>2?[...p.points,p.points[0]]:p.points);break;
    case 'solid':area(p.triangles||[]);(p.points||[]).forEach((a,i,all)=>{const bit=all.length===4&&i===2?3:i;if(i+1<all.length&&!p.hiddenEdges?.[i]&&!((p.invisibleEdges??0)&(1<<bit)))line([a,all[i+1]]);});break;
    case 'hatch':{const rims=(p.boundaries?.length?p.boundaries:[{points:p.points||[]}]).map(b=>b.points).filter(b=>b.length>2);for(const b of rims)line([...b,b[0]],THIN);
-    if(p.isSolid)area(rims,under,pale(c));else for(const pair of computeHatchPatternLines(rims.map(points=>({points})),{angleDeg:p.angle??45,spacing:Math.max(10,120*(Number(p.scale)||1))}))line(pair,THIN,null);break;}
+    if(p.isSolid)area(rims,under,pale(c));else for(const pair of computeHatchPatternLines(rims.map(points=>({points})),{angleDeg:p.angle??45,spacing:hatchSpacing(p.scale)}))line(pair,THIN,null);break;}
    case 'point':case 'unknown':if(p.position){last=null;items.push({kind:'dot',c,at:p.position,...box(none(),[p.position])});}break;
    default:line(p.points||[]);
   }

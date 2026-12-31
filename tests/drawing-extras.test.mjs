@@ -8,6 +8,7 @@ import { SetSetupCommand } from '../core/commands/cad/index.js';
 import { undressDrawing } from '../formats/dxf/writer/drawing-extras.js';
 import { addSheet, setField } from '../js/sheets/draft.js';
 import { drawingPicture } from '../js/sheets/paper.js';
+import { computeHatchPatternLines, hatchSpacing } from '../core/geometry/cad-primitive-generators.js';
 
 const macro = (s, line) => { const [name, ...args] = line.match(/"[^"]*"|\S+/g).map(t => t.replace(/^"|"$/g, '')); return executeCadMacroCommand(name, args, { cadSession: s, coordinator: null, lastEntities: [] }).cadEntity; };
 const text = b => new TextDecoder('latin1').decode(b), open = (b, name = 'x.dxf') => { const s = new CadDocumentSession(); s.loadDxf(b, name); return s; }, save = (s, o) => s.saveDxf('x.dxf', o).bytes;
@@ -51,4 +52,17 @@ test('letters outside the code page of the file survive', () => {
 test('an older version of the file keeps the pictures and leaves out the sheets', () => {
   const s = open(['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', '1', '0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS', '0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'BLOCKS', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n'), 'old.dxf'); s.executeCommand(new SetSetupCommand(addSheet({}, drawingPicture(s.document)).setup)); macro(s, 'LINE 0,0 12000,0'); macro(s, 'DIM_LINEAR 0,0 12000,0 6000,-900'); const f = text(save(s)); assert.match(f, /\*D1/); assert.doesNotMatch(f, /LAYOUT/);
   const t = open(save(s)); assert.equal(t.document.entities.filter(e => e.type === 'DIMENSION').length, 1);
+});
+
+test('a hatch carries the lines that the screen shows, for programs that do not know them by name', () => {
+  for (const [far, scale, angle] of [[0, 1, 45], [2612345000, 2, 30]]) {
+    const s = new CadDocumentSession(), at = (x, y) => (far + x) + ',' + (far + y); s.createBlankDocument('x.dxf'); macro(s, `HATCH ${at(0, 0)} ${at(4000, 0)} ${at(4000, 3000)} ${at(0, 3000)} PATTERN=ANSI31 SCALE=${scale} ANGLE=${angle}`); macro(s, `HATCH ${at(5000, 0)} ${at(6000, 0)} ${at(6000, 900)} PATTERN=SOLID`);
+    const file = save(s), all = pairs(text(file)), from = all.findIndex(([c, v]) => c === 0 && v === 'HATCH'), one = all.slice(from + 1, all.findIndex(([c], i) => i > from && c === 0)), k = one.findIndex(([c]) => c === 78), get = c => Number(one.slice(k).find(([q]) => q === c)[1]);
+    assert.equal(all.filter(([c]) => c === 78).filter(([, v]) => Number(v) === 1).length, 1); assert.deepEqual(one.slice(k).map(([c]) => c).slice(0, 7), [78, 53, 43, 44, 45, 46, 79]);
+    // Every line on the screen lies a whole number of steps from the first one, and at the angle that the file names.
+    const { x, y } = { x: get(45), y: get(46) }, gap = Math.hypot(x, y), shown = computeHatchPatternLines([{ points: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]].map(([a, b]) => ({ x: far + a, y: far + b })) }], { angleDeg: angle, spacing: hatchSpacing(scale) });
+    assert.ok(Math.abs(gap - 120 * scale) < 1e-6 && shown.length > 10); assert.equal(get(53), angle);
+    for (const [a, b] of shown) { const n = ((a.x - get(43)) * x + (a.y - get(44)) * y) / gap ** 2; assert.ok(Math.abs(n - Math.round(n)) < 1e-4, String(n)); assert.ok(Math.abs((b.x - a.x) * x + (b.y - a.y) * y) / gap ** 2 < 1e-3); }
+    assert.deepEqual(Buffer.from(undressDrawing(file).source), Buffer.from(save(s, { plain: true }))); const t = open(file); assert.deepEqual(Buffer.from(save(t)), Buffer.from(file)); assert.equal(t.document.entities[0].attributes.scale, scale);
+  }
 });
