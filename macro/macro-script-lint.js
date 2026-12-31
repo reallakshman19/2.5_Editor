@@ -1,4 +1,5 @@
 import { splitMacroScript } from './macro-script-report.js';
+import { isRepeatWord, repeatProblems } from './macro-repeat.js';
 
 export const MACRO_SCRIPT_LINT_CONTRACT = 'MACRO_SCRIPT_LINT_1.0.0';
 
@@ -98,7 +99,8 @@ export function lintMacroScriptEntries(entries = [], options = {}) {
 
 export function createMacroScriptLintReport(script = '', options = {}) {
   const entries = splitMacroScript(script);
-  const { results, issues } = lintMacroScriptEntries(entries, options);
+  const { results, issues } = lintMacroScriptEntries(entries.filter((e) => !isRepeatWord(e.command)), options);
+  for (const { entry, message } of repeatProblems(script)) issues.push(createMacroScriptLintIssue(entry, 'error', message));
   const errorCount = issues.filter((issue) => issue.severity === 'error').length;
   const warningCount = issues.filter((issue) => issue.severity === 'warning').length;
 

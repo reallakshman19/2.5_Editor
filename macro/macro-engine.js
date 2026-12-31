@@ -22,9 +22,9 @@ import {
   createMacroScriptReport,
   finalizeMacroScriptReport,
   normalizeMacroScriptError,
-  splitMacroScript,
   stripMacroComments,
 } from './macro-script-report.js';
+import { inTurn, isRepeatWord, macroScriptEntries } from './macro-repeat.js';
 import { createMacroScriptLintReport } from './macro-script-lint.js';
 
 let _bootstrapped = false;
@@ -94,7 +94,7 @@ export function executeMacro(line, context) {
   if (!tokens.length) return null;
   const cmd = tokens[0].toUpperCase();
   const handler = getCommandHandler(cmd);
-  if (!handler) throw new Error(`Unknown command: ${cmd}`);
+  if (!handler) throw new Error(isRepeatWord(cmd) ? `${cmd} belongs in a macro of several lines, with END_REPEAT after the lines to repeat` : `Unknown command: ${cmd}`);
   const args = tokens.slice(1).map((t) => pickedNames(t, context));
   requirePositiveDimensions(cmd, args);
   return handler(args, context || {});
@@ -122,11 +122,14 @@ function describeTransaction(report,outcome,rollback){
  else if(!outcome.collapsed)report.transactionWarning='Script lines keep separate Undo steps: '+outcome.reason;
 }
 
+/** A macro whose repeats can not be written out runs nothing at all. */
+const refuse=(report,problems)=>{for(const {entry,message} of problems)appendMacroScriptResult(report,{...entry,ok:false,error:{name:'Error',message}});};
+
 export function executeMacroScriptReport(script, context, options = {}) {
   ensureBuiltins();
 
   if (context) context.pickedIds = null;
-  const executableLines = splitMacroScript(script);
+  const { entries: executableLines, problems } = macroScriptEntries(script);
   const stopOnError = options.stopOnError !== false;
   const throwOnError = options.throwOnError === true;
 
@@ -137,6 +140,7 @@ export function executeMacroScriptReport(script, context, options = {}) {
   });
 
   report.linesTotal = executableLines.length;
+  refuse(report, problems);
   const restoreSession = captureSession(context || {});
   const transaction = scriptEngine(context)?.beginMacroScriptSync?.();
 
@@ -158,7 +162,7 @@ export function executeMacroScriptReport(script, context, options = {}) {
         lineNo: entry.lineNo,
         command: entry.command,
         raw: entry.raw,
-        error: normalizeMacroScriptError(err),
+        error: inTurn(entry, normalizeMacroScriptError(err)),
       });
 
       if (stopOnError) break;
@@ -241,8 +245,8 @@ async function executeMacroInContext(line,context){
 }
 export function executeMacroScriptReportAsync(script,context={},options={}){return orderedMacro(context,()=>executeMacroScriptInContext(script,context,options));}
 async function executeMacroScriptInContext(script,context,options){
- const entries=splitMacroScript(script),report=createMacroScriptReport(options);
- report.linesTotal=entries.length;context.pickedIds=null;
+ const {entries,problems}=macroScriptEntries(script),report=createMacroScriptReport(options);
+ report.linesTotal=entries.length;refuse(report,problems);for(const item of report.results)await options.onResult?.(item);context.pickedIds=null;
  const restoreSession=captureSession(context),transaction=await scriptEngine(context)?.beginMacroScript?.();
  let settled=false;
  const settle=async undo=>{
@@ -253,7 +257,7 @@ async function executeMacroScriptInContext(script,context,options){
  try{for(const entry of entries){
   let item;
   try{item={...entry,ok:true,result:await executeMacroInContext(entry.command,context)};}
-  catch(e){item={...entry,ok:false,error:normalizeMacroScriptError(e)};}
+  catch(e){item={...entry,ok:false,error:inTurn(entry,normalizeMacroScriptError(e))};}
   appendMacroScriptResult(report,item);
   // Result application must precede subsequent commands that consume the
   // component list or route context.

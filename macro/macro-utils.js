@@ -88,6 +88,7 @@ const HELP_TOPICS = {
     'Steel and rooms: STEEL BEAM|COLUMN|BRACE|PROFILE p1 p2 SECTION=UB_254x146x31 GRADE=S355 | TRAY p1 p2 SECTION=TRAY_300x50x1.5 | WALL p1 p2 | SLAB p1 p2 | EXTRUDE p1 p2 p3 HEIGHT= | OPENING DOOR WALL=id ALONG=mm | MATERIAL id name',
     'Change: CHANGE id SIZE= SCHEDULE= CLASS= or SECTION= GRADE= | MATCH id FROM=id | SWAP id TYPE=BALL | MOVE_PART, COPY_PART, STRETCH_PART id dx,dy,dz | ROTATE_PART id deg [PIVOT=] | DELETE_PART id [HEAL=NO leaves the gap open]',
     'Guides and notes: RECTANGLE, POLYGON SIDES=, ELLIPSE, CIRCLE, ARC | GUIDE_EDIT id MIRROR|SCALE|ARRAY|TRIM|EXTEND|STRETCH|BREAK|OFFSET|JOIN|FILLET|CHAMFER|EXPLODE | MTEXT, LEADER, DIM_LINEAR, DIM_ALIGNED, DIM_RADIUS, HATCH with HEIGHT=',
+    'Repeats, in a macro of several lines: REPEAT 5 [AS=N FROM=1 STEP=1] … END_REPEAT | [N*1000] is worked out in each turn, "P-[N:00]" gives P-01 | a repeat may stand in another one with AS=M',
     'Pick and measure: SELALL, SELECTLINE id, SELECTSIMILAR id | DIST p1 p2 | AREA id or points. Without an id a command works on what is picked',
   ],
   ATOMIC: [
