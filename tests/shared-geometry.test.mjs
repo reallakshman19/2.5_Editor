@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {buildPart} from '../geometry/shared/mesh.mjs';
 import {publishAssembly} from '../geometry/shared/assembly.js';
@@ -32,4 +34,28 @@ test('apply rotation and translation once and preserve reflected front faces',()
   assert.deepEqual([...mesh.indices],[0,2,1]);
   assert.throws(()=>buildPart({...triangle,matrix,indices:[0,1,3]}),/indices/);
   assert.throws(()=>publishAssembly({excluded:[{id:'A',reason:'missing'}]}),/missing/);
+});
+
+import {valveFixture} from './paired-geometry.mjs';
+test('geometry publication is deterministic and carries an independent stem',()=>{
+  const xml=valveFixture();
+  assert.equal(xml,valveFixture());
+  // Pinned from the pre-schema Geometry.uxml in ProcessSimulator d064820.
+  assert.equal(createHash('sha256').update(xml).digest('hex'),
+    '07119792dd5c4c01861a8d18712511918bd7e1002fdc63ff52f1f57c8f533364');
+  assert.match(xml,/Water &amp; valve/);
+  assert.match(xml,/prismatic/);
+  assert.match(xml,/uxml-geometry-v1/);
+});
+
+test('reference model accepts only declared inputs and exports real edits',()=>{
+  const seed=JSON.parse(readFileSync(new URL('./fixtures/paired-valve-v1/model.intent.json',import.meta.url)));
+  for(const change of [{units:'m'},{up_axis:'Y_UP'},{stem_stroke_mm:0},
+    {pipe_id:seed.valve_id},{inlet_mm:[1,2]},{positions:[1,2,3]},{operations:[]}]){
+    assert.throws(()=>valveFixture({...seed,...change}));
+  }
+  const updated=valveFixture({...seed,stem_stroke_mm:40});
+  assert.equal(updated,valveFixture().replace('stroke&quot;:0.08','stroke&quot;:0.04'));
+  assert.notEqual(updated,valveFixture());
+  assert.notEqual(valveFixture({...seed,pipe_length_mm:1200}),valveFixture());
 });
