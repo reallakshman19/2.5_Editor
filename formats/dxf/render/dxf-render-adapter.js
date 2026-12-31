@@ -24,6 +24,35 @@ import {
   sampleSpline,
 } from './dxf-geometry-sampler.js';
 
+const STATS=['totalPrimitives','lines','arcs','circles','polylines','texts','splines','ellipses','solids','leaders','dimensions','points','hatches','blocksExpanded','invisibleFiltered'];
+const noStats=()=>({totalPrimitives:0,lines:0,arcs:0,circles:0,polylines:0,texts:0,splines:0,ellipses:0,solids:0,leaders:0,dimensions:0,points:0,hatches:0,blocksExpanded:0,invisibleFiltered:0});
+const ONE_LINE=Object.freeze({stats:Object.freeze({...noStats(),totalPrimitives:1,lines:1}),diagnostics:Object.freeze([])});
+// What each object put into the counts and notes of a projection, so that an edit can take the share of one
+// object out again. An object that is one plain line, as most are, has no entry.
+const shares=new WeakMap();
+export const addStats=(to,share,sign=1)=>{for(const k of STATS)to[k]+=sign*share[k];};
+/** The shares of a projection, or null for one that was put together elsewhere. */
+export function projectionShares(model){return shares.get(model)||null;}
+export function adoptShares(to,from){if(shares.has(from))shares.set(to,shares.get(from));else shares.delete(to);}
+export function shareOf(model,id){return shares.get(model).get(id)||(model.primitivesByEntityId.has(id)?ONE_LINE:null);}
+
+/** The rows of the layer table with the look and the number of primitives of each layer. */
+export function summarizeLayers(document,primitivesByLayer){
+  const layers=[];
+  if(document.tables?.layers instanceof Map)for(const [name,layer] of document.tables.layers.entries())layers.push({...resolveLayerStyle(layer),primitiveCount:(primitivesByLayer.get(name.toUpperCase())||[]).length});
+  return layers;
+}
+/** What a projection says about the drawing it shows. */
+export const describeSource=(document,entityCount)=>({
+  documentId: document.id,
+  revision: document.revision,
+  fileName: document.source?.fileName || 'untitled.dxf',
+  acadVersion: document.source?.acadVersion || 'AC1015',
+  entityCount,
+  layerCount: document.tables?.layers?.size || 0,
+  blockCount: document.blocks?.size || 0,
+});
+
 export class DxfRenderAdapter {
   /**
    * Projects a DxfDocument into a unified RenderModel.
@@ -57,23 +86,8 @@ export class DxfRenderAdapter {
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
-    const stats = {
-      totalPrimitives: 0,
-      lines: 0,
-      arcs: 0,
-      circles: 0,
-      polylines: 0,
-      texts: 0,
-      splines: 0,
-      ellipses: 0,
-      solids: 0,
-      leaders: 0,
-      dimensions: 0,
-      points: 0,
-      hatches: 0,
-      blocksExpanded: 0,
-      invisibleFiltered: 0,
-    };
+    const stats = noStats();let own = stats;
+    const share = new Map();let ambiguous = false;
 
     function updateBounds(pt) {
       if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
@@ -92,12 +106,12 @@ export class DxfRenderAdapter {
     function addPrimitive(prim) {
       if (!prim) return;
       if (!includeInvisible && prim.style?.visible === false) {
-        stats.invisibleFiltered++;
+        own.invisibleFiltered++;
         return;
       }
 
       primitives.push(prim);
-      stats.totalPrimitives++;
+      own.totalPrimitives++;
 
       // Index by source entity ID (e.g. 'dxf:entity:A12B')
       const eid = prim.sourceEntityId;
@@ -139,7 +153,7 @@ export class DxfRenderAdapter {
     // Process all authoritative model entities in order
     const entities = Array.isArray(document.entities) ? document.entities : [];
 
-    let processed=0;
+    let processed=0;const ctx={ addPrimitive, stats, document, arcSegments, splineSegments, maxBlockDepth, diagnostics };
     for (const entity of entities) {
       yield {phase:'Projecting native geometry',completed:processed++,total:entities.length};
       if (!entity) continue;
@@ -150,22 +164,14 @@ export class DxfRenderAdapter {
       }
 
       const style = resolveEntityStyle(entity, document);
-      projectEntity(entity, style, null, null, { addPrimitive, stats, document, arcSegments, splineSegments, maxBlockDepth, diagnostics });
-
+      own = ctx.stats = noStats();const notes = diagnostics.length;
+      projectEntity(entity, style, null, null, ctx);
+      if(diagnostics.length===notes&&entity.type==='LINE'&&own.totalPrimitives===1&&own.lines===1){stats.totalPrimitives++;stats.lines++;if(primitivesByEntityId.get(entity.id)?.length!==1)ambiguous=true;}
+      else{addStats(stats,own);if(share.has(entity.id))ambiguous=true;share.set(entity.id,{stats:own,diagnostics:diagnostics.slice(notes)});}
     }
 
     // Summarize layer metadata
-    const layers = [];
-    if (document.tables?.layers instanceof Map) {
-      for (const [name, layer] of document.tables.layers.entries()) {
-        const resolved = resolveLayerStyle(layer);
-        const prims = primitivesByLayer.get(name.toUpperCase()) || [];
-        layers.push({
-          ...resolved,
-          primitiveCount: prims.length,
-        });
-      }
-    }
+    const layers = summarizeLayers(document, primitivesByLayer);
 
     // Compute bounding box dimensions
     const hasBounds = Number.isFinite(minX) && Number.isFinite(maxX);
@@ -181,15 +187,7 @@ export class DxfRenderAdapter {
     };
 
     const model=new RenderModel({
-      sourceDocument: {
-        documentId: document.id,
-        revision: document.revision,
-        fileName: document.source?.fileName || 'untitled.dxf',
-        acadVersion: document.source?.acadVersion || 'AC1015',
-        entityCount: entities.length,
-        layerCount: document.tables?.layers?.size || 0,
-        blockCount: document.blocks?.size || 0,
-      },
+      sourceDocument: describeSource(document, entities.length),
       bounds,
       primitives,
       primitivesByEntityId,
@@ -198,6 +196,7 @@ export class DxfRenderAdapter {
       stats,
       diagnostics,
     });
+    if(!ambiguous)shares.set(model,share);
     model.reclipUnbounded();return model;
   }
 }

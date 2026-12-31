@@ -47,6 +47,8 @@ const set = (v, path, value) => {
   if (value === undefined) delete o[key]; else o[key] = value;
 };
 
+const DERIVED = new Set(['source', 'state', 'id', 'documentId', 'definitionId', 'spaceId', 'rawTags', 'sourceEntityId']);
+
 // Compare semantic fields, excluding immutable source tokens and derived identity links.
 export function semantic(value) {
   if (value instanceof Map) return [...value].map(semantic);
@@ -54,10 +56,25 @@ export function semantic(value) {
   if (!value || typeof value !== 'object') return value;
   if (typeof value.start === 'number' && 'code' in value && 'value' in value) return { code: value.code, value: value.value };
   return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !['source', 'state', 'id', 'documentId', 'definitionId', 'spaceId',
-      'rawTags', 'sourceEntityId'].includes(key)).map(([key, v]) => [key, semantic(v)]));
+    .filter(([key]) => !DERIVED.has(key)).map(([key, v]) => [key, semantic(v)]));
 }
-export function same(a, b) { return JSON.stringify(semantic(a)) === JSON.stringify(semantic(b)); }
+const isToken = v => typeof v.start === 'number' && 'code' in v && 'value' in v;
+/** True only for values that are plainly the same. Anything in doubt is left to the full comparison. */
+function plainlySame(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a instanceof Map || b instanceof Map) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!plainlySame(a[i], b[i])) return false;
+    return true;
+  }
+  if (isToken(a) || isToken(b)) return isToken(a) && isToken(b) && a.code === b.code && a.value === b.value;
+  const x = Object.keys(a), y = Object.keys(b);
+  if (x.length !== y.length) return false;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i] || (!DERIVED.has(x[i]) && !plainlySame(a[x[i]], b[x[i]]))) return false;
+  return true;
+}
+export function same(a, b) { return plainlySame(a, b) || JSON.stringify(semantic(a)) === JSON.stringify(semantic(b)); }
 
 export function encodeValue(value, encoding) {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Invalid non-finite DXF field');

@@ -125,7 +125,8 @@ test('grip release uses a matching scene revision and ignores a superseded ackno
     assert.equal(controller.isDragging, true);
     await controller.handlePointerUp(pointer(416, 276));
     assert.ok(Math.abs(session.getEntity(edited.id).geometry.start.x - 4) < 1e-9);
-    assert.notEqual(renderer._cadLinePages, pages);
+    // The screen takes in both revisions: the redraw goes by what differs, not by what the last edit named.
+    assert.equal(renderer._cadLinePages, pages);
     assert.equal([...renderer._cadLinePages.bySource.get(other.id)][0].prim.start.x, 1);
     assert.equal(renderer._lastCadModel.sourceDocument.revision, session.document.revision);
 

@@ -23,7 +23,7 @@ const state=page=>page.evaluate(()=>{const s=window.__cadCoordinator.session,liv
 for(const [name,buffer,least] of DRAWINGS){
  const {context,page,errors}=await openEditor(browser,site.url),row=results[name]={},say=(k,v)=>{row[k]=v;};
  try{
-  await page.evaluate(()=>{window.__long=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__long.push(Math.round(e.duration));}).observe({entryTypes:['longtask']});});
+  await page.evaluate(()=>{window.showSaveFilePicker=window.showOpenFilePicker=undefined;window.__long=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__long.push(Math.round(e.duration));}).observe({entryTypes:['longtask']});});
   await page.setInputFiles('#hifi-input-pcf',{name:'speed.dxf',mimeType:'application/dxf',buffer});
   await page.waitForFunction(n=>(window.__cadCoordinator.session.document?.entities.length||0)>=n,least,{timeout:60000});await page.waitForTimeout(2500);
   await page.evaluate(()=>{window.__stored=[];window.__cadCoordinator.session.subscribe(e=>{if(e.reason==='recovery-status')window.__stored.push([e.status,e.revision,performance.now()]);});});

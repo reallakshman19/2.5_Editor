@@ -9,7 +9,7 @@ import {mixedWorkload} from '../../performance/native-mixed-workload.mjs';
 const entry=new URL('./real-worker-entry.mjs',import.meta.url);
 const normal=()=>new Worker(entry,{workerData:'document'});
 const suspended=()=>new Worker(entry,{workerData:{pauseBeforeHost:new SharedArrayBuffer(4)}});
-const make=(factory=normal,ms=1000)=>{const settings=createRuntimeSettings();settings.update({nativeCadOpenStallMs:ms});const s=new CadDocumentSession({transactionWorkerFactory:factory,runtimeSettings:settings});s.loadDxf(mixedWorkload(30),'same.dxf');return {s,settings};};
+const make=(factory=normal,ms=1000)=>{const settings=createRuntimeSettings();settings.update({nativeCadOpenStallMs:ms,nativeCadLocalEditObjects:0});const s=new CadDocumentSession({transactionWorkerFactory:factory,runtimeSettings:settings});s.loadDxf(mixedWorkload(30),'same.dxf');return {s,settings};};
 const bytes=s=>W.writeBytes(s.document),move=(s,x)=>new MoveEntitiesCommand([s.document.entities.find(e=>e.type==='LINE').id],x,0,0);
 const idle=s=>{assert.equal(s.getTransactionStatus().pending,0);assert.equal(s.getTransactionStatus().phase,'idle');};
 const waitOpen=async s=>{for(let i=0;i<2000;i++){if(s.getTransactionStatus().pendingRequests.includes('OPEN_REQUEST'))return;await new Promise(r=>setTimeout(r,1));}throw Error('Actual OPEN_REQUEST not observed');};

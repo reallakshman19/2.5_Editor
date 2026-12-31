@@ -3,6 +3,7 @@ import {captureNativeCheckpoint,restoreNativeCheckpointSteps} from './native-aut
 import {drainCadSteps} from '../../core/cad-work-slices.js';
 import {DxfSpatialIndex} from '../../formats/dxf/spatial/dxf-spatial-index.js';
 import {IncrementalUpdater} from '../../core/commands/cad/incremental-updater.js';
+import {resourcesAreLocal} from '../../core/commands/cad/structural-projection.js';
 import {isModelDimensionGrip,isModelLineGrip} from '../../core/grips/grip-edit-command.js';
 import {captureLineGripCheckpoint} from './line-grip-checkpoint.js';
 import {captureDimensionGripCheckpoint} from './dimension-grip-checkpoint.js';
@@ -179,11 +180,12 @@ export class DocumentAuthority {
     this._lastChange={fromRevision:from,toRevision:this.sourceRevision,affectedIds:[...ids],full:!ids.length||resources.length>0};
     const render=this._renderCache,spatial=this._spatialCache;
     try{
-      if(this._lastChange.full||render&&render.revision!==from||spatial&&spatial.revision!==from){this._renderCache=null;this._spatialCache=null;return;}
+      // A child of a block definition shows in every place of the block, so its change is no local one.
+      const local=ids.length>0&&!ids.some(id=>this.document.entityIndex.get(id)?.definitionId)&&resourcesAreLocal(resources,render?.model,this.document);
+      if(!local||render&&render.revision!==from||spatial&&spatial.revision!==from){this._renderCache=null;this._spatialCache=null;return;}
       if(render||spatial){
         const report=IncrementalUpdater.reconcile(changeSet,render?.model||null,spatial?.index||null,this.document);
         this._lastChange.patchable=Boolean(render&&render.canonical!==false&&report.stableSlots);
-        if(render&&!report.stableSlots)render.canonical=false;
         if(render){render.revision=this.sourceRevision;render.model.sourceDocument.revision=this.sourceRevision;render.model.sourceDocument.entityCount=this.document.entities.length;}
         if(spatial)spatial.revision=this.sourceRevision;
       }
