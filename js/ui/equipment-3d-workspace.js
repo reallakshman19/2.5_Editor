@@ -1,3 +1,4 @@
+import {appendProcessPalette} from './process-palette.js';
 import {ownWorkspaceDialog} from './workspace-overlay-lifecycle.js';
 import {appendEquipmentShellAuthoring,appendNozzleAuthoring} from './designer-nozzle-authoring.js';
 import {appendEquipmentEditor} from './designer-equipment-editor.js';
@@ -26,7 +27,7 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
   const notify=(text,kind='active')=>{if(!current())return;message.textContent=text;status?.(text,kind);};
   const selectedRecord=()=>records().find(c=>c.id===selected);
   const choose=id=>{selected=id;select?.(id);};
-  const tabs=[['shell','Create shell'],['nozzle','Create nozzle'],['edit','Edit equipment']].map(([key,label])=>{const b=button(label,()=>{mode=key;render();});nav.append(b);return [key,b];});
+  const tabs=[['shell','Create shell'],['nozzle','Create nozzle'],['edit','Edit equipment'],['process','Process palette']].map(([key,label])=>{const b=button(label,()=>{mode=key;render();});nav.append(b);return [key,b];});
   function refreshList(){
    const items=records();if(!items.some(c=>c.id===selected))selected='';
    list.replaceChildren();const none=el('option','Choose equipment');none.value='';list.append(none);
@@ -38,6 +39,7 @@ export function attachEquipmentWorkspace(trigger,engine,{activate,isCurrent,getS
    body.replaceChildren();renderedModel=engine.getState().model;const formGeneration=++generation,formCurrent=()=>current()&&formGeneration===generation;
    const created=c=>{if(!current())return;choose(c.id);fit?.();mode=c.type==='EQUIPMENT-SHELL'?'nozzle':'edit';render();notify(c.label+' created. '+(c.type==='EQUIPMENT-SHELL'?'Add a nozzle or edit the shell.':'Review the physical opening and dimensions.'));};
    const callbacks={isCurrent:formCurrent,onCreated:created,onError:m=>{if(formCurrent())notify(m,'error');}};
+   if(mode==='process'){appendProcessPalette(body,engine,{isCurrent:formCurrent,notify,fit});return;}
    if(mode==='shell'){appendEquipmentShellAuthoring(body,engine,callbacks).open=true;return;}
    if(mode==='nozzle'){const c=selectedRecord(),shellId=c?.type==='EQUIPMENT-SHELL'?c.id:c?.metadata?.shellJoint?.shellId;appendNozzleAuthoring(body,engine,{...callbacks,preferredShellId:shellId,allowShellCoordinates:true}).open=true;return;}
    const c=selectedRecord();if(!c){body.append(el('p','Choose an existing shell or nozzle above, or create one.'));return;}
