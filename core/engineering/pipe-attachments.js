@@ -240,6 +240,9 @@ export function resolvePipeAttachment(route,record,lookup=createAttachmentLookup
       const warning=[record.warning,Math.abs(actual-nominal)>1e-4?'Fitting port separation differs from nominal length':null].filter(Boolean).join('; ')||undefined;
       return {origin,ep1:xyz(a),ep2:xyz(b),cp:record.type==='TEE'?origin:null,bp:branch?xyz(branch):null,warning};
     }
+    // An outlet without a drawn saddle, as a PCF gives it: from the axis of its pipe to its open end.
+    const host=b&&record.type==='OLET'&&record.anchor&&segmentFrame(route,record.anchor.segmentId,lookup);
+    if(host){const root=add(host.a,host.axis,record.anchor.fraction*host.length);return {origin:root,ep1:root,ep2:xyz(b),axis:unit(sub(b,root)),warning:record.warning};}
     return {origin:record.lastPoint,warning:'Fitting port reference missing'};
   }
   if(record.anchor){

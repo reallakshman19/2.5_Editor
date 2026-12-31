@@ -1,5 +1,6 @@
 // ISOGEN identity for components authored in the editor. A symbol key is only assigned when the
 // component type and its end connection are both known; imported components keep their own keys.
+import {catalogueRecordOf} from '../../core/engineering/quantity-input-evidence.js';
 const END={BW:'BW',BUTTWELD:'BW',SW:'SW',SOCKET_WELD:'SW',THREADED:'SC',SC:'SC',THD:'SC',FLANGED:'FL',FLANGE:'FL',FL:'FL'};
 const VALVES=[[/BUTTERFLY/,'VY'],[/CHECK/,'CK'],[/GATE/,'VT'],[/GLOBE/,'VG'],[/BALL/,'VB']];
 const FLANGES={WN:'FLWN',SO:'FLSO',SW:'FLSW',BLIND:'FLBL'};
@@ -45,7 +46,7 @@ export function authoredPcfIdentity(component,type,points){
   const flat=flatDirection(attrs,type,points,axis);
   if(flat)out.attributes['FLAT-DIRECTION']=flat;else if(type.startsWith('REDUCER'))out.warnings.push(component.id+': eccentric reducer flat side is not along a model axis; FLAT-DIRECTION omitted');
  }
- const code=String(attrs['ITEM-CODE']||attrs['CATALOGUE-RECORD-ID']||'').trim().replace(/\s+/g,'_');
+ const code=String(attrs['ITEM-CODE']||catalogueRecordOf(attrs)).trim().replace(/\s+/g,'_');
  if(code){
   if(!attrs['ITEM-CODE'])out.attributes['ITEM-CODE']=code;
   out.item=[code,String(attrs['ITEM-DESCRIPTION']||describe(type,attrs))];

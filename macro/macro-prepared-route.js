@@ -4,8 +4,15 @@ export const ASYNC_ROUTE_CONTEXT=Symbol('async-route-context');
 // Same handler/parser and result formatter for both APIs. Only the mutation
 // dispatch differs. A rejected worker operation never produces a success report.
 export function afterRouteOperation(result,finish){return result&&typeof result.then==='function'?result.then(value=>{if(value===null)throw Error('Engineering command cancelled');return finish(value);}):finish(result);}
+/** A pipe that starts or stops on another one is drawn and joined in one step; the part that finds the ends is loaded when it is needed. */
+function joiningEngine(engine,ctx,points){
+ ctx.pipeJoin='';const touches=p=>engine.getRoutes().some(r=>r.nodes.some(n=>Math.hypot(n.x-p.x,n.y-p.y,n.z-p.z)<=.01));
+ if(!engine.previewPipeSnapConnection||!touches(points[0])&&!touches(points.at(-1)))return engine;
+ return {executePrepared:async([command])=>{const {joined,refused}=await (await import('../js/edit/index.js')).drawJoined(engine,command);ctx.pipeJoin=joined.length?', joined to '+joined.join(' and '):refused?', not joined: '+refused:'';return true;}};
+}
 export function createMacroPolyline(engine,ctx,points,spec,meta){
  if(!ctx[ASYNC_ROUTE_CONTEXT]||!engine.executePrepared)return engine.createPolyline(points,spec,meta);
+ engine=joiningEngine(engine,ctx,points);
  const routeId=meta.routeId||uid('route');
  return engine.executePrepared([createCommand(CommandTypes.ROUTE_POLYLINE_CREATE,{routeId,points,spec},meta)]).then(route=>{
   if(!route)throw Error('Route creation cancelled');return routeId;

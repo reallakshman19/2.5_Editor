@@ -31,8 +31,8 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
     const {summary, progress, revision, phase} = scan;
     const v = view;
     v.summary.textContent = summary
-      ? summary.networkCount + ' connected groups · ' + summary.pipeCount + ' pipe segments · ' + summary.missingOD + ' missing OD · Revision ' + revision + ' · worker'
-      : 'Reading engineering revision ' + revision + '…';
+      ? summary.networkCount + ' connected groups · ' + summary.pipeCount + ' pipe segments · ' + summary.missingOD + ' missing OD · Revision ' + revision
+      : 'Reading the model, revision ' + revision + '…';
     v.progress.max = Math.max(summary?.pipeCount || 0, 1);
     v.progress.value = progress?.coveredPipes || 0;
     v.progress.hidden = !progress;
@@ -47,6 +47,7 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
       stale:'Earlier revision · recheck the current model',
       error:'Clearance scan could not finish',
     };
+    v.result.textContent = !progress || phase === 'stale' ? '' : progress.words + (progress.complete ? '' : ' so far');
     const status = [words[phase], coverage, scan.error].filter(Boolean).join(' · ');
     if (status !== v.status.textContent) v.status.textContent = status;
     v.status.dataset.phase = phase;
@@ -54,15 +55,15 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
     if (summary?.missingOD) exclusions.push(summary.missingOD + ' pipes lack envelope dimensions');
     if (summary?.excludedPipes) exclusions.push(summary.excludedPipes + ' invalid pipe spans excluded');
     if (summary?.legacyInlineCount) exclusions.push(summary.legacyInlineCount + ' inline objects outside the pipe envelope screen');
-    if (summary&&Object.keys(summary.counts).some(code=>/^PIPE_(SIZE|OD|WALL|SCHEDULE|CLASS|MATERIAL)_/.test(code))) exclusions.push('Input gaps counted here; occurrence MTO lists affected items and quantity basis.');
+    if (summary?.lacks) exclusions.push(summary.lacks + '. The full data file of the material list names them');
     v.exclusions.textContent = exclusions.join(' · ');
     v.pause.hidden = !['preparing','running'].includes(phase);
     v.resume.hidden = phase !== 'paused';
     v.cancel.hidden = !['preparing','running','pausing','paused'].includes(phase);
     v.recheck.hidden = !['stale','cancelled','error'].includes(phase);
     v.overlapCount.textContent = progress && phase !== 'stale' && phase !== 'cancelled'
-      ? 'PIPE_OVERLAP: ' + progress.overlapCount : '';
-    v.counts.textContent = summary ? Object.entries(summary.counts).map(([code, n]) => code + ': ' + n).join(' · ') : '';
+      ? 'Pipes that run into each other: ' + progress.overlapCount : '';
+    v.openCount.textContent = summary ? 'Open ends: ' + (summary.counts.OPEN_END || 0) : '';
     // Revision changes and cancellation withdraw the old actionable rows.
     const reportAvailable = Boolean(summary) && !['stale','cancelled','error'].includes(phase);
     v.findings.hidden = v.topology.hidden = !reportAvailable;
@@ -160,22 +161,25 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
       if (first) rows.replaceChildren();
       for (const finding of page.rows) {
         const row = el('tr');
-        for (const key of ['code','routeId','entityId','detail']) row.append(el('td', String(finding[key] ?? '')));
-        if (finding.code === 'OPEN_END') row.lastChild.append(endFittingControl(engine, finding));
-        if (clearance && onFocusClearance && finding.otherRouteId) {
-          row.lastChild.append(buttonFor('Zoom to pair', () => {
+        const what = el('td'), advice = el('td', finding.advice || '');
+        what.append(el('strong', finding.title || ''));
+        if (finding.said) what.append(el('br'), finding.said);
+        row.dataset.finding = finding.code;
+        row.append(what, el('td', finding.line), el('td', finding.place), advice);
+        if (finding.code === 'OPEN_END') advice.append(el('br'), endFittingControl(engine, finding));
+        if (onFocusClearance && finding.partIds?.length) {
+          const show = el('td');
+          show.append(buttonFor('Show', () => {
             if (!basisCurrent(session)) return;
-            const ids = [
-              'route:' + finding.routeId + ':seg:' + finding.entityId,
-              'route:' + finding.otherRouteId + ':seg:' + finding.otherEntityId,
-            ];
-            if (onFocusClearance(ids)) retireDialog();
+            if (onFocusClearance(finding.partIds)) retireDialog();
+            else v.status.textContent = 'This part is not shown in the view that is open';
           }));
-        }
+          row.append(show);
+        } else row.append(el('td'));
         rows.append(row);
       }
       more.hidden = offset + page.rows.length >= page.listed;
-      (clearance ? v.clearanceOmitted : v.topologyOmitted).textContent = page.omitted ? page.omitted + ' additional findings omitted from the display' : '';
+      (clearance ? v.clearanceOmitted : v.topologyOmitted).textContent = page.omitted ? page.omitted + ' more are not listed. Correct these first, then check again' : '';
     } catch (error) {
       if (current(session) && v === view && basisCurrent(session) && session.phase !== 'cancelled') v.status.textContent = error.message;
     }
@@ -183,7 +187,7 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
 
   function reportTable(kind, title, parent) {
     const table = el('table'), head = el('thead'), names = el('tr'), rows = el('tbody');
-    for (const label of ['Finding','Route','Entity','Detail']) names.append(el('th', label));
+    for (const label of ['What','Line','Where','What you can do','']) names.append(el('th', label));
     head.append(names);
     table.append(head, rows);
     const more = buttonFor('Show next 100', () => void showPage(scan, kind)), omitted = el('p');
@@ -209,7 +213,8 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
     retireDialog();
     const d = dialog = el('dialog');
     d.className = 'engineering-dialog engineering-dialog--wide engineering-dialog--diagnostics';
-    const title = el('h3', 'Engineering connectivity and pipe clearance');
+    const title = el('h3', 'Check of lines and clearances'), result = el('p');
+    result.className = 'engineering-check-result';
     const content = el('div'), actions = el('footer'), summary = el('p'), status = el('p'), progress = el('progress');
     content.className = 'engineering-diagnostics-content';
     actions.className = 'engineering-dialog-actions';
@@ -217,20 +222,20 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
     status.setAttribute('role','status');
     status.setAttribute('aria-label','Clearance scan status');
     progress.setAttribute('aria-label','Pipe coverage');
-    const exclusions = el('p'), overlapCount = el('p'), counts = el('p');
-    const clearance = el('section'), topology = el('details'), topologyHead = el('summary','Connectivity findings');
-    clearance.append(el('h4','Clearance findings'), overlapCount);
+    const exclusions = el('p'), overlapCount = el('p'), openCount = el('p');
+    const clearance = el('section'), topology = el('details'), topologyHead = el('summary','Lines and joints');
+    clearance.append(el('h4','Pipes that touch or cross'), overlapCount);
     topology.open = true;
-    topology.append(topologyHead);
+    topology.append(topologyHead, openCount);
     const clearanceTable = reportTable('clearance','Pipe clearance findings',clearance);
     const topologyTable = reportTable('topology','Engineering connectivity findings',topology);
     topology.addEventListener('toggle', () => { if (topology.open) void showPage(scan,'topology',true); });
     const pause = buttonFor('Pause scan', pauseScan), resume = buttonFor('Resume scan', resumeScan);
     const cancel = buttonFor('Cancel scan', cancelScan), recheck = buttonFor('Recheck current model', newScan);
-    view = {summary, status, progress, exclusions, overlapCount, counts, pause, resume, cancel, recheck,
+    view = {summary, result, status, progress, exclusions, overlapCount, openCount, pause, resume, cancel, recheck,
       findings:clearance, topology, clearanceRows:clearanceTable.rows, moreClearance:clearanceTable.more,
       clearanceOmitted:clearanceTable.omitted, topologyRows:topologyTable.rows, moreTopology:topologyTable.more, topologyOmitted:topologyTable.omitted};
-    content.append(summary, status, progress, exclusions, counts, el('p','Pipe envelope screening and solid contact are separate checks. Open ends can be intentional.'), clearance, topology);
+    content.append(result, summary, status, progress, exclusions, topology, clearance, el('p','This looks at the lines and the outsides of the pipes. Fittings, supports and equipment have their own check of solids below.'));
     actions.append(pause, resume, cancel, recheck, buttonFor('Close',retireDialog));
     d.append(title, content, actions);
     document.body.append(d);

@@ -359,7 +359,7 @@ test('viewer command surface commits through live authority and retains undo sem
   const id=await api.startRouteAt({x:0,y:0,z:0},{size:'150'});assert.ok(id);
   await api.addRouteToPoint(id,{x:1000,y:0,z:0});assert.equal(e.getActiveRoute().nodes.length,2);
   assert.equal(e.getLastProfile().authority,'worker');
-  await api.riseRoute(250,id);await api.dropRoute(50,id);assert.equal(e.getActiveRoute().nodes.at(-1).z,200);
+  await api.riseRoute(250,id);await assert.rejects(async()=>api.dropRoute(50,id),/straight back on itself/);await api.riseRoute(50,id);assert.equal(e.getActiveRoute().nodes.at(-1).z,300);
   assert.equal(await e.undoAsync(),true);assert.equal(e.getActiveRoute().nodes.at(-1).z,250);
   const n=e.getActiveRoute().nodes.at(-1);
   await api.executeEditorCommand({type:'ROUTE_NODE_MOVE',payload:{nodeId:n.id,dz:50}});assert.equal(e.getActiveRoute().nodes.at(-1).z,300);

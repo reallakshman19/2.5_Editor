@@ -1,4 +1,5 @@
 import {OccurrenceCsvCache} from './inventory-csv-cache.js';
+import {buyingList} from '../../core/engineering/buying-list.js';
 import {EngineeringInventory} from '../../core/engineering/inventory.js';
 const inventory=new EngineeringInventory(),csvCache=new OccurrenceCsvCache();
 let revision=0,tail=Promise.resolve();
@@ -13,7 +14,7 @@ self.onmessage=({data:m})=>{
    if(m.inline!==undefined)inventory.updateInline(m.inline);
    if(m.routeOrder)inventory.setRouteOrder(m.routeOrder);
    revision=m.revision;const sources=[...inventory.occurrenceSources()],limit=m.cacheLimitBytes??0;csvCache.configure(sources,limit);
-   const result=m.occurrenceCsv?await csvCache.encode(sources,{chunkRows:m.chunkRows,limit,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):inventory.result({includeOccurrences:m.includeOccurrences===true});
+   const result=m.occurrenceCsv?await csvCache.encode(sources,{chunkRows:m.chunkRows,limit,yieldControl:()=>new Promise(r=>setTimeout(r,0))}):inventory.result({includeOccurrences:m.includeOccurrences===true,buying:m.buying===true?buyingList:null});
    self.postMessage({id:m.id,revision,result},result.csvChunks||[]);
   }catch(e){self.postMessage({id:m.id,error:String(e.message||e)});}
  };

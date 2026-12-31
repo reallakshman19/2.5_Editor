@@ -1,6 +1,7 @@
 import {QUANTITY_FIELDS} from '../../core/engineering/engineering-quantities.js';
 import {SUPPORT_COLUMNS,supportCell} from '../../core/engineering/support-schedule.js';
 import {MTO_COLUMNS,OCCURRENCE_COLUMNS} from './export-mto-csv.js';
+import {buyingSheet,BUYING_NOTES} from './export-buying-list.js';
 import {STEEL_BASIS,TRAY_BASIS,steelSheets} from './export-steel-mto.js';
 export const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const BASIS=[
@@ -17,11 +18,11 @@ function sheet(name,columns,rows){
 }
 /** The sheets of the workbook. `writeXlsx` of xlsx-writer.js makes the file; the page loads that when it is asked for one. */
 export function inventorySheets(result){
- const sheets=[sheet('MTO',MTO_COLUMNS,result.physicalRows||result.rows||[])];
+ const sheets=[...(result.buying?[buyingSheet(result.buying)]:[]),sheet('MTO',MTO_COLUMNS,result.physicalRows||result.rows||[])];
  if(result.supports?.length)sheets.push({name:'Supports',columns:SUPPORT_COLUMNS.map(([,l])=>l),rows:result.supports.map(r=>SUPPORT_COLUMNS.map(([k])=>supportCell(r,k)))});
  if(result.steel)sheets.push(...steelSheets(result.steel));
  if(result.trays)sheets.push(...steelSheets(result.trays,['Cable tray','Cable tray pieces']));
  if(result.occurrenceRows)sheets.push(sheet('Occurrences',OCCURRENCE_COLUMNS,result.occurrenceRows));
- sheets.push({name:'Basis',columns:['Topic','Note'],rows:[...BASIS,...(result.steel?[['Steel',STEEL_BASIS]]:[]),...(result.trays?[['Cable tray',TRAY_BASIS]]:[])]});
+ sheets.push({name:'Basis',columns:['Topic','Note'],rows:[...(result.buying?BUYING_NOTES:[]),...BASIS,...(result.steel?[['Steel',STEEL_BASIS]]:[]),...(result.trays?[['Cable tray',TRAY_BASIS]]:[])]});
  return sheets;
 }
