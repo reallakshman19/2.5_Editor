@@ -33,3 +33,12 @@ test('apply rotation and translation once and preserve reflected front faces',()
   assert.throws(()=>buildPart({...triangle,matrix,indices:[0,1,3]}),/indices/);
   assert.throws(()=>publishAssembly({excluded:[{id:'A',reason:'missing'}]}),/missing/);
 });
+
+import {valveFixture} from './paired-geometry.mjs';
+test('geometry publication is deterministic and carries an independent stem',()=>{
+  const xml=valveFixture();
+  assert.equal(xml,valveFixture());
+  assert.match(xml,/Water &amp; valve/);
+  assert.match(xml,/prismatic/);
+  assert.match(xml,/uxml-geometry-v1/);
+});

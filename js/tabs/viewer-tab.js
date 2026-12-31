@@ -216,7 +216,32 @@ function ensureCadWorkspace() {
   return false;
 }
 const runUxmlExport = async (format) => (await import('../popups/index.js')).exportEditorUxml(format, { cad: _cad, routeEngine: _routeEngine, engineeringWorkspace: _engineeringWorkspace, cegGraph: _cegGraph, components: _components, sceneComponents: getSceneComponents(), bridge: { exportModelToUXML, prepareModelUXML, cegToUxmlXml }, status: setViewerStatus });
-function buildViewerUiBindingsConfig() {
+async function exportSimulationGeometry(settings) {
+  try {
+    const project=window.prompt('Stable simulation project ID');
+    if (!project?.trim()) return;
+    const revision=_routeEngine.getModelRevision();
+    const isCurrent=()=>revision===_routeEngine?.getModelRevision();
+    const root=_sceneRenderer?._glbReference?.root;
+    if (root?.userData?.awaitingFile) throw Error('Relink the GLB before exporting');
+    const snapshot=await captureSolidContactSnapshot(getSceneComponents(),getDomain(),root,{
+      isCurrent,geometryClient:_engineeringGeometry,policy:settings.get(),
+      engineeringModel:_routeEngine.getState().model,asShown:true
+    });
+    const {writeGeometry}=await import('../../formats/uxml/simulation-geometry.js');
+    const {chooseStroke}=await import('../ui/simulation-export.js');
+    if (!await chooseStroke(snapshot)) return;
+    if (!isCurrent()) throw Error('Model changed during export. Retry.');
+    const xml=writeGeometry(snapshot,project.trim(),revision);
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));
+    link.download='Geometry.uxml';
+    try { link.click(); } finally { setTimeout(()=>URL.revokeObjectURL(link.href),30000); }
+    setViewerStatus('Exported Geometry.uxml','active');
+  } catch (error) { setViewerStatus(error.message,'error'); }
+}
+
+function buildViewerUiBindingsConfig(settings) {
   return {
     store: _viewerUiStore,
     onNewDxf: () => _workModes.newDrawing(), onOpenFile: (file,handle) => _workModes.openFile(file,handle), onOpen: () => _workModes.open(),
@@ -267,6 +292,7 @@ function buildViewerUiBindingsConfig() {
         }catch(e){setViewerStatus(e.message,'error');}
       }
     },
+    onExportGeometry: () => exportSimulationGeometry(settings),
     onExportUxml: () => runUxmlExport('uxml'),
     onExportUxmlGz: () => runUxmlExport('uxmlgz'),
     onExportUxmlZ: () => runUxmlExport('uxmlz'),
@@ -576,7 +602,7 @@ export function initViewerTab() {
     appLogger.warn('VIEWER_TAB_MACRO_INIT_WARN', { message: String(err?.message || err) });
   }
   try {
-    _viewerUiBindings = initViewerUiBindings(buildViewerUiBindingsConfig());
+    _viewerUiBindings = initViewerUiBindings(buildViewerUiBindingsConfig(runtimeSettings));
   } catch (err) {
     appLogger.warn('VIEWER_TAB_UI_BINDINGS_INIT_WARN', { message: String(err?.message || err) });
   }
