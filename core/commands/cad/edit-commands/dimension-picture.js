@@ -2,6 +2,7 @@ import { DxfBlock } from '../../../../formats/dxf/model/dxf-block.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
 import { attachBlockDefinition, detachBlockDefinition } from './generated-entity.js';
 import { hasFixedDimensionText, linearDimensionEdit } from '../../../../geometry/cad/linear-dimension.js';
+import { drawnTextHeight } from '../../../../geometry/cad/dimension-size.js';
 import { adoptOwnDimension, dimensionStyleFields, measuredText } from '../../../../geometry/cad/dimension-measure.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -20,12 +21,15 @@ function rebuildPicture(document, dimension, edit, template) {
   const label = template?.entities.find(isLabel);
   const line = template?.entities.find(e => e.type === 'LINE');
   const text = pictureText(edit, fields);
+  // Its first picture gets the size that it was drawn with so far.
+  if (!template) { const text = Number(fields.get(140)) || 2.5; fields.set(140, text); fields.set(40, drawnTextHeight(dimension, document) / text); }
   const scale = Number(fields.get(40)) || 1;
   const height = label?.attributes.height || (Number(fields.get(140)) || Math.max(before.length * 0.12, 0.001)) * scale;
   const moveAlong = (p, x, y) => ({ x: p.x + next.ux * x + next.normal.x * y,
     y: p.y + next.uy * x + next.normal.y * y, z: next.z });
   const oldText = dimension.geometry.defPoints.p11;
-  const textPoint = points.p11 || moveAlong(next.middle, 0, height * 0.75);
+  const above = !template && oldText && distance(oldText, before.middle) < 1e-6;
+  const textPoint = points.p11 && !above ? points.p11 : moveAlong(next.middle, 0, height * 0.75 * (above ? Math.sign(next.signedLength) : 1));
   const flip = Math.sign(before.signedLength) !== Math.sign(next.signedLength);
   const rotationDelta = Math.atan2(next.uy, next.ux) - Math.atan2(before.uy, before.ux);
   const output = [];

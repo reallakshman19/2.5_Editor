@@ -489,7 +489,7 @@ export function buildCadToolViewSpec(snap = {}) {
       info = ['Layer', layer, 'Hint', 'Click closed Polyline / Circle'];
     } else {
       rows = [[
-        { id: 'textHeight', label: 'Text H', type: 'number', val: String(inputs.textHeight ?? 220), min: 10, flex: 1 },
+        { id: 'textHeight', label: 'Text H', type: 'number', val: String(inputs.textHeight ?? ''), min: 0, flex: 1 },
         { id: 'unitSuffix', label: 'Unit', type: 'select', opts: ['doc', 'mm', 'm', 'in', 'none'], val: inputs.unitSuffix || 'doc', flex: 1 },
       ]];
       info = ['Step', stepBadge || '1/3', 'Hint', snap.prompt || 'Pick points on canvas'];

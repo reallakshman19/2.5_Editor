@@ -8,6 +8,7 @@ import {ArrayEntitiesCommand,ChamferCommand,ExtendEntitiesCommand,FilletCommand,
 import {edgeCandidateIds} from '../core/geometry/cad-edge-candidates.js';
 import {followingText} from '../geometry/cad/dimension-measure.js';
 import {formatDimensionLength} from '../core/geometry/cad-unit-format.js';
+import {newTextHeight} from '../geometry/cad/dimension-size.js';
 import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../geometry/cad/dimension-layout.js';
 import {runDraftingAidCommand} from '../js/ui/cad/cad-drafting-aid-commands.js';
 import {collectSimilarEntities} from '../js/ui/cad/cad-selection-helpers.js';
@@ -84,7 +85,8 @@ export function executeEditMacroCommand(cmdName,ctx,{target,values,opts,layerId,
    :{mode:'RECT',rows:Number(rest[1]??1),cols:Number(rest[2]??2),rowSpacing:Number(rest[3]??500),colSpacing:Number(rest[4]??500)};
   return run(new ArrayEntitiesCommand(ids,shape),`ARRAY (${mode}) created copies`);
  }
- const style=()=>coordinator?.annotateController?._dimensionStyle?.()||{format:value=>formatDimensionLength(value,doc,'doc'),follow:followingText(doc)};
+ const typed=Number(opts?.H??opts?.HEIGHT),style=()=>{const s=drawingStyle();return typed>0?{...s,textHeight:typed}:s;};
+ const drawingStyle=()=>coordinator?.annotateController?._dimensionStyle?.()||{textHeight:points=>newTextHeight(doc,session.renderModel?.bounds,points),format:value=>formatDimensionLength(value,doc,'doc'),follow:followingText(doc)};
  if(cmdName==='DIM_LINEAR'||cmdName==='DIM_ALIGNED'){
   if(values.length<3)throw new Error(`${cmdName} requires 3 points: p1 p2 placement`);
   const p1=parseCadPoint(values[0],ctx.lastPoint||ORIGIN),p2=parseCadPoint(values[1],p1),p3=parseCadPoint(values[2],p2);

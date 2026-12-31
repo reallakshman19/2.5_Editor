@@ -1,5 +1,6 @@
 import { linearDimension } from '../../../geometry/cad/linear-dimension.js';
 import { dimensionLabel } from '../../../geometry/cad/dimension-measure.js';
+import { statedTextHeight } from '../../../geometry/cad/dimension-size.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology,triangulateMeshFace} from '../../../geometry/cad/native-mesh.js';
@@ -250,6 +251,7 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
               style,
               text: dimensionLabel(entity, document),
               dimType: entity.attributes?.dimType || 0,
+              textHeight: transform ? null : statedTextHeight(entity, document),
               ends: frame ? [frame.start, frame.end].map(p => transform ? transformPoint(p, transform, basePoint) : p) : null,
               defPoints: { p10, p11, p13, p14 },
               points: dimPoints,

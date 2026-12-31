@@ -10,6 +10,11 @@ const extendBeyond = (origin, target, over) => {
   return d < 1e-6 ? { ...target } : { x: target.x + (dx / d) * over, y: target.y + (dy / d) * over, z: target.z ?? 0 };
 };
 
+/** The length of a tick for a text height of 1. */
+export const TICK = 0.68;
+/** The height is given, or found from the points that the dimension spans. */
+const heightOf = (height, points) => typeof height === 'function' ? height(points) : height;
+
 export function linearDimensionLayout(mode, p1, p2, p3, { textHeight = 220, format }) {
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
@@ -46,10 +51,8 @@ export function linearDimensionLayout(mode, p1, p2, p3, { textHeight = 220, form
     if (rotDeg > 90 || rotDeg <= -90) rotDeg = ((rotDeg + 180) % 360 + 360) % 360;
   }
 
-  const span = Math.max(value, 100);
-  const over = Math.max(80, Math.min(span * 0.05, 160));
-  const tick = Math.max(70, Math.min(span * 0.04, 150));
-  const h = Math.max(120, Math.min(span * 0.075, textHeight));
+  // Lines and ticks keep their proportion to the text.
+  const h = heightOf(textHeight, [p1, p2, p3]), over = h * 0.73, tick = h * TICK;
 
   const extEnd1 = extendBeyond(p1, ext1, over);
   const extEnd2 = extendBeyond(p2, ext2, over);
@@ -78,7 +81,7 @@ export function radiusDimensionLayout(curve, p3, { textHeight = 220, format }) {
   const pEdge = { x: c.x + r * ux, y: c.y + r * uy, z: c.z ?? 0 };
   const outLen = Math.max(r * 1.45, d);
   const pOut = { x: c.x + outLen * ux, y: c.y + outLen * uy, z: c.z ?? 0 };
-  const h = Math.max(120, Math.min(r * 0.25, textHeight));
+  const h = heightOf(textHeight, [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }, pOut]);
   return { center: c, r, pEdge, pOut, h, text: `R${format(r)}` };
 }
 
@@ -87,5 +90,5 @@ const dimension = (layerId, geometry, attributes) => new DxfEntity({ type: 'DIME
 const following = (shown, { text = '<>', factor = 1, fixed = false } = {}) => (fixed ? { text: shown } : { text, ...(factor !== 1 ? { linearFactor: factor } : {}) });
 export const linearDimensionEntity = (mode, p1, p2, g, layerId, follow) => dimension(layerId, {
   defPoints: { p10: g.ext2, p11: g.midDim, p13: p1, p14: p2 }, actualMeasurement: g.value, ...(mode === 'DIM_LINEAR' ? { rotation: g.rotDeg } : {}),
-}, { dimType: mode === 'DIM_ALIGNED' ? 1 : 0, ...following(g.text, follow) });
-export const radiusDimensionEntity = (g, layerId, follow) => dimension(layerId, { defPoints: { p10: g.center, p11: g.pOut, p13: g.pEdge, p14: g.pOut }, actualMeasurement: g.r }, { dimType: 4, ...following(g.text, follow) });
+}, { dimType: mode === 'DIM_ALIGNED' ? 1 : 0, textHeight: g.h, ...following(g.text, follow) });
+export const radiusDimensionEntity = (g, layerId, follow) => dimension(layerId, { defPoints: { p10: g.center, p11: g.pOut, p13: g.pEdge, p14: g.pOut }, actualMeasurement: g.r }, { dimType: 4, textHeight: g.h, ...following(g.text, follow) });

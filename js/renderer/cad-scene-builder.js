@@ -10,6 +10,8 @@ import {drainCadSteps} from '../../core/cad-work-slices.js';
 import { buildCadPlanarText } from './cad-text-builder.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
 import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
+import { earlierHeight } from '../../geometry/cad/dimension-size.js';
+import { TICK } from '../../geometry/cad/dimension-layout.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
 
@@ -164,11 +166,11 @@ function createPrimitiveObject(prim, THREE, options = {}) {
         const ddx = ext2.x - ext1.x, ddy = ext2.y - ext1.y;
         span = Math.hypot(ddx, ddy) || 500;
         const ux = ddx / span, uy = ddy / span, nx = -uy, ny = ux;
-        const tk = Math.max(70, Math.min(span * 0.04, 150));
+        const tk = prim.textHeight > 0 ? prim.textHeight * TICK : Math.max(70, Math.min(span * 0.04, 150));
         segPts.push(dp.p13, ext1, dp.p14, ext2, ext1, ext2);
         segPts.push({ x: ext1.x - (ux + nx) * tk * 0.5, y: ext1.y - (uy + ny) * tk * 0.5, z }, { x: ext1.x + (ux + nx) * tk * 0.5, y: ext1.y + (uy + ny) * tk * 0.5, z });
         segPts.push({ x: ext2.x - (ux + nx) * tk * 0.5, y: ext2.y - (uy + ny) * tk * 0.5, z }, { x: ext2.x + (ux + nx) * tk * 0.5, y: ext2.y + (uy + ny) * tk * 0.5, z });
-        const h = Math.max(120, Math.min(span * 0.075, 220));
+        const h = prim.textHeight > 0 ? prim.textHeight : earlierHeight(span);
         labelPos = { x: (ext1.x + ext2.x) / 2 + nx * h * 0.75, y: (ext1.y + ext2.y) / 2 + ny * h * 0.75, z };
         rotDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
         if (rotDeg > 90 || rotDeg <= -90) rotDeg = ((rotDeg + 180) % 360 + 360) % 360;
@@ -178,7 +180,7 @@ function createPrimitiveObject(prim, THREE, options = {}) {
         grp.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color })));
       }
       if (prim.text && labelPos) {
-        const h = Math.max(120, Math.min(span * 0.075, 220));
+        const h = prim.textHeight > 0 ? prim.textHeight : earlierHeight(span);
         const txt = createTextObject({ text: prim.text, position: labelPos, height: h, rotation: rotDeg, style: prim.style }, THREE, options);
         if (txt) {
           txt.userData = { ...(txt.userData || {}), isCadLabel: true };
