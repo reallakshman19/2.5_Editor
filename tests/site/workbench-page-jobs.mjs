@@ -22,6 +22,11 @@ export const PAGE_JOBS=[
   // The view glides on for some 60 frames after a drag, and a frame takes long here: it has to stand still over frames, not over time.
   await page.evaluate(async()=>{const at=()=>window.__viewerShell.renderer._controls.target.toArray();for(let same=0,last=at(),n=0;same<4&&n<400;n++){await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);const now=at();same=Math.hypot(...now.map((v,i)=>v-last[i]))<2e-4?same+1:0;last=now;}});
   await t.pick(5700,0);await t.until(()=>open(t),v=>v,'the panel opens again');await page.waitForTimeout(400);assert.equal(await covered(t,await t.at([5700,0,0])),'','the picked part stays in sight');
+  // It waits while the hand is on its way to a button beside the part, and lets that button stand where it is.
+  await t.key('Escape');await t.until(()=>open(t),v=>!v,'the panel goes');await t.pick(5700,0);const change=page.getByRole('button',{name:'Change selection',exact:true}).locator('visible=true');await change.waitFor();
+  const b=await change.boundingBox(),to={x:b.x+b.width/2,y:b.y+b.height/2};for(let i=14;i>=0;i--){await page.mouse.move(to.x-i*9,to.y+i*4);await page.waitForTimeout(60);}await page.waitForTimeout(600);
+  assert.equal(await open(t),false,'the panel waits for the hand');assert.deepEqual(await change.boundingBox(),b,'the button stands still');await page.mouse.click(to.x,to.y);await page.locator('.change-panel').waitFor();await t.key('Escape');
+  await page.mouse.move(to.x-260,to.y+200,{steps:3});await t.until(()=>open(t),v=>v,'the panel comes when the hand rests');
   // A press on its button in the moment when it comes by itself asks for the panel, too.
   await t.key('Escape');await t.until(()=>open(t),v=>!v,'the panel goes again');const again=await t.at([5700,0,0]);await page.mouse.click(again.x,again.y);await page.evaluate(()=>new Promise(done=>{const e=document.getElementById('hifi-inspector-shell'),b=document.getElementById('hifi-inspector-toggle');const look=()=>{if(e.classList.contains('collapsed'))return requestAnimationFrame(look);b.click();setTimeout(done,150);};look();}));assert.equal(await open(t),true,'a press at that moment keeps it open');
   // Closed by hand it stays closed, opened by hand it stays open.
