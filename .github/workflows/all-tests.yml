@@ -57,7 +57,7 @@ jobs:
       - name: Each test on the packed site
         run: |
           bad=''
-          for t in site/cad-f01-source-only-browser site/cad-f02-elbow-revision-browser site/change-panel-browser site/damaged-files-browser site/dwf-export-browser site/picking-browser site/place-on-pipe-browser site/safe-changes-browser designer/run; do
+          for t in site/water-system-browser site/cad-f01-source-only-browser site/cad-f02-elbow-revision-browser site/change-panel-browser site/damaged-files-browser site/dwf-export-browser site/picking-browser site/place-on-pipe-browser site/safe-changes-browser designer/run; do
             echo "::group::$t"; timeout 600 node tests/$t.mjs --site reports/site || bad="$bad $t"; echo '::endgroup::'
           done
           [ -z "$bad" ] || { echo "FAILED:$bad"; exit 1; }
