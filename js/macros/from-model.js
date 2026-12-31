@@ -48,7 +48,7 @@ export function modelLines(command,before,after,parts){
  if(first.type==='GUIDE_TRANSFORM'){const t=p.transform,make=TRANSFORM[t.kind];return make?{lines:[pick([p.id,...(t.otherId?[t.otherId]:[])]),'GUIDE_EDIT PICKED1 '+t.kind.toUpperCase()+make(t)]}:null;}
  if(first.type==='GUIDE_MOVE'&&p.delta)return {lines:[pick([p.id]),'MOVE_PART @'+pt(p.delta)]};
  if(first.type==='GUIDE_DELETE')return {lines:[pick([p.id]),'DELETE_PART']};
- if(first.type==='DELETE_PIPE_ATTACHMENT')return {lines:[pick([p.id]),'DELETE_PART'+(p.heal?' HEAL=YES':'')]};
+ if(first.type==='DELETE_PIPE_ATTACHMENT')return {lines:[pick([p.id]),'DELETE_PART'+(p.heal?'':' HEAL=NO')]};
  if(first.type==='AUTO_BEND'||first.type==='AUTO_TEE')return {lines:[first.type]};
  return null;
 }

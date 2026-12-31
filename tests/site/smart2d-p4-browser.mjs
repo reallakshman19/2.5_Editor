@@ -218,15 +218,15 @@ async function splitAndHistory(page,mate){
 async function inspectClearance(page,expected,shortLeg){
  await click(page,'hifi-btn-engineering-diagnostics');const dialog=page.locator('dialog.engineering-dialog--diagnostics[open]');
  await dialog.locator('[data-phase=complete]').waitFor({timeout:120000});
- await dialog.getByText('PIPE_OVERLAP: '+expected,{exact:true}).waitFor();
+ await dialog.getByText('Pipes that run into each other: '+expected,{exact:true}).waitFor();
  const coverage=await dialog.getByRole('progressbar',{name:'Pipe coverage'}).evaluate(node=>node.value);
- if(shortLeg)await dialog.getByText(/UNRESOLVED_ATTACHMENT: 1/).first().waitFor();
+ if(shortLeg)await dialog.locator('tr[data-finding=UNRESOLVED_ATTACHMENT]').first().waitFor();
  let plantedPair=null;
  if(expected===1){
-  const finding=dialog.getByRole('row').filter({hasText:'POSITIVE_PARALLEL_ENVELOPE_OVERLAP'});
+  const finding=dialog.getByRole('row').filter({hasText:'Pipes run into each other'});
   await finding.waitFor();
   assert.match(await finding.innerText(),/witness-200.*witness-240/s);
-  await finding.getByRole('button',{name:'Zoom to pair',exact:true}).click();
+  await finding.getByRole('button',{name:'Show',exact:true}).click();
   plantedPair=(await page.evaluate(()=>window.__viewerShell.getSharedSelection())).sort();
   assert.deepEqual(plantedPair,['route:witness-200:seg:s','route:witness-240:seg:s']);
  }

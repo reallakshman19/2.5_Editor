@@ -4,7 +4,7 @@ import { SAMPLES, computeDynamicPlanMTO, getPlanMeta, makeInitialPlanState } fro
 import { getOptText, renderBentSvg, renderPlanSvg, renderThreeSheetA3Html } from './plan-svg-sheets.js';
 import { buildPlanMtoCsv, buildPlanPdfBytes } from './plan-export-writers.js';
 import { isUnedited } from './plan-source-export.js';
-import { planHoldRegister } from './plan-source-mto.js';
+import { hasSteel, planHoldRegister } from './plan-source-mto.js';
 import { parseUxmlToPlanDocument, serializePlanDocToFullUxmlV21 } from './uxml-universal-parser.js';
 import { escHtml } from '../shared/popup-dialog-host.js';
 import { buildStandardUxmlZ, gzipUxml, readUxmlContainer } from '../shared/uxml-transport.js';
@@ -69,10 +69,12 @@ export function mountPlanStudioApp(doc, { initialUxmlText = null, initialFileNam
       sv.className = `pill-badge ${loadedDoc.validation?.ok && loadedDoc.detectedMajor !== 'compat' ? 'badge-ok' : 'badge-warn'}`;
       const rg = $('ruleGateBadge');
       const warnCount = (loadedDoc.validation?.errors?.length || 0) + (loadedDoc.warnings?.length || 0);
-      rg.textContent = loadedDoc.validation?.ok
+      // The rules are about steel joints. A model without steel has nothing they could pass or fail.
+      rg.textContent = !hasSteel(loadedDoc) ? 'No steel in this model'
+        : loadedDoc.validation?.ok
         ? (loadedDoc.warnings?.length ? `Rules 1–5 PASS | ${loadedDoc.warnings.length} Warn(s)` : 'Rules 1–5 PASS | 0 Blockers')
         : `${warnCount} Advisory Warn(s) | 0 Blockers`;
-      rg.className = `pill-badge ${hasWarnings ? 'badge-warn' : 'badge-ok'}`;
+      rg.className = `pill-badge ${!hasSteel(loadedDoc) ? 'badge-info' : hasWarnings ? 'badge-warn' : 'badge-ok'}`;
       const tag = containerFormat && containerFormat !== 'PLAIN' ? ` [${containerFormat}]` : '';
       const notes = [note, ...(loadedDoc.warnings || []), ...(loadedDoc.validation?.errors || [])].filter(Boolean);
       $('planFooterStatus').textContent = notes.length
@@ -96,6 +98,10 @@ export function mountPlanStudioApp(doc, { initialUxmlText = null, initialFileNam
   }
 
   function renderAll() {
+    // Steel choices, steel weights and joint forces show only for a model that has steel.
+    const steel = !loaded() || hasSteel(loadedDoc);
+    for (const x of doc.querySelectorAll('[data-steel]')) x.style.display = steel ? '' : 'none';
+    $('ruleGateBadge').style.display = loadedDoc && !loaded() ? 'none' : '';
     const meta = getPlanMeta(state, loadedDoc), s = meta.s;
     const mto = computeDynamicPlanMTO(state, loadedDoc);
     $('kpiRolled').textContent = `${mto.rolledMass.toFixed(3)} kg`;

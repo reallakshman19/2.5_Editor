@@ -1,11 +1,14 @@
 import {EngineeringDiagnostics} from '../../core/engineering/network-diagnostics.js';
 import {PipeClearanceIndex} from '../../core/engineering/pipe-clearance-review.js';
+import {describeFinding,findingSummary} from '../../core/engineering/finding-words.js';
 import {applyRouteRecordDelta} from '../../core/engineering/route-record-delta.js';
 const diagnostics=new EngineeringDiagnostics();
 const index=new PipeClearanceIndex();
 const yieldControl=()=>new Promise(resolve=>setTimeout(resolve,0));
 let revision=0,tail=Promise.resolve();
 let review=null, reviewId=null;
+// Pipes that lie on one another are counted by the clearance scan, everything else by the network.
+const inWords=(counts,progress)=>({...progress,words:findingSummary({...counts,...progress.counts}).text});
 
 async function dispatch(m){
  if(m.baseRevision!==revision)throw Error('Diagnostics revision mismatch');
@@ -14,12 +17,12 @@ async function dispatch(m){
   review=await index.createReview(snapshot,{cacheBytes:m.cacheBytes,yieldControl});
   reviewId=m.reviewId;
   const {counts,networkCount,pipeCount,missingOD,excludedPipes,legacyInlineCount}=snapshot.topology;
-  return {counts,networkCount,pipeCount,missingOD,excludedPipes,legacyInlineCount,progress:review.status()};
+  return {counts,networkCount,pipeCount,missingOD,excludedPipes,legacyInlineCount,lacks:findingSummary(counts).lacks,progress:inWords(counts,review.status())};
  }
  if(m.kind==='clearanceAdvance'||m.kind==='clearancePage'||m.kind==='clearanceCancel'){
   if(!review||reviewId!==m.reviewId)throw Error('Clearance review has expired');
-  if(m.kind==='clearanceAdvance')return review.advance({sliceMs:m.sliceMs,maxWork:m.maxWork});
-  if(m.kind==='clearancePage')return review.report(m.page);
+  if(m.kind==='clearanceAdvance')return inWords(review.snapshot.topology.counts,review.advance({sliceMs:m.sliceMs,maxWork:m.maxWork}));
+  if(m.kind==='clearancePage'){const page=review.report(m.page),names={routes:diagnostics.routes,components:diagnostics.inline};return {...page,rows:page.rows.map(row=>describeFinding(row,names))};}
   review=null;reviewId=null;
   return {cancelled:true};
  }

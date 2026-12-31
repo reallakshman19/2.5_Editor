@@ -43,8 +43,8 @@ try{
   const components=parsePcf(external,log),graph=pcfComponentsToCeg(components).graph;
   require(components[0].metadata.squareText==='NOTE BEFORE PIPE1','source annotation lost');
   require(components[0].geometry.origin===null,'synthetic annotation coordinate');
-  if(full)await window.__viewerShell.openTextModel(external,'external.pcf');
-  else engine.setReference({kind:'pcf',name:'external.pcf',components,graph});
+  // Such mixed files were made while a foreign PCF opened as a picture. It opens as a model now.
+  engine.setReference({kind:'pcf',name:'external.pcf',components,graph});
   if(!full)renderer.loadComponents(components,{name:'piping',buildMesh,buildLabel,buildSymbol:()=>null},true);
   const label=buildLabel(components[0]);require(label?.element?.textContent==='NOTE BEFORE PIPE1','annotation did not render');
   try{

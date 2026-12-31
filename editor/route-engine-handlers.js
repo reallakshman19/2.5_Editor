@@ -1,3 +1,4 @@
+import {refuseTurnBack} from './turns-back.js';
 import {ANNOTATION_KINDS,createGuideAnnotation,annotationPoints,transformGuideAnnotation} from '../geometry/engineering-guide-annotation.js';
 import {planGuideEdit} from '../geometry/engineering-guide-transform.js';
 import {createPathGuide,samplePathGuide,translatePathGuide} from '../geometry/engineering-path-guide.js';
@@ -84,6 +85,7 @@ export function registerDefaultRouteHandlers() {
   registerCommandHandler(CommandTypes.ROUTE_POLYLINE_CREATE, (state, command) => {
     const { routeId, points, spec, catalogueClass, recordIdPrefix } = command.payload;
     if (!points || points.length < 2) throw new Error('Polyline requires at least two points');
+    refuseTurnBack(points);
     let route = createEmptyRoute(routeId || uid('route'), spec || {});
     if(catalogueClass)route=assignSpecification(route,catalogueClass,{retain:true});
     route.nodes = points.map((raw,i)=>{const p=routeInputPoint(raw);return {...createRouteNode(recordIdPrefix?`${recordIdPrefix}/node/${i}`:uid('node'),p.x,p.y,p.z),...p};});

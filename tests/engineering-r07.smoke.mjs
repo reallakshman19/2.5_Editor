@@ -1,3 +1,4 @@
+import {serializeEngineeringPcf} from '../formats/engineering/export-pcf.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {historyChangeSet,assembleStoredHistory} from '../core/engineering/history-storage.js';
@@ -36,7 +37,7 @@ test('reusable specifications propagate defaults while preserving explicit route
  }finally{e.dispose();}
 });
 
-import {serializeEngineeringExport,buildEngineeringExportGraph} from '../formats/engineering/export-snapshot.js';
+import {buildEngineeringExportGraph} from '../formats/engineering/export-snapshot.js';
 import {parsePcfText} from '../js/vendor/parsePcfText.js';
 import {normalizePcfModel} from '../js/vendor/normalizePcfModel.js';
 import {graphToGenericComponents} from '../core/geometry/geometry-view.js';
@@ -48,7 +49,7 @@ test('PCF component conversion retains actual valve ports and custom attributes'
  const snapshot={model:e.getState().model};
  const v=graphToGenericComponents(buildEngineeringExportGraph(snapshot)).find(c=>c.id==='V');
  assert.equal(v.geometry.ep1.z,1400);assert.equal(v.geometry.ep2.z,1600);
- const result=serializeEngineeringExport('pcf',snapshot),parsed=normalizePcfModel(parsePcfText(result.text));
+ const result=serializeEngineeringPcf(snapshot),parsed=normalizePcfModel(parsePcfText(result.text));
  const valve=parsed.components.find(c=>c.type==='VALVE');assert.equal(valve.ep1.z,1400);assert.equal(valve.ep2.z,1600);assert.equal(valve.attributes['ENGINEERING-ID'],'V');
  }finally{e.dispose();}
 });

@@ -141,3 +141,9 @@ test('the 12-bay sample draws and exports all of its members, and the reference 
  }
  assert.ok(renderThreeSheetA3Html(st,getPlanMeta(st,null),computeDynamicPlanMTO(st,null),null).includes('>13<'),'grid 13 is on the sheet');
 });
+test('a model of pipe only, supports included, shows no steel checks and no steel weights',async()=>{
+ const {hasSteel}=await import('../js/popups/plan/plan-source-mto.js'),{buildCompleteJob}=await import('./job/complete-job.mjs'),job=await buildCompleteJob();
+ const doc=parseUxmlToPlanDocument(serializeEngineeringExport('uxml',{model:job.model()}).text,'pipe.uxml'),state=makeInitialPlanState({forSource:true});state.sample='uploaded';job.engine.dispose?.();
+ assert.equal(doc.Supports.length,2,'the supports of the pipe');assert.equal(hasSteel(doc),false);assert.equal(hasSteel(parseUxmlToPlanDocument(witness(),'steel.uxml')),true);
+ const rows=computeDynamicPlanMTO(state,doc).rows.map(r=>r.cat);assert.deepEqual(rows,['No steel in this model','Reference, not counted']);
+});

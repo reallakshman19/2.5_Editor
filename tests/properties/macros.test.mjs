@@ -27,6 +27,15 @@ test('a change without words is named, and a tool can name its own step',async()
  await e.executePrepared([createCommand('ROUTE_NODE_MOVE',{routeId:r.id,nodeId:r.nodes[1].id,dx:1000,dy:0,dz:0})]);assert.equal(rec.missing.length,1);
  assert.match(rec.stop(),/^PICK PIPE 2000,0,0\nSET "Pipe length" 5000\n; Not recorded: route node move/);
 });
+test('a deleted valve closes the pipe on replay, or leaves the gap, as it did when it was recorded',async()=>{
+ for(const heal of [true,false]){
+  const start=async()=>{const e=createRouteEngine();await e.executePrepared([createCommand('ROUTE_POLYLINE_CREATE',{routeId:'r1',points:[{x:0,y:0,z:0},{x:4000,y:0,z:0}],spec:{size:'100'}})]);
+   await e.executePrepared([createCommand('INSERT_PIPE_ATTACHMENT',{routeId:'r1',segmentId:e.getRoutes()[0].segments[0].id,id:'v1',component:'VALVE',stationMm:2000,length:400})]);return e;};
+  const e=await start(),ctx=context(e),rec=createRecorder({engine:()=>e,cad:()=>null,terminal:()=>null,components:ctx.getComponents});assert.equal(e.getRoutes()[0].segments.length,2);rec.start();
+  await e.executePrepared([createCommand('DELETE_PIPE_ATTACHMENT',{routeId:'r1',id:'v1',heal})]);const text=rec.stop();assert.match(text,heal?/DELETE_PART$/:/DELETE_PART HEAL=NO$/);
+  const again=await start();await play(text,context(again));assert.equal(again.getRoutes()[0].segments.length,heal?1:2);assert.equal(e.getRoutes()[0].segments.length,heal?1:2);
+ }
+});
 test('PICK finds a part by kind and place, never the nearest one',async()=>{
  const e=createRouteEngine(),ctx=context(e);await play('POLYLINE START=0,0,0 X4000 SIZE=100\nPOLYLINE START=0,1000,0 X4000 SIZE=100',ctx);
  await play('PICK PIPE 2000,1000,0\nMOVE_PART @0,500,0',ctx);assert.deepEqual(pipes(e).map(p=>p[2]),['0,0,0','0,1500,0']);
