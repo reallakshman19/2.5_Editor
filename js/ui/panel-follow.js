@@ -9,7 +9,7 @@ export function createPanelFollow({isOpen,open,busy=()=>false,renderer=()=>null}
  // A double click and a drag are finished first: the panel must not come under the mouse in the middle of them.
  function listen(){
   if(listening)return;listening=true;
-  window.addEventListener('pointerdown',e=>{down=true;press=e.target===renderer()?._renderer?.domElement?{x:e.clientX,y:e.clientY}:null;if(timer)later();},true);
+  window.addEventListener('pointerdown',e=>{down=true;press=e.target===renderer()?._renderer?.domElement&&!(e.shiftKey||e.ctrlKey||e.metaKey)?{x:e.clientX,y:e.clientY}:null;if(timer)later();},true);
   for(const n of ['pointerup','pointercancel'])window.addEventListener(n,()=>{down=false;if(timer)later();},true);
  }
  function step(){
@@ -17,7 +17,8 @@ export function createPanelFollow({isOpen,open,busy=()=>false,renderer=()=>null}
   if(now&&!isOpen()&&!busy()&&kept().follow&&innerWidth>760){mine=true;since=Infinity;open(true);uncover();requestAnimationFrame(()=>requestAnimationFrame(()=>{since=performance.now();}));}
   else if(!now&&mine){mine=false;if(isOpen())open(false);}
  }
- /** A part that was clicked where the panel opens now is moved beside it. */
+ /** A part that was clicked where the panel opens now is moved beside it. While parts are added with Shift or Ctrl the view stands still:
+  * the hand is on its way to the next part. */
  function uncover(){const r=shell()?.getBoundingClientRect(),c=renderer()?._renderer?.domElement.getBoundingClientRect();if(press&&r&&c&&r.left<c.right-30&&press.x>r.left-ROOM&&press.y>r.top)panView(renderer(),r.left-ROOM-press.x,0);press=null;}
  // Who picks a part and goes for the button at once wants the panel, although it came by itself a moment before
  // the press. The moment counts from when the panel can be seen.
