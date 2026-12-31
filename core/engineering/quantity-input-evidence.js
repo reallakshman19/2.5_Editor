@@ -2,6 +2,7 @@
 // A bare number is the editor's explicit DN convention. No render fallback.
 import {nominalDn} from './nominal-size.js';
 import {isVisualRouteCorner} from './visual-route-corner.js';
+import {impossibleRowHold,placedRecordMass,placementHoldText,weightDoubt} from './catalogue-doubts.js';
 const present=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
 const positive=v=>present(v)&&Number.isFinite(Number(v))&&Number(v)>0;
 export function declaredNominalBore(spec={},ignoreExchangeBore=false){
@@ -25,6 +26,13 @@ export function pipeInputGaps({size,odMm,wallThicknessMm,schedule,pipingClass,ma
  if(!present(material))out.push(['PIPE_MATERIAL_UNASSIGNED','Material unassigned']);
  return out;
 }
+/** Where the declared mass of a part stands in the catalogue: {recordId,doubt}, or null when it was typed. */
+export function catalogueMassSource(attributes={}){
+ const id=attributes['CATALOGUE-RECORD-ID'];if(placedRecordMass(attributes)!==null)return {recordId:id,doubt:weightDoubt(id)};
+ if(attributes['DRY-MASS-KG']==null||!attributes['CATALOGUE-FIELD-SOURCES'])return null;
+ let weight;try{weight=JSON.parse(attributes['CATALOGUE-FIELD-SOURCES']).weight;}catch{}
+ return weight&&weight.sourceValue===Number(attributes['DRY-MASS-KG'])?{recordId:weight.recordId,doubt:weightDoubt(weight.recordId)}:null;
+}
 export function componentQuantityEvidence(c,q){
  const a=c.attributes||{},g=c.geometry||{},isPipe=c.type==='PIPE',support=c.type==='SUPPORT',details=[];
  if(isVisualRouteCorner(c))return {dryMassBasis:'NOT_EVALUATED',quantityInputsMissing:'Visual corner only; physical fitting and quantities unavailable',details:['Visual corner only; physical fitting and quantities unavailable']};
@@ -39,9 +47,12 @@ export function componentQuantityEvidence(c,q){
   if(!positive(a['BOLT-QUANTITY']))details.push('Bolt quantity unavailable');
   if(!positive(a['BOLT-LENGTH']))details.push('Bolt length unavailable');
  }
+ const mass=catalogueMassSource(a),hold=impossibleRowHold(a['CATALOGUE-RECORD-ID']);
+ if(mass?.doubt)details.push('Weight not confirmed: '+mass.doubt);
+ if(hold)details.push('This fitting cannot exist: '+placementHoldText(hold));
  if(q.dryMassKg===null)details.push('Dry mass unavailable');
  if(q.operatingMassKg===null&&!support&&c.type!=='BOLT')details.push('Operating mass inputs incomplete');
- const dryMassBasis=q.dryMassKg===null?'UNKNOWN':a['DRY-MASS-KG']!=null?
+ const dryMassBasis=q.dryMassKg===null?'UNKNOWN':mass?.doubt?'Catalogue mass · not confirmed':mass&&a['DRY-MASS-KG']==null?'Declared mass · see catalogue record':mass&&!a['CATALOGUE-RECORD-ID']?'Mass of the catalogue part with these sizes · '+mass.recordId:a['DRY-MASS-KG']!=null?
   (a['CATALOGUE-RECORD-ID']&&a['CATALOGUE-FIELD-SOURCES']?'Declared mass · see catalogue field trace':'Authored dry mass'):
   'Modeled mass';
  return {dryMassBasis,quantityInputsMissing:details.join(' · '),details};

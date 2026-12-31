@@ -1,12 +1,13 @@
 import {ownWorkspaceDialog} from './workspace-overlay-lifecycle.js';
+import {settleRecovery} from './recovery-marks.js';
 import {saveDrawing} from '../tabs/save-work.js';
 import {drawingName,resumeDrawing} from '../tabs/drawing-park.js';
 // One question before unsaved work is closed: Save, Don't save or Cancel.
 // Resolves true when the caller may go on. A failed save keeps the work open.
 /** The same question for the open DXF drawing. A DWG is saved as a DXF copy. */
-export const mayCloseDrawing=(coordinator)=>mayCloseWork({name:drawingName(coordinator),saveLabel:(coordinator.session.dwgBinding||coordinator.parked?.kept.dwgBinding)?'Save DXF copy':'Save',
+export const mayCloseDrawing=(coordinator)=>mayCloseWork({discard:()=>settleRecovery(coordinator.session.recoveryRecordKey||coordinator.parked?.kept.recoveryRecordKey),name:drawingName(coordinator),saveLabel:(coordinator.session.dwgBinding||coordinator.parked?.kept.dwgBinding)?'Save DXF copy':'Save',
  save:async()=>{if(!coordinator.hasDocument())resumeDrawing(coordinator);if(!coordinator.session.dwgBinding)return saveDrawing(coordinator,(text,tone)=>coordinator._ctx.setViewerStatus(text,tone));const out=await coordinator.submitSaveDxf();return Boolean(out)&&out.delivery!=='download-failed';}});
-export async function mayCloseWork({name,save,saveLabel='Save'}){
+export async function mayCloseWork({name,save,saveLabel='Save',discard=()=>{}}){
  const answer=await new Promise(resolve=>{
   const dialog=document.createElement('dialog'),title=document.createElement('h3'),text=document.createElement('p'),row=document.createElement('div');
   dialog.className='engineering-dialog engineering-dialog--compact unsaved-work-dialog';dialog.setAttribute('aria-label','Unsaved changes');
@@ -17,5 +18,5 @@ export async function mayCloseWork({name,save,saveLabel='Save'}){
   dialog.showModal();row.firstElementChild.focus();
  });
  if(answer==='save')return Boolean(await save());
- return answer==='discard';
+ if(answer==='discard')discard();return answer==='discard';
 }

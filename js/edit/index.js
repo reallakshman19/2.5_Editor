@@ -26,3 +26,6 @@ export {createCursorInput} from '../cursor/cursor-input.js';
 export {createMacroTools} from '../macros/panel.js';
 export {runPick,runSet} from '../macros/run-pick.js';
 export {createGestureRing,openGestureSettings} from '../gestures/ring.js';
+export {openDamagedFileDialog} from './damaged-file-dialog.js';
+export {showRecoveryOffer} from './recovery-offer.js';
+export {offerReadablePart,plainReason,projectFault,refuseDamagedDrawing,refuseDamagedPcf,refuseEmptyModel} from './damaged-file.js';

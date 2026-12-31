@@ -327,11 +327,11 @@ Pass `SMART2D_WT01_FILE` and `SMART2D_SKETCH_FILE` to `npm run test:smart2d` for
 
 ## 13. Deployed release and live qualification
 
-On 26 December 2026 UTC, Pages deployed `7b732487ae0b4aeba3d28e38a74846a86fd4ce02` from `main`. It includes P0–P5 and the CI catalogue fixes. The build passed the full packaged-site validator, the AC1024 DWG browser check, the Smart 2D workflow suite and the general packed-browser regressions. The publish job succeeded. [Deployment run](https://github.com/reallakshman19/2.5_Editor/actions/runs/51912207949) · [Deployed commit](https://github.com/reallakshman19/2.5_Editor/commit/7b732487ae0b4aeba3d28e38a74846a86fd4ce02) · [Live editor](https://reallakshman19.github.io/2.5_Editor/)
+On 26 December 2026 UTC, Pages deployed `7b732487ae0b4aeba3d28e38a74846a86fd4ce02` from `main`. It includes P0–P5 and the CI catalogue fixes. The build passed the full packaged-site validator, the AC1024 DWG browser check, the Smart 2D workflow suite and the general packed-browser regressions. The publish job succeeded. [Deployment run](../../../actions/runs/51912207949) · [Deployed commit](../../../commit/7b732487ae0b4aeba3d28e38a74846a86fd4ce02) · Live editor (the published address of this repository)
 
-The download of artifact `17897874839` matched the published ZIP SHA-256 `d79de2ca7b78dc1c959c71854117be15257f78412e640f9536667880147001e3`. The extracted site passed the full verifier with 22 startup files and about 1,323 KiB compressed at startup. All 89 served files matched the artifact, totalling 55,382,453 bytes. The eight DWG files included the codec JavaScript, WASM, source archive and licenses. [Artifact workflow](https://github.com/reallakshman19/2.5_Editor/actions/runs/51912207949) · [Artifact verifier](../tools/verify-pages-site.mjs)
+The download of artifact `17897874839` matched the published ZIP SHA-256 `d79de2ca7b78dc1c959c71854117be15257f78412e640f9536667880147001e3`. The extracted site passed the full verifier with 22 startup files and about 1,323 KiB compressed at startup. All 89 served files matched the artifact, totalling 55,382,453 bytes. The eight DWG files included the codec JavaScript, WASM, source archive and licenses. [Artifact workflow](../../../actions/runs/51912207949) · [Artifact verifier](../tools/verify-pages-site.mjs)
 
-| Live Chromium 148.0.7778.96 replay under `/2.5D_Editor/` | Verified outcome |
+| Live Chromium 148.0.7778.96 replay under the published path | Verified outcome |
 | --- | --- |
 | DWG | The pinned AC1024 line drawing opened as editable geometry. The line endpoints matched the reference coordinates. |
 | WT01 | The 12-span source replay reached 14 spans after the witness edit and split, with zero reported pipe overlaps. The mounted equipment, linear and elevation dimensions, and native reopen passed. UXML and mesh-enabled DXF were inspected. |
@@ -356,13 +356,13 @@ To replay the live checks, pass the deployed base URL to `--deployed-url` in the
 
 ## 15. Ordinary pipe snap qualification
 
-Pages published `e4a0fae2d24df07b1a7b51a64705bef4994e6388` on 26 December 2026 at 08:28 UTC. It includes the ordinary snap implementation from `b673ed2e587896ff2069764a2bb07e631463f4fb` and the fix that preserves the chosen elevation during catalogue refresh. The build and publish jobs succeeded, including the full packaged-site, DWG and Smart 2D workflow checks. [Deployed commit](https://github.com/reallakshman19/2.5_Editor/commit/e4a0fae2d24df07b1a7b51a64705bef4994e6388) · [Pages run](https://github.com/reallakshman19/2.5_Editor/actions/runs/51921220762) · [Live editor](https://reallakshman19.github.io/2.5_Editor/)
+Pages published `e4a0fae2d24df07b1a7b51a64705bef4994e6388` on 26 December 2026 at 08:28 UTC. It includes the ordinary snap implementation from `b673ed2e587896ff2069764a2bb07e631463f4fb` and the fix that preserves the chosen elevation during catalogue refresh. The build and publish jobs succeeded, including the full packaged-site, DWG and Smart 2D workflow checks. [Deployed commit](../../../commit/e4a0fae2d24df07b1a7b51a64705bef4994e6388) · [Pages run](../../../actions/runs/51921220762) · Live editor (the published address of this repository)
 
 Artifact `17902036897` matched its published ZIP SHA-256 `76c55eab65e5438ef1d2a5cf979dad36fde06f8ede9b26940d157a930cb732fc`. The extracted site passed the full verifier with 22 startup files and about 1,323 KiB compressed. All 89 served files matched the artifact byte-for-byte, for 55,409,809 bytes, including the eight DWG files. The deployed editor opened the pinned AC1024 drawing as editable geometry and reproduced its reference endpoints. The served entry page and service worker still matched after the replays. [Pages verifier](../tools/verify-pages-site.mjs) · [DWG replay](../tests/dwg/pages-open.test.js)
 
 In Model plan view, **Pipe** and **Pipe run** query the existing worker index for authored outlets and pipe terminals. A compatible existing pipe at an outlet can be linked in place. When drawing a pipe to or from a face, **Apply pipe connection** publishes the geometry and the connection record in one revision and one undo step. The preparation checks three-dimensional position, axis, nominal size, known end forms and occupancy. It prompts for stacked face choices and leaves **Geometry only** available. A new span with missing OD is disclosed in the review and excluded from clearance coverage. [Pipe snap preparation](../core/engineering/pipe-snap-connection.js) · [Browser qualification](../tests/site/smart2d-pipe-snap-journeys.mjs)
 
-| Deployed Chromium 148.0.7778.96 replay under `/2.5D_Editor/` | Verified outcome |
+| Deployed Chromium 148.0.7778.96 replay under the published path | Verified outcome |
 | --- | --- |
 | Stacked outlet fixture | Held the flange catalogue response until after selecting the intended elevation and verified the chosen face survived the toolbar refresh. Applied the new pipe and link in one revision. Undo and redo worked, a repeat snap to the occupied outlet was blocked, and geometry-only drawing added no link. |
 | WT01 | Linked both original branch terminals and retained all 12 spans and three line numbers. Connected groups went from three to one and physical open ends from nine to five, with zero reported pipe overlaps. The native copy reopened and UXML carried both links. A separate browser recovery replay restored a newly snapped link with all 12 spans. |
@@ -377,7 +377,7 @@ Run `node tests/site/smart2d-branches-browser.mjs --site <packed-site> --ordinar
 
 ## 16. Bare-span snap-to-tee handoff
 
-Pages published `73efa170da04620cecac6d67e7fed5c318fc1480` on 26 December 2026 UTC. The build passed the full packaged-site validator, the AC1024 DWG check, the Smart 2D suite and the packed-browser and offline update checks. The workflow completed successfully at 10:03:54 UTC. [Deployed commit](https://github.com/reallakshman19/2.5_Editor/commit/73efa170da04620cecac6d67e7fed5c318fc1480) · [Pages run](https://github.com/reallakshman19/2.5_Editor/actions/runs/51931290056) · [Live editor](https://reallakshman19.github.io/2.5_Editor/)
+Pages published `73efa170da04620cecac6d67e7fed5c318fc1480` on 26 December 2026 UTC. The build passed the full packaged-site validator, the AC1024 DWG check, the Smart 2D suite and the packed-browser and offline update checks. The workflow completed successfully at 10:03:54 UTC. [Deployed commit](../../../commit/73efa170da04620cecac6d67e7fed5c318fc1480) · [Pages run](../../../actions/runs/51931290056) · Live editor (the published address of this repository)
 
 Artifact `17905916600` matched its published ZIP SHA-256 `2b67ca2ee2bbff5a1437f596c77da3773b98158bf30aad1e118efef75720ac65`. The extracted site passed the full verifier with 22 startup files and about 1,324 KiB compressed. All 89 served files matched the artifact byte-for-byte, totalling 55,412,598 bytes, including all eight DWG files. The deployed app opened the pinned AC1024 drawing as editable geometry with the reference line endpoints. The served entry page and service worker still matched after the replays. [Pages verifier](../tools/verify-pages-site.mjs) · [DWG replay](../tests/dwg/pages-open.test.js)
 
@@ -385,7 +385,7 @@ In the loaded editor's Model plan view, ordinary **Pipe** and **Pipe run** snaps
 
 The existing tee preview checks the source fitting, takeouts, retained attachments and nearby pipe envelopes. It publishes the run split, tee, branch and link in the same undoable revision. [Bare-span discovery](../hud/bare-span-snap.js) · [Prepared tee operation](../core/engineering/production-tee.js)
 
-| Live Chromium 148.0.7778.96 replay under `/2.5D_Editor/` | Verified outcome |
+| Live Chromium 148.0.7778.96 replay under the published path | Verified outcome |
 | --- | --- |
 | WT01 | Reconciled eight missing ODs from exact catalogue rows in a working copy and applied the two original branch links. **Pipe** required a run owner and carried the snapped station into the tee form. The reviewed issue had zero overlaps. Browser recovery and native reopen retained 14 spans and three links. |
 | Sketch | **Pipe run** handed off the selected source span and station. The preview blocked the obstructed branch direction and accepted the clear direction. Browser recovery and native reopen retained 37 spans and one new link. The review kept all three existing overlaps and the short leg. |

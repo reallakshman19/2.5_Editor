@@ -6,6 +6,7 @@
  */
 import {ArrayEntitiesCommand,ChamferCommand,ExtendEntitiesCommand,FilletCommand,OffsetCommand,RotateEntitiesCommand,ScaleEntitiesCommand,TrimEntitiesCommand} from '../core/commands/cad/index.js';
 import {edgeCandidateIds} from '../core/geometry/cad-edge-candidates.js';
+import {followingText} from '../geometry/cad/dimension-measure.js';
 import {formatDimensionLength} from '../core/geometry/cad-unit-format.js';
 import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../geometry/cad/dimension-layout.js';
 import {runDraftingAidCommand} from '../js/ui/cad/cad-drafting-aid-commands.js';
@@ -83,18 +84,18 @@ export function executeEditMacroCommand(cmdName,ctx,{target,values,opts,layerId,
    :{mode:'RECT',rows:Number(rest[1]??1),cols:Number(rest[2]??2),rowSpacing:Number(rest[3]??500),colSpacing:Number(rest[4]??500)};
   return run(new ArrayEntitiesCommand(ids,shape),`ARRAY (${mode}) created copies`);
  }
- const style=()=>coordinator?.annotateController?._dimensionStyle?.()||{format:value=>formatDimensionLength(value,doc,'doc')};
+ const style=()=>coordinator?.annotateController?._dimensionStyle?.()||{format:value=>formatDimensionLength(value,doc,'doc'),follow:followingText(doc)};
  if(cmdName==='DIM_LINEAR'||cmdName==='DIM_ALIGNED'){
   if(values.length<3)throw new Error(`${cmdName} requires 3 points: p1 p2 placement`);
   const p1=parseCadPoint(values[0],ctx.lastPoint||ORIGIN),p2=parseCadPoint(values[1],p1),p3=parseCadPoint(values[2],p2);
   const layout=linearDimensionLayout(cmdName,p1,p2,p3,style());if(!layout)throw new Error(`${cmdName}: zero-length span`);
-  return commitEntity(target,linearDimensionEntity(cmdName,p1,p2,layout,layerId),ctx,`CAD ${cmdName} created (${layout.text})`,{lastPoint:p3});
+  return commitEntity(target,linearDimensionEntity(cmdName,p1,p2,layout,layerId,style().follow),ctx,`CAD ${cmdName} created (${layout.text})`,{lastPoint:p3});
  }
  if(cmdName==='DIM_RADIUS'){
   if(values.length<2)throw new Error('DIM_RADIUS requires curveId and placement point');
   const curve=doc.getEntity(values[0]);if(!curve||!['CIRCLE','ARC'].includes(curve.type))throw new Error('DIM_RADIUS requires a CIRCLE or ARC entity ID');
   const layout=radiusDimensionLayout(curve,parseCadPoint(values[1],curve.geometry.center),style());
-  return commitEntity(target,radiusDimensionEntity(layout,layerId),ctx,`CAD DIM_RADIUS created (${layout.text})`,{lastPoint:layout.pOut});
+  return commitEntity(target,radiusDimensionEntity(layout,layerId,style().follow),ctx,`CAD DIM_RADIUS created (${layout.text})`,{lastPoint:layout.pOut});
  }
  return null;
 }

@@ -83,8 +83,8 @@ async function studio(){
   for(let n=0;!await pill();n++){if(n>100)throw Error('the studio did not open');await page.waitForTimeout(100);}if(want.before)assert.match(await pill(),want.before);
   await page.frameLocator('.iso-studio-dialog iframe').locator('#dwfFileInput').setInputFiles({name:'line-and-frame.dwf',mimeType:'model/vnd.dwf',buffer:bytes});let now='';for(let n=0;!want.after.test(now=await pill());n++){if(n>100)throw Error('the studio shows '+now);await page.waitForTimeout(100);}if(shots)await page.waitForTimeout(800);
  };
- // Beside the open model, the file gives its properties to all 99 solids. On its own, it is the whole model.
- await load(t.page,{before:/^99 Parts/,after:/99 Parts \| Enriched 99/});await t.shot('studio-model');assert.deepEqual(t.errors,[]);await t.context.close();
+ // Beside the open model, the file gives its properties to all 99 solids and the 5 supports, which are only symbols in the model. On its own, it is the whole model.
+ await load(t.page,{before:/^104 Parts/,after:/104 Parts \| Enriched 104/});await t.shot('studio-model');assert.deepEqual(t.errors,[]);await t.context.close();
  const e=await start();await load(e.page,{after:/^104 Parts/});await e.shot('studio-file');await end(e,'the ISO studio opens the file');
 }
 const jobs={model,picked,schema,drawing,studio};

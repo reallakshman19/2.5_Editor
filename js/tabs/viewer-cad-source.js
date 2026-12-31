@@ -57,8 +57,9 @@ export async function openPreparedViewerDxf(cad, input, sourceName, {
     showStage('First render');
     return ctx.renderer.prepareCadModel(model, { ...options, onProgress: step => showStage('First render', step) });
   } : null;
+  const { refuseDamagedDrawing } = await import('../edit/index.js');
   const result = await cad.session.loadDxfAsync(input, sourceName, {
-    isCurrent, bindSource, stableSource, prepareView, onProgress: step => showStage('DXF parsing', step),
+    isCurrent, bindSource, stableSource, prepareView, accept: document => refuseDamagedDrawing(document, { converted: sourceType === 'dwg' }), onProgress: step => showStage('DXF parsing', step),
   });
   try {
     if (cad._ctx !== ctx || cad.session.document !== result.document) return null;

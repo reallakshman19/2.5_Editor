@@ -7,7 +7,7 @@
 import {assemblyChain} from './catalogue-assembly-removal.js';
 import {flangedAssemblyLayout} from './catalogue-assembly-layout.js';
 import {assemblyRelativeTarget} from './coupled-assembly-target.js';
-import {catalogueOccurrencePayload,pipeCatalogueProperties} from './catalogue-authoring.js';
+import {catalogueMass,catalogueOccurrencePayload,pipeCatalogueProperties} from './catalogue-authoring.js';
 import {preparePrescribedSpanEdit} from './connected-span-edit.js';
 import {createEndpointLinkIndex,endpointLinkClosure} from './endpoint-link-index.js';
 import {routeRecords,componentRecords} from './network-record-index.js';
@@ -249,7 +249,7 @@ function restation(route,e,d,at,answer){
 function newRecord(route,e,edit,detail,at){
  const row=edit.row,prior=withoutDimensions(e.payload),payload={...prior,...catalogueOccurrencePayload(row),...(prior.custom?{custom:prior.custom}:{}),id:e.id,component:e.type,routeId:route.id},properties=e.properties&&withoutDimensions(e.properties);
  const next={...e,payload,...(properties?{properties}:{}),geometryStatus:'SPAN_MATCHED'};for(const k of ['warning','teeCatalogueReference'])delete next[k];
- if(e.type==='ELBOW'){const radians=detail.angle*Math.PI/180;Object.assign(payload,{radiusMm:detail.tangent/Math.tan(radians/2),angle:detail.angle,centerToEnd:detail.tangent,length:detail.tangent/Math.tan(radians/2)*radians,requestedAngle:e.payload.requestedAngle??null,requestedDirection:e.payload.requestedDirection??null});next.lastPoint={...e.lastPoint,...xyz(at(e.ports.center))};return next;}
+ if(e.type==='ELBOW'){const radians=detail.angle*Math.PI/180;Object.assign(payload,{radiusMm:detail.tangent/Math.tan(radians/2),angle:detail.angle,centerToEnd:detail.tangent,length:detail.tangent/Math.tan(radians/2)*radians,requestedAngle:e.payload.requestedAngle??null,requestedDirection:e.payload.requestedDirection??null});if(!catalogueMass(row,{angle:detail.angle}).dryMassKg)delete payload.dryMassKg;next.lastPoint={...e.lastPoint,...xyz(at(e.ports.center))};return next;}
  if(e.type==='OLET'){Object.assign(payload,edit.outlet||{});return restation(route,next,routeDependencies(route),at);}
  if(e.closure){const length=row.length??row.endFittingLengthMm??row.flangeThicknessMm;Object.assign(payload,{length,flangeThicknessMm:row.flangeThicknessMm??length});return {...next,geometryStatus:'CLOSED_END',lastPoint:{...e.lastPoint,...xyz(at(e.ports.runIn))},closure:{...e.closure,thicknessMm:length},placement:{...e.placement,nominalLengthMm:length,installedLengthMm:length}};}
  if(edit.flip)next.ports={...e.ports,runIn:e.ports.runOut,runOut:e.ports.runIn};

@@ -60,6 +60,11 @@ dialog.engineering-dialog--compact { width: min(520px, calc(100vw - 32px)); }
 .unsaved-work-actions { display: flex; gap: 8px; margin-top: 16px; }
 .unsaved-work-actions button { min-height: 30px; padding: 0 14px; border-radius: 6px; font: inherit; }
 .unsaved-work-actions button:first-child { background: var(--amber, #f59e0b); color: #111827; border-color: transparent; font-weight: 600; }
+.recovery-offer { position:absolute; left:50%; bottom:56px; transform:translateX(-50%); z-index:6; box-sizing:border-box; width:min(480px,calc(100% - 32px)); padding:14px 16px; border:1px solid var(--amber,#f59e0b); border-radius:8px; background:var(--bg-1,#1e293b); color:var(--text-primary); font:12px/1.5 var(--font-ui,sans-serif); }
+.recovery-offer h3 { margin:0 0 8px; font-size:14px; }
+.recovery-offer p { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 8px; overflow-wrap:anywhere; }
+.recovery-offer button { flex:none; min-height:28px; padding:0 14px; border:1px solid var(--steel); border-radius:6px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.recovery-offer p button { background:var(--amber,#f59e0b); color:#111827; border-color:transparent; font-weight:600; }
 .engineering-dialog p { margin: 8px 0 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .engineering-dialog button,
 .engineering-dialog input,

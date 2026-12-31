@@ -4,6 +4,7 @@ import {routeDependencies} from './route-dependencies.js';
 import {radialFittingDirection,teeBranchDirection} from './fitting-direction.js';
 import {teePlacementWarning,isObliqueBranch} from './tee-placement.js';
 import {requireTeeCatalogueInsertionFit} from './tee-catalogue-fit.js';
+import {isPinnedCatalogueRow,pipeCatalogueProperties} from './catalogue-authoring.js';
 import {supportRestraints,editSupportRestraints} from './support-restraints.js';
 export {supportRestraints} from './support-restraints.js';
 import {physicalGeometryFields} from './physical-dimensions.js';
@@ -60,6 +61,9 @@ function shiftEccentricSuffix(route,plan,hostId,access){
 function reducerOutletPlan(route,frame,payload,access){
  const known=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
  const values={size:payload.branchSize,odMm:known(payload.reducerSmallOdMm),wallThicknessMm:known(payload.reducerSmallWallThicknessMm)};
+ // A catalogue reducer names the pipe of its small end. The pipe behind it is that record, with its weight.
+ const end=payload.matingPipeEnds?.outlet,pinned=isPinnedCatalogueRow(end,'PIPE')&&String(end.size)===String(values.size)&&[['odMm',end.odMm],['wallThicknessMm',end.wallThicknessMm]].every(([k,v])=>known(v)!==null&&(values[k]===null||Math.abs(values[k]-v)<=1e-6))?end:null;
+ const apply=properties=>pinned?{...pipeCatalogueProperties(properties,pinned),...(properties?.materialGrade?{materialGrade:properties.materialGrade}:{})}:{...properties,...values};
  const index=access?.index||routeDependencies(route),get=access?.get||((kind,id)=>route[kind]?.[(kind==='nodes'?index.nodes:kind==='segments'?index.segments:index.attachments).get(id)]);
  const pending=[frame.b.id],seen=new Set([frame.b.id]),ids=new Set(),warnings=[];
  for(let i=0;i<pending.length;i++){
@@ -75,7 +79,7 @@ function reducerOutletPlan(route,frame,payload,access){
    ids.add(s.id);seen.add(s.to);pending.push(s.to);
   }
  }
- return {values,ids,warnings};
+ return {apply,ids,warnings};
 }
 export function insertPipeAttachment(route,payload,access=null,allocateId=uid){
   const f=segmentFrame(route,payload.segmentId,access?.frame);
@@ -148,9 +152,9 @@ export function insertPipeAttachment(route,payload,access=null,allocateId=uid){
     else{e.lastPoint=offsetPoint(add(f.a,f.axis,d),e);e.anchor=null;e.warning='Attachment lies within inserted fitting; reattach to pipe';}
   }
   if(outlet){
-    s2.properties={...s2.properties,...outlet.values};
+    s2.properties=outlet.apply(s2.properties);
     // Existing downstream overrides unrelated to size/wall remain intact.
-    route.segments=route.segments.map(s=>outlet.ids.has(s.id)?{...s,properties:{...s.properties,...outlet.values}}:s);
+    route.segments=route.segments.map(s=>outlet.ids.has(s.id)?{...s,properties:outlet.apply(s.properties)}:s);
     if(outlet.warnings.length)record.warning=outlet.warnings.join('; ');
   }
   route.engineering.push(record);return record;

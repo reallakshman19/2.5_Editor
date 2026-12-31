@@ -114,7 +114,7 @@ export function makeIsoInstance(id, layer, line, comp, color, vw, fnw, tris, edg
   } else {
     skel = { kind: 'feat', p0: center, p1: center, r: Math.max(50, Math.hypot(ext[0], ext[1], ext[2]) * 0.28) };
   }
-  return { id, layer, line, comp, color, vw, fnw, tris, edges, bmin, bmax, center, orig: orig || center, ext, skel, pipe, meta: m };
+  return { id, layer, line, comp, color, vw, fnw, tris, edges, bmin, bmax, center, orig: orig || center, ext, skel, pipe, ends: endPts, meta: m };
 }
 
 export function finalizeIsoScene(title, rawInstances, metaInfo = {}) {
@@ -435,7 +435,10 @@ export function isoPartMeta(c, ent = {}) {
     Pipeline: line,
     Name: a.NAME || ownerId,
     NominalBore: rawType === 'PIPE' ? reportedPipeNominalSize(c) : a.SIZE ?? g.bore ?? '',
-    BranchBore: a.BRANCH_BORE ?? g.branchBore ?? '',
+    BranchBore: a.BRANCH_BORE || a.BRANCH_SIZE || g.branchBore || '',
+    ANGLE: a.ANGLE ?? '',
+    FACING: comp === 'FLANGE' ? a.FACING ?? '' : '',
+    Subtype: SUPPORT_CATS.has(comp) || comp === 'PIPE' ? '' : String(a.SUBTYPE ?? '').replace(/[_-]+/g, ' '),
     SCHEDULE: a.SCHEDULE ?? g.schedule ?? '',
     'PIPING-CLASS': a['PIPING-CLASS'] ?? a.CLASS ?? '',
     RATING: a.RATING ?? '',
@@ -446,6 +449,17 @@ export function isoPartMeta(c, ent = {}) {
     'STEEL-SECTION': a['STEEL-SECTION'] ?? '',
   };
   return { comp, line, meta };
+}
+
+const NOT_ON_ISO = new Set(['BOLT', 'GUIDE', 'LINE_GUIDE', 'SPLINE_GUIDE', 'MESSAGE-CIRCLE', 'MESSAGE-SQUARE', 'ANNOTATION', 'PROXY_DXF_ENTITY']);
+/** A pyramid with its tip on the pipe wall: below a level pipe, beside a standing one. */
+function supportMark(at, bore, axis) {
+  const standing = axis && Math.abs(axis[1]) > 0.7 * Math.hypot(...axis), r = bore * 0.55, h = Math.max(80, bore * 0.7), w = h * 0.45;
+  const put = (out, a, b) => (standing ? [at[0] - out, at[1] + a, at[2] + b] : [at[0] + a, at[1] - out, at[2] + b]);
+  const m = weldTriMesh([put(r, 0, 0), put(r + h, -w, -w), put(r + h, w, -w), put(r + h, w, w), put(r + h, -w, w)], [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [1, 4, 3, 2]].map(f => (standing ? [...f].reverse() : f)), 28);
+  const bmin = [Infinity, Infinity, Infinity], bmax = [-Infinity, -Infinity, -Infinity];
+  m.v.forEach((x, i) => { bmin[i % 3] = Math.min(bmin[i % 3], x); bmax[i % 3] = Math.max(bmax[i % 3], x); });
+  return { ...m, bmin, bmax };
 }
 
 export function captureEditorSelectionToIsoScene({ components = [], snapshot, occurrences=null, selectionIds = [], title = 'Smart 2D selection' }) {
@@ -490,9 +504,19 @@ export function captureEditorSelectionToIsoScene({ components = [], snapshot, oc
     const { comp, line, meta } = isoPartMeta(c, ent);
     const orig = toIsoMmPt(g.origin || g.cp || g.ep1) || [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2];
     const p0 = toIsoMmPt(g.ep1), p1 = toIsoMmPt(g.ep2);
-    rawInstances.push(makeIsoInstance(rawInstances.length, `${line}_${comp}`, line, comp, DEFAULT_COMP_COLORS[comp] || [46, 125, 199], welded.v, welded.n, welded.t, welded.e, [minX, minY, minZ], [maxX, maxY, maxZ], orig, meta, p0 && p1 ? { p0, p1 } : null));
+    rawInstances.push(makeIsoInstance(rawInstances.length, `${line}_${comp}`, line, comp, DEFAULT_COMP_COLORS[comp] || [46, 125, 199], welded.v, welded.n, welded.t, welded.e, [minX, minY, minZ], [maxX, maxY, maxZ], orig, meta, p0 && p1 ? { p0, p1, cp: toIsoMmPt(g.cp), bp: toIsoMmPt(g.bp), face: g.flangeMatingFace ?? null } : null));
+  }
+  // A support is often only a symbol in the model. It still has a place and a line in the bill of materials.
+  const drawnIds = new Set((snapshot?.entities || []).flatMap(e => [e.id, e.ownerId])), shapeless = new Map();
+  for (const c of components) {
+    if (!c || drawnIds.has(c.id) || (selSet && !selSet.has(c.id))) continue;
+    const at = toIsoMmPt(c.geometry?.origin);
+    if (String(c.type).toUpperCase() !== 'SUPPORT' || !at) { if (c.geometry && !NOT_ON_ISO.has(String(c.type).toUpperCase())) shapeless.set(c.type, (shapeless.get(c.type) || 0) + 1); continue; }
+    const { comp, line, meta } = isoPartMeta(c), mark = supportMark(at, Number(c.geometry.bore) || 100, toIsoMmPt(c.geometry.pipeAxis));
+    rawInstances.push(makeIsoInstance(rawInstances.length, `${line}_${comp}`, line, comp, DEFAULT_COMP_COLORS[comp] || DEFAULT_COMP_COLORS.SUPPORT, mark.v, mark.n, mark.t, mark.e, mark.bmin, mark.bmax, at, meta, null));
   }
   const warnings = selSet ? [`Filtered to ${rawInstances.length} selected part(s) from the editor`] : [`Loaded all ${rawInstances.length} parts from the editor`];
+  if (shapeless.size) warnings.push('Without a shape, so neither drawn nor counted: ' + [...shapeless].map(([type, n]) => `${n} ${type}`).join(', ') + '.');
   if(!occurrences)warnings.push('Current model occurrence inventory unavailable; drawing quantities are unqualified.');
   return finalizeIsoScene(title, rawInstances, { rotAxis: 'Y', sourceKind: 'editor-selection', warnings, occurrences });
 }

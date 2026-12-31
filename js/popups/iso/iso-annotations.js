@@ -1,5 +1,6 @@
-// MTO computation, 3D dimension chains, topological splitting, and R0-R2 anti-clash annotation placement.
+// MTO computation, topological splitting, and R0-R2 anti-clash annotation placement.
 import { FAB_TYPES, FITTING_TYPES, VALVE_CATS } from './iso-hlr-math.js';
+import { dimensionNotes, placeDimensions, placeNotes } from './iso-dimension-layout.js';
 import { CORNER_WITHOUT_FITTING } from '../../../core/engineering/visual-route-corner.js';
 
 export function evalTemplate(tpl, props) {
@@ -25,7 +26,7 @@ export function truncateForCol(text, colWMm, fzMm, bold) {
   return s.length <= 2 ? s : s + '..';
 }
 
-const rectOverlap = (a, b, pad = 1.0) => !(a[2] + pad <= b[0] || b[2] + pad <= a[0] || a[3] + pad <= b[1] || b[3] + pad <= a[1]);
+export const rectOverlap = (a, b, pad = 1.0) => !(a[2] + pad <= b[0] || b[2] + pad <= a[0] || a[3] + pad <= b[1] || b[3] + pad <= a[1]);
 const segsIntersectCoords = (ax, ay, bx, by, cx, cy, dx, dy) => {
   const ux = bx - ax, uy = by - ay, vx = dx - cx, vy = dy - cy;
   const d1 = ux * (cy - ay) - uy * (cx - ax), d2 = ux * (dy - ay) - uy * (dx - ax);
@@ -33,7 +34,7 @@ const segsIntersectCoords = (ax, ay, bx, by, cx, cy, dx, dy) => {
   const d3 = vx * (ay - cy) - vy * (ax - cx), d4 = vx * (by - cy) - vy * (bx - cx);
   return (d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0);
 };
-const segHitsRect = (x0, y0, x1, y1, r, pad = 0) => {
+export const segHitsRect = (x0, y0, x1, y1, r, pad = 0) => {
   const rx0 = r[0] - pad, ry0 = r[1] - pad, rx1 = r[2] + pad, ry1 = r[3] + pad;
   if ((x0 < rx0 && x1 < rx0) || (x0 > rx1 && x1 > rx1) || (y0 < ry0 && y1 < ry0) || (y0 > ry1 && y1 > ry1)) return false;
   if ((x0 >= rx0 && x0 <= rx1 && y0 >= ry0 && y0 <= ry1) || (x1 >= rx0 && x1 <= rx1 && y1 >= ry0 && y1 <= ry1)) return true;
@@ -97,59 +98,6 @@ export function clipSegToRect2D(x0, y0, x1, y1, r) {
   return t1 - t0 < 1e-4 ? null : [x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1];
 }
 
-export function buildDimensionChains(scene, includeIds) {
-  const idSet = includeIds ? new Set(includeIds) : null;
-  const active = idSet ? scene.instances.filter(x => idSet.has(x.id)) : scene.instances;
-  const pipes = active.filter(x => x.pipe), allPipes = scene.instances.filter(x => x.pipe);
-  const groups = new Map();
-  for (const inst of pipes) {
-    const ax = inst.pipe.axis, ot = [0, 1, 2].filter(k => k !== ax);
-    const key = `${inst.line}|${ax}|${Math.round(inst.pipe.p0[ot[0]] / 5) * 5}|${Math.round(inst.pipe.p0[ot[1]] / 5) * 5}`;
-    if (!groups.has(key)) groups.set(key, { line: inst.line, ax, ot, grp: [] });
-    groups.get(key).grp.push(inst);
-  }
-  const chains = [];
-  for (const { line, ax, ot, grp } of groups.values()) {
-    const cMin = Math.min(...grp.map(it => Math.min(it.pipe.p0[ax], it.pipe.p1[ax])));
-    const cMax = Math.max(...grp.map(it => Math.max(it.pipe.p0[ax], it.pipe.p1[ax])));
-    if (cMax - cMin < 250) continue;
-    const base = [0, 0, 0]; base[ot[0]] = grp[0].pipe.p0[ot[0]]; base[ot[1]] = grp[0].pipe.p0[ot[1]];
-    const snapEnd = (val, dir) => {
-      const pt = [...base]; pt[ax] = val; let bestVal = val, bestDist = 320;
-      for (const other of scene.instances) {
-        if (other.comp !== 'ELBOW' && other.comp !== 'TEE') continue;
-        const g = Math.hypot(Math.max(0, other.bmin[0] - pt[0], pt[0] - other.bmax[0]), Math.max(0, other.bmin[1] - pt[1], pt[1] - other.bmax[1]), Math.max(0, other.bmin[2] - pt[2], pt[2] - other.bmax[2]));
-        if (g < 40) for (const pa of allPipes) {
-          if (pa.pipe.axis === ax) continue;
-          const g2 = Math.hypot(Math.max(0, other.bmin[0] - pa.bmax[0], pa.bmin[0] - other.bmax[0]), Math.max(0, other.bmin[1] - pa.bmax[1], pa.bmin[1] - other.bmax[1]), Math.max(0, other.bmin[2] - pa.bmax[2], pa.bmin[2] - other.bmax[2]));
-          if (g2 < 40) {
-            const cc = Math.round(pa.pipe.p0[ax]);
-            if (((dir < 0 && cc < val) || (dir > 0 && cc > val)) && Math.abs(cc - val) < bestDist) { bestDist = Math.abs(cc - val); bestVal = cc; }
-          }
-        }
-      }
-      return bestVal;
-    };
-    const sMin = snapEnd(cMin, -1), sMax = snapEnd(cMax, +1);
-    const pStart = [...base], pEnd = [...base]; pStart[ax] = sMin; pEnd[ax] = sMax;
-    const stations = [sMin, sMax];
-    for (const other of active) {
-      if (other.line !== line || ['PIPE', 'ELBOW', 'FLANGE', 'GASKET', 'ANCHOR'].includes(other.comp)) continue;
-      if (Math.hypot(other.orig[ot[0]] - base[ot[0]], other.orig[ot[1]] - base[ot[1]]) < 180) {
-        const va = Math.round(((other.comp === 'TEE' || other.comp === 'VALVE') ? other.center[ax] : other.orig[ax]) / 10) * 10;
-        if (va > sMin + 150 && va < sMax - 150) stations.push(va);
-      }
-    }
-    stations.sort((a, b) => a - b);
-    const clean = [stations[0]];
-    for (let i = 1; i < stations.length; i++) if (stations[i] - clean[clean.length - 1] >= 80) clean.push(stations[i]);
-    if (Math.abs(clean[clean.length - 1] - sMax) < 80) clean[clean.length - 1] = sMax;
-    const repPipe = grp.reduce((a, b) => (b.pipe.lengthMm > a.pipe.lengthMm ? b : a), grp[0]);
-    chains.push({ line, ax, base, pStart, pEnd, overallMm: Math.round(sMax - sMin), stations: clean, repPipe });
-  }
-  return chains;
-}
-
 export function findBestSplitJunction(scene, idsArr) {
   const pref = { TEE: 0, REDUCER: 1, VALVE: 2, ELBOW: 3 };
   let best = null;
@@ -195,12 +143,18 @@ export function deriveContinuations(scene, sheets) {
   }
 }
 
-/** What the rows weigh together. A row with an unknown weight makes the total partial, never zero. */
+/**
+ * What the rows weigh together. A row with an unknown weight makes the total partial, never zero. A weight that the
+ * catalogue gives but that cannot be right carries a star.
+ */
 export function mtoWeightTotal(rows) {
   const items = rows.filter(r => r.kind === 'item'), open = items.filter(r => r.wtOpen).length;
-  const kg = items.reduce((s, r) => s + r.wtVal, 0);
-  return { kg, open, text: !open ? `${kg.toFixed(1)} kg` : kg > 0 ? `${kg.toFixed(1)} kg + ${open} NOT STATED` : 'NOT STATED' };
+  const kg = items.reduce((s, r) => s + r.wtVal, 0), doubt = items.some(r => r.wtDoubt) ? ' (* NOT CONFIRMED)' : '';
+  return { kg, open, doubt, text: (!open ? `${kg.toFixed(1)} kg` : kg > 0 ? `${kg.toFixed(1)} kg + ${open} NOT STATED` : 'NOT STATED') + doubt };
 }
+
+/** "FLANGE WN", "GATE VALVE": a kind on its own does not say what to buy. */
+const withKind = (part, kind) => (!kind ? part : String(kind).toUpperCase().includes(part) ? String(kind) : part === 'VALVE' ? `${kind} ${part}` : `${part} ${kind}`);
 
 export function buildMtoRows(scene, includeIds, st, lineVisible) {
   const idSet = includeIds ? new Set(includeIds) : null;
@@ -235,10 +189,10 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
       if (explicitDesc) desc = explicitDesc;
       else if (tp === 'TEE') desc = ['TEE', nb && br ? `${nb}x${br}` : nb, sch ? `SCH ${sch}` : ''].filter(Boolean).join(' ');
       else if (tp === 'REDUCER') desc = ['REDUCER', nb && br ? `${nb}x${br}` : (m.Name || '')].filter(Boolean).join(' ');
-      else if (tp === 'ELBOW') desc = [m.ANGLE ? `${m.ANGLE} DEG` : '', m.Subtype || 'ELBOW', sch ? `SCH ${sch}` : ''].filter(Boolean).join(' ');
-      else if (tp === 'VALVE') desc = [m.Subtype || m.ComponentType || 'VALVE', m['END-TYPE'] || m.EndType || '', m.RATING ? `#${m.RATING}` : ''].filter(Boolean).join(' ');
-      else if (tp === 'FLANGE') desc = [m.Subtype || 'FLANGE', m.RATING ? `#${m.RATING}` : '', m.FACING || m.Facing || ''].filter(Boolean).join(' ');
-      else if (tp === 'GASKET') desc = [m.Subtype || 'GASKET', m.RATING ? `#${m.RATING}` : '', m.MATERIAL || mat].filter(Boolean).join(' ');
+      else if (tp === 'ELBOW') desc = [m.ANGLE ? `${+(+m.ANGLE).toFixed(1) || m.ANGLE} DEG` : '', withKind('ELBOW', m.Subtype), sch ? `SCH ${sch}` : ''].filter(Boolean).join(' ');
+      else if (tp === 'VALVE') desc = [withKind('VALVE', m.Subtype || m.ComponentType), m['END-TYPE'] || m.EndType || '', m.RATING ? `#${m.RATING}` : ''].filter(Boolean).join(' ');
+      else if (tp === 'FLANGE') desc = [withKind('FLANGE', m.Subtype), m.RATING ? `#${m.RATING}` : '', m.FACING || m.Facing || ''].filter(Boolean).join(' ');
+      else if (tp === 'GASKET') desc = [withKind('GASKET', m.Subtype), m.RATING ? `#${m.RATING}` : '', m.MATERIAL || mat].filter(Boolean).join(' ');
       else if (tp === 'OLET') desc = [m.Subtype || 'OLET', (m['CATALOGUE-RECORD-ID'] || '').split('|').pop() || (br ? `x${br}` : '')].filter(Boolean).join(' ');
       else if (tp !== 'UNCLASSIFIED') desc = m['STEEL-SECTION'] || m.Name || tp;
       key = `${secOrd}|${order[tp] || 9}|${nb}|${desc}|${pcls}|${sch}|${mat}`;
@@ -251,6 +205,7 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
     if (Number.isFinite(mass) && (mass > 0 || (native && mass === 0))) {
       g.wt += mass;
       g.hasWt = true;
+      if (record?.massNote) g.wtDoubt = true;
     } else g.wtOpen = true;
     // Each canonical bolt-set occurrence belongs to its exact gasket, never
     // inferred from the rendered flange size or counted once per mesh.
@@ -275,7 +230,7 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
   const items = Array.from(map.values()).sort((a, b) => a.secOrd - b.secOrd || a.ord - b.ord || b.nb - a.nb || a.desc.localeCompare(b.desc)).map((g, i) => ({
     kind: 'item', pt: String(i + 1), cat: g.section, qty: g.qtyOpen?(g.qty?String(g.qty)+' + ?':'?'):g.unit === 'm' ? `${g.qty.toFixed(2)}m` : String(g.qty), size: g.nbStr,
     desc: g.tags.length ? `${g.desc} [${g.tags.join(',')}]` : g.desc, class: g.pcls, sch: g.sch, mat: g.mat,
-    wt: g.hasWt ? g.wt.toFixed(1) : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen),
+    wt: g.hasWt ? g.wt.toFixed(1) + (g.wtDoubt ? ' *' : '') : '-', wtVal: g.hasWt ? g.wt : 0, wtOpen: Boolean(g.wtOpen), wtDoubt: Boolean(g.wtDoubt),
   }));
   if (!st.mtoSplitFabErect || !items.length) return items;
   const out = [];
@@ -288,57 +243,12 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
 }
 
 export function solveSheetAnnotations(vp, reserved, allGeoSegs, dimChains, calloutSpecs, w3p, st, labelOffsets) {
-  const occupied = [...reserved], placedDims = [], dimLinesAvoid = [], placedCallouts = [], leaderSegs = [];
+  const occupied = [...reserved], placedCallouts = [], leaderSegs = [];
   let stageUsed = 'R0';
   const vx0 = vp.x, vy0 = vp.y, vx1 = vp.x + vp.w, vy1 = vp.y + vp.h;
   const pillOob = r => r[0] < vx0 + 1.5 || r[2] > vx1 - 1.5 || r[1] < vy0 + 1.5 || r[3] > vy1 - 8.5;
-  const evalDimPill = (r, pb = 0.7, pg = 0.6) => {
-    const oob = pillOob(r) ? 1 : 0;
-    let blk = 0; for (const o of occupied) if (rectOverlap(r, o, 0.7)) blk++;
-    let geo = 0; for (let i = 0; i < allGeoSegs.length; i += 2) if (segHitsRect(...allGeoSegs[i], r, pb)) geo++;
-    return oob * 1e6 + blk * 1e4 + geo * 120;
-  };
-  if (st.dimMode !== 'off' && dimChains.length) {
-    const chains = st.dimMode === 'overall' ? [...dimChains].sort((a, b) => b.overallMm - a.overallMm).slice(0, 6) : dimChains;
-    const baseOff = Math.max(4, Number(st.dimOffsetMm) || 14), stepOff = Math.max(3.5, Number(st.dimStepMm) || 10);
-    const dimFz = Math.max(1.4, Number(st.dimFontSizeMm) || 2.8), tickSz = Math.max(0.5, Number(st.dimTickSizeMm) || 1.8);
-    for (const ch of chains) {
-      const p0 = w3p(ch.pStart), p1 = w3p(ch.pEnd), dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
-      if (L < 6) continue;
-      let ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-      if (ux < -0.15 || (Math.abs(ux) < 0.15 && uy < 0)) { ux = -ux; uy = -uy; }
-      const tryChainSide = (sNx, sNy, mMul) => {
-        const off = baseOff * mMul, d0 = [p0[0] + sNx * off, p0[1] + sNy * off], d1 = [p1[0] + sNx * off, p1[1] + sNy * off];
-        const mx = (d0[0] + d1[0]) / 2, my = (d0[1] + d1[1]) / 2, txt = `${ch.overallMm}`;
-        const pw = Math.max(approxWMm(txt, dimFz, true) + 2.8, dimFz * 1.4), ph = dimFz + 1.8;
-        const rect = [mx - pw / 2, my - ph / 2, mx + pw / 2, my + ph / 2];
-        return { d0, d1, mx, my, txt, rect, sNx, sNy, pen: evalDimPill(rect) };
-      };
-      let ov = tryChainSide(nx, ny, 1);
-      for (const [snx, sny, mul] of [[nx, ny, 1], [-nx, -ny, 1], [nx, ny, 1.38], [-nx, -ny, 1.38], [nx, ny, 1.82], [-nx, -ny, 1.82]]) {
-        const cand = tryChainSide(snx, sny, mul);
-        if (cand.pen < ov.pen) ov = cand;
-        if (ov.pen === 0) break;
-      }
-      occupied.push(ov.rect); dimLinesAvoid.push([ov.d0[0], ov.d0[1], ov.d1[0], ov.d1[1]]);
-      placedDims.push({ p0, p1, d0: ov.d0, d1: ov.d1, mx: ov.mx, my: ov.my, ux, uy, nx: ov.sNx, ny: ov.sNy, rect: ov.rect, txt: ov.txt, tickSz, dimFz, color: ch.repPipe.color, isChain: false });
-      if (st.dimMode === 'full' && ch.stations.length >= 3 && L >= 18) {
-        const st2 = ch.stations.map(sVal => { const pt = [...ch.base]; pt[ch.ax] = sVal; return { sVal, pt2: w3p(pt) }; });
-        for (let k = 0; k < st2.length - 1; k++) {
-          const a = st2[k], b = st2[k + 1], sl = Math.hypot(b.pt2[0] - a.pt2[0], b.pt2[1] - a.pt2[1]);
-          if (sl < 7) continue;
-          const sgOff = Math.max(4, baseOff - stepOff * 0.55);
-          const da = [a.pt2[0] + ov.sNx * sgOff, a.pt2[1] + ov.sNy * sgOff], db = [b.pt2[0] + ov.sNx * sgOff, b.pt2[1] + ov.sNy * sgOff];
-          const txt = `${Math.round(b.sVal - a.sVal)}`, smx = (da[0] + db[0]) / 2, smy = (da[1] + db[1]) / 2;
-          const sgFz = dimFz * 0.86, pw = approxWMm(txt, sgFz, false) + 2.2, ph = sgFz + 1.4;
-          const rect = [smx - pw / 2, smy - ph / 2, smx + pw / 2, smy + ph / 2];
-          if (evalDimPill(rect) >= 9000) continue;
-          occupied.push(rect); dimLinesAvoid.push([da[0], da[1], db[0], db[1]]);
-          placedDims.push({ p0: a.pt2, p1: b.pt2, d0: da, d1: db, mx: smx, my: smy, ux, uy, nx: ov.sNx, ny: ov.sNy, rect, txt, tickSz: tickSz * 0.82, dimFz: sgFz, color: ch.repPipe.color, isChain: true });
-        }
-      }
-    }
-  }
+  const dims = placeDimensions(vp, occupied, allGeoSegs, dimChains, w3p, st), { placedDims } = dims;
+  const notes = placeNotes(dimensionNotes(dims), vp, occupied, allGeoSegs);
   const padMm = Math.max(0.6, Math.min(3.5, Number(st.annoBoxPadMm) || 1.6)), minLdr = Math.max(8, Number(st.annoLeaderMinMm) || 14);
   const items = calloutSpecs.map(c => {
     const bw = Math.max(10, ...c.lines.map((l, idx) => approxWMm(l, c.fzMm, idx === 0))) + 2 * padMm, bh = c.lines.length * c.fzMm * 1.25 + 2 * padMm;
@@ -377,5 +287,5 @@ export function solveSheetAnnotations(vp, reserved, allGeoSegs, dimChains, callo
     }
   }
   const clashCount = placedCallouts.filter(pc => occupied.some(o => o !== pc.box && rectOverlap(pc.box, o, 0))).length;
-  return { placedDims, placedCallouts, clashCount, stageUsed };
+  return { placedDims, omittedDims: dims.omittedDims, undimensioned: dims.undimensioned, notes, placedCallouts, clashCount, stageUsed };
 }

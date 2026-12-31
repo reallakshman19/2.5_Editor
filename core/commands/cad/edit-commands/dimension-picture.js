@@ -1,50 +1,22 @@
 import { DxfBlock } from '../../../../formats/dxf/model/dxf-block.js';
 import { DxfEntity } from '../../../../formats/dxf/model/dxf-entity.js';
-import { nativeTags } from '../../../../formats/dxf/parser/dxf-source-index.js';
 import { attachBlockDefinition, detachBlockDefinition } from './generated-entity.js';
 import { hasFixedDimensionText, linearDimensionEdit } from '../../../../geometry/cad/linear-dimension.js';
+import { adoptOwnDimension, dimensionStyleFields, measuredText } from '../../../../geometry/cad/dimension-measure.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const translate = (p, from, to) => ({ x: p.x + to.x - from.x, y: p.y + to.y - from.y, z: p.z ?? 0 });
 const byBlock = { colorMode: 'BYBLOCK', colorIndex: 0, lineTypeMode: 'BYBLOCK', lineType: 'BYBLOCK' };
 const isLabel = e => e.type === 'TEXT' || e.type === 'MTEXT';
 
-function styleFields(document, dimension) {
-  const name = dimension.attributes.styleName || 'STANDARD';
-  const tags = document.tables.dimStyles.getRecord(name)?.source.rawTags ?? [];
-  const values = new Map(nativeTags(tags).map(t => [t.code, t.value]));
-  // Per-dimension style overrides are typed code/value pairs in ACAD DSTYLE XDATA.
-  const raw = dimension.source.rawTags;
-  const start = raw.findIndex((tag, i) => tag.code === 1000 && tag.value.trim() === 'DSTYLE' &&
-    raw[i + 1]?.code === 1002 && raw[i + 1].value.trim() === '{');
-  if (start >= 0) {
-    for (let i = start + 2; raw[i]?.code === 1070 && raw[i + 1]?.code >= 1000; i += 2) {
-      values.set(Number(raw[i].value), raw[i + 1].value);
-    }
-  }
-  return values;
-}
-
 function pictureText(edit, fields) {
   if (edit.text === ' ') return '';
-  if (hasFixedDimensionText(edit.text)) return edit.text;
-  const value = edit.next.length * (Number(fields.get(144)) || 1);
-  const rounding = Number(fields.get(45));
-  const measured = rounding > 0 ? Math.round(value / rounding) * rounding : value;
-  const precision = fields.has(271) ? Math.max(0, Math.min(8, Number(fields.get(271)) || 0)) : 4;
-  let number = measured.toFixed(precision);
-  const suppress = Number(fields.get(78)) || 0;
-  if ((!fields.has(271) || (suppress & 8)) && number.includes('.')) number = number.replace(/\.?0+$/, '');
-  if (suppress & 4) number = number.replace(/^(-?)0\./, '$1.');
-  const separator = Number(fields.get(278));
-  if (separator > 0 && separator < 65536 && separator !== 46) number = number.replace('.', String.fromCharCode(separator));
-  const format = edit.text || fields.get(3)?.trim() || '<>';
-  return format.includes('<>') ? format.replaceAll('<>', () => number) : number + format;
+  return hasFixedDimensionText(edit.text) ? edit.text : measuredText(edit.text, edit.next.length, fields);
 }
 
 function rebuildPicture(document, dimension, edit, template) {
   const { before, next, points } = edit;
-  const fields = styleFields(document, dimension);
+  const fields = dimensionStyleFields(document, dimension);
   const label = template?.entities.find(isLabel);
   const line = template?.entities.find(e => e.type === 'LINE');
   const text = pictureText(edit, fields);
@@ -125,6 +97,7 @@ function rebuildPicture(document, dimension, edit, template) {
 }
 
 export function applyLinearDimensionEdit(document, entity, updates, changeSet, prior = null) {
+  if (updates.text == null) adoptOwnDimension(entity);
   const edit = linearDimensionEdit(entity, updates);
   const template = document.getBlock(entity.attributes.blockName);
   let picture = prior;

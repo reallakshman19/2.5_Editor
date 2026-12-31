@@ -1,3 +1,4 @@
+import {linearDimension} from '../../../geometry/cad/linear-dimension.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDistance,clipConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
@@ -57,6 +58,7 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
       const dp=g.defPoints || {},dt=(e.attributes?.dimType??0)&7;
       if(dt===4 && dp.p10 && (dp.p14 || dp.p11))return [line(dp.p10,dp.p14 || dp.p11)];
       if(dp.p13 && dp.p14 && dp.p10) {
+        const ends=linearDimension(e);if(ends)return [line(dp.p13,ends.start),line(dp.p14,ends.end),line(ends.start,ends.end)];
         const z=dp.p10.z??0,horiz=dt===0 && Math.abs(dp.p10.x-dp.p14.x)<1e-3 && Math.abs(dp.p10.y-dp.p14.y)>=1e-3;
         const vert=dt===0 && Math.abs(dp.p10.y-dp.p14.y)<1e-3 && Math.abs(dp.p10.x-dp.p14.x)>=1e-3;
         const ext1=horiz?{x:dp.p13.x,y:dp.p10.y,z}:vert?{x:dp.p10.x,y:dp.p13.y,z}:{x:dp.p13.x+(dp.p10.x-dp.p14.x),y:dp.p13.y+(dp.p10.y-dp.p14.y),z};

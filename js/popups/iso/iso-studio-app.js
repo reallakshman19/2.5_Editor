@@ -3,6 +3,7 @@ import { DEFAULT_COMP_COLORS, applyDwfXmlMetadataToScene, captureEditorSelection
 import { extractDwfArchive, parseW3dToScene } from './iso-dwf-reader.js';
 import { DEFAULT_PAGE_STYLE, ISO_ELEV_DEG, scoreCamera, snapNearestZeroClash, wrapAngle180 } from './iso-hlr-math.js';
 import { deriveContinuations, findBestSplitJunction } from './iso-annotations.js';
+import { omittedText } from './iso-dimension-layout.js';
 import { buildActiveSheetMtoCsv, buildActiveSheetSvg, buildMultiSheetPdfBytes, buildPlanJsonObject, getPaperDims, getSheetStyle, makeCanvasTarget, renderSheetToTarget } from './iso-layout-export.js';
 import { escHtml } from '../shared/popup-dialog-host.js';
 
@@ -141,6 +142,10 @@ export function mountIsoStudioApp(doc, { initialScene = null, initialPlan = null
     const pill = $('clashHeaderPill'); pill.textContent = `3D:${lastLayout.clash3d.hardCount} | Hard:${cl} (${lastLayout.anno.stageUsed})`;
     pill.className = `clash-pill ${cl === 0 ? 'ok' : 'warn'}`;
     $('sheetStatsBar').textContent = `Sheet ${state.activeIdx + 1}/${state.sheets.length} | Scale 1:${Math.round(lastLayout.effScale)} | Placed ${lastLayout.anno.placedCallouts.length} tags, ${lastLayout.anno.placedDims.length} dims`;
+    const gone = lastLayout.anno.omittedDims, box = $('dimOmitted');
+    box.hidden = !gone.length;
+    box.querySelector('summary').textContent = `${gone.length} dimension${gone.length === 1 ? '' : 's'} not on this sheet`;
+    box.querySelector('ul').replaceChildren(...gone.map(o => { const li = doc.createElement('li'); li.textContent = `${omittedText(o)} (${o.why})`; return li; }));
     if (cropDrag) {
       ctx.save(); ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
       ctx.strokeRect(cropDrag.x1, cropDrag.y1, cropDrag.x2 - cropDrag.x1, cropDrag.y2 - cropDrag.y1); ctx.restore();

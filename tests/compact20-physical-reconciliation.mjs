@@ -5,6 +5,21 @@ const sort=rows=>[...rows].sort((a,b)=>a.id.localeCompare(b.id));
 // Segment lengths are published since WT-01 E-53. The benchmark predates them and holds null, so each
 // one is checked against the pinned anchors below instead of against the pinned record.
 const withoutLength=({length,...segment})=>segment;
+// The editor that wrote the benchmark gave a support a bore of 25 mm, although the project states none and the pipe
+// there is DN 65. Nothing backs that 25. The export now leaves the bore of a support empty and states the size and
+// schedule of its pipe, so for the two supports exactly these values are expected instead of the pinned ones.
+const SUPPORT_NOW={bore:null,size:'65',schedule:'40'},INVENTED_BORE=25;
+function supportAsNow(c){
+ if(c.type!=='SUPPORT')return c;
+ assert.equal(c.bore,INVENTED_BORE,'Historical baseline must not silently change');
+ const {bore,size,schedule}=SUPPORT_NOW,named=a=>({...a,SIZE:size,SCHEDULE:schedule});
+ return {...c,bore,sizeRaw:size,rawAttributes:named(c.rawAttributes),normalized:{...c.normalized,nps:size,schedule},derived:{...c.derived,bore,engineeringAttributes:named(c.derived.engineeringAttributes)}};
+}
+const pinnedNow={
+ Components:supportAsNow,
+ Ports:p=>p.role==='SUPPORT_POINT'?{...p,bore:SUPPORT_NOW.bore}:p,
+ Segments:s=>s.type==='SUPPORT_ASSOCIATION'?{...s,bore:SUPPORT_NOW.bore}:s,
+};
 const comparable={Components:c=>withoutDimensions(c),Segments:withoutLength};
 const withoutDimensions=c=>{const {dimensions,...derived}=c.derived||{};return {...c,derived};};
 // Independent oracle for the immutable R22 benchmark, not a call back to the
@@ -14,7 +29,7 @@ export function reconcileCompactPhysical(actual,pinned,receipt){
  for(const [k,n] of Object.entries(counts)){
   assert.equal(actual[k].length,n,k);assert.equal(pinned[k].length,n,k);
   assert.equal(new Set(actual[k].map(x=>x.id)).size,n,k+' unique IDs');
-  const project=comparable[k]||(x=>x);assert.deepEqual(sort(actual[k]).map(project),sort(pinned[k]).map(project),k+' source and incidence');
+  const project=comparable[k]||(x=>x);assert.deepEqual(sort(actual[k]).map(project),sort(pinned[k]).map(pinnedNow[k]||(x=>x)).map(project),k+' source and incidence');
  }
  for(const s of actual.Segments){
   assert.equal(pinned.Segments.find(x=>x.id===s.id).length,null,'Historical baseline must not silently change');

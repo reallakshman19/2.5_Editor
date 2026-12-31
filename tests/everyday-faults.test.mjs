@@ -19,7 +19,9 @@ test('Auto Tee refuses steel, also when a candidate is handed in',()=>{
 test('Pipe connectivity leaves steel out and still reports the pipe',async()=>{
  const d=new EngineeringDiagnostics();for(const r of frame.routes)d.updateRoute(r);
  d.updateRoute({id:'P',nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:500,y:0,z:0}],segments:[{id:'s',from:'a',to:'b',kind:'PIPE'}],spec:{custom:{odMm:60}}});
- const r=await d.result();assert.deepEqual(r.counts,{OPEN_END:2});assert.equal(r.networkCount,1);
+ const r=await d.result();
+ // Two open ends of the pipe, and what this bare pipe does not state. The steel adds nothing.
+ assert.deepEqual({...r.counts},{OPEN_END:2,PIPE_SIZE_UNAVAILABLE:1,PIPE_WALL_UNAVAILABLE:1,PIPE_SCHEDULE_UNASSIGNED:1,PIPE_CLASS_UNASSIGNED:1,PIPE_MATERIAL_UNASSIGNED:1});assert.equal(r.networkCount,1);
 });
 test('A corner that is only drawn is not listed as an elbow',()=>{
  const drawn={type:'ELBOW',attributes:{'ENGINEERING-BEND-BASIS':'VISUAL_CORNER_ONLY'}},real={type:'ELBOW',attributes:{SIZE:'DN50'}};

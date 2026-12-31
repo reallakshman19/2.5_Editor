@@ -148,6 +148,7 @@ export function buildIsoStudioBodyHtml() {
           <div class="field"><label>Dim Mode</label><select id="optDimMode"><option value="full" selected>Full Chains</option><option value="overall">Overall Only</option><option value="off">Off</option></select></div>
           <div class="field"><label>Terminator</label><select id="optDimTerminator"><option value="tick" selected>Tick</option><option value="arrow">Arrow</option></select></div>
         </div>
+        <details id="dimOmitted" hidden style="font-size:11px;margin:4px 0"><summary></summary><ul style="margin:4px 0 0 16px;padding:0"></ul></details>
         <label>Dim Text <span id="dimFontVal">2.80 mm</span></label><input type="range" id="dimFontSizeMm" min="1.4" max="10.0" step="0.1" value="2.8" />
         <label>Line Callout</label><input type="text" id="lineTemplate" value="{NominalBore} -{Pipeline}" />
         <div class="row"><label class="chk"><input type="checkbox" id="optShowLineLbl" checked /> Lines</label><label class="chk"><input type="checkbox" id="optShowSuppLbl" checked /> Supports</label><label class="chk"><input type="checkbox" id="optShowFitLbl" /> Fittings</label><label class="chk"><input type="checkbox" id="optShowContLbl" checked /> Cont.</label></div>

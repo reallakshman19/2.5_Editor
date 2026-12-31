@@ -1,7 +1,7 @@
 // Fittings that are kept beside the lines (from an import, or converted at a corner) in a parts change.
 // Their ends are tied to the lines by metadata.portRefs. See part-change-geometry.js.
 import {withoutDimensions} from './replace-pipe-fitting.js';
-import {catalogueOccurrencePayload} from './catalogue-authoring.js';
+import {catalogueMass,catalogueOccurrencePayload} from './catalogue-authoring.js';
 import {normalizeInlineComponent} from '../../editor/route-engine-utils.js';
 import {inheritOccurrenceRating} from './engineering-properties.js';
 const EPS=1e-3,off=(a,b)=>!a||!b||Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)>EPS,mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -19,7 +19,7 @@ const CATALOGUE=/^(SUBTYPE|TYPE|CLASS|RATING|ENGINEERING-RATING-BASIS|SIZE|FACIN
 export function redefineComponent(piece,edit,points,detail,route){
  const c=piece.component,row=edit.row,old=c.metadata?.source||{},where={};piece.roles.forEach((k,i)=>{where[FIELD[k]]=points[i];});
  const centre=where.cp||mid(where.ep1,where.ep2),fields=catalogueOccurrencePayload(row),payload={...withoutDimensions(old),...fields,id:c.id,component:c.type,...(old.routeId?{routeId:old.routeId}:{}),...where,point:centre,origin:centre,provenance:'catalogue'};
- if(c.type==='ELBOW'){const rad=detail.angle*Math.PI/180,radiusMm=detail.tangent/Math.tan(rad/2);Object.assign(payload,{angle:detail.angle,length:detail.tangent,centerToEnd:detail.tangent,radiusMm,arcLengthMm:radiusMm*rad});}
+ if(c.type==='ELBOW'){const rad=detail.angle*Math.PI/180,radiusMm=detail.tangent/Math.tan(rad/2);Object.assign(payload,{angle:detail.angle,length:detail.tangent,centerToEnd:detail.tangent,radiusMm,arcLengthMm:radiusMm*rad});if(!catalogueMass(row,{angle:detail.angle}).dryMassKg)delete payload.dryMassKg;}
  if(c.type==='TEE')payload.branchLength=row.branchCenterToEnd;
  const next=normalizeInlineComponent(payload,{model:{routes:route?[route]:[]},selection:{}}),kept=Object.fromEntries(Object.entries(c.attributes||{}).filter(([k])=>!CATALOGUE.test(k)));
  const attributes=inheritOccurrenceRating({...next.attributes,...kept},route?.spec);

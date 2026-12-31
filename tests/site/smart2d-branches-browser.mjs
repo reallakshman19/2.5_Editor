@@ -304,7 +304,10 @@ async function synthetic() {
     await recovery.getByRole('button',{name:'Restore copy'}).click();
     await waitLinks(page,2);
     assert.deepEqual((await readState(page)).links,savedLinks);
-    await pickerOpen(page,project.localPath,4);
+    // A restored copy is not on a file, so opening another project asks first.
+    const opening=pickerOpen(page,project.localPath,4);
+    await page.locator('.unsaved-work-dialog').getByRole('button',{name:"Don't save"}).click();
+    await opening;
     assert.deepEqual((await readState(page)).links,savedLinks);
     assert.deepEqual(errors,[]);
     receipts.synthetic={navigationMs,load,links:savedLinks.length,undoRedo:true,recovered:true,solid3d:true,uxmlLinks:savedLinks.length,

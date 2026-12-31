@@ -8,6 +8,7 @@ import {addGenerated} from './edit-commands/generated-entity.js';
 import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
 import {affinePoint} from '../../../geometry/cad/affine3d.js';
 import {transformHatch} from '../../../geometry/cad/native-hatch.js';
+import {adoptOwnDimension,refreshMeasurement,turnDimension} from '../../../geometry/cad/dimension-measure.js';
 import { translationAffine, rotationAffine, scaleAffine, transformConic } from '../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/transform-commands.js
@@ -184,6 +185,7 @@ export function applyRotation(entity, center, angleDeg, seen=new Set()) {
     }
   }
 
+  turnDimension(entity, d => ({ x: d.x * cos - d.y * sin, y: d.x * sin + d.y * cos }));
   for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);rotatePoint(pt, center, cos, sin);}
   transformDefPoints(entity, seen, (pt) => rotatePoint(pt, center, cos, sin));
 
@@ -262,7 +264,9 @@ function applyScaling(entity, center, sx, sy, sz, seen=new Set()) {
   }
 
   for(const pt of g.points||[])if(pt&&!seen.has(pt)){seen.add(pt);scalePoint(pt, center, sx, sy, sz);}
+  if (entity.type === 'DIMENSION') { adoptOwnDimension(entity); if (sx !== sy) turnDimension(entity, d => ({ x: d.x * sx, y: d.y * sy })); }
   transformDefPoints(entity, seen, (pt) => scalePoint(pt, center, sx, sy, sz));
+  refreshMeasurement(entity, Math.abs(sx));
 
   if (Array.isArray(g.boundaries)) {
     for (const b of g.boundaries) {

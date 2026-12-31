@@ -1,0 +1,80 @@
+name: Every test file
+# The other checks each run the tests of one part of the program. This one makes sure that no test file is left out:
+# a new *.test.mjs or *.smoke.mjs is found by itself, and the on-screen tests that no other check runs are named here.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PCD_COMMIT: 85e2c1ae0c49703ebbe3e23ae42942852d24ba7d
+jobs:
+  node:
+    name: Node tests ${{ matrix.part }} of 4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: ${{ env.PCD_COMMIT }}
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: npm run prepare:test-fixtures
+      - name: The marked catalogue rows are those of the pinned catalogue
+        if: matrix.part == 1
+        run: node tools/check-catalogue-rows.mjs
+      - run: node tools/run-node-tests.mjs --part ${{ matrix.part }}/4
+  site:
+    name: On-screen tests that no other check runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.PCD_REPOSITORY || format('{0}/PipeComponentData', github.repository_owner) }}
+          ref: ${{ env.PCD_COMMIT }}
+          path: .pcd-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run prepare:runtime -- --source .pcd-upstream
+      - run: node tools/build-site.mjs --source . --out reports/site
+      - run: npx playwright install chromium --with-deps
+      - name: Each test on the packed site
+        run: |
+          bad=''
+          for t in site/cad-f01-source-only-browser site/cad-f02-elbow-revision-browser site/change-panel-browser site/damaged-files-browser site/dwf-export-browser site/picking-browser site/place-on-pipe-browser site/safe-changes-browser designer/run; do
+            echo "::group::$t"; timeout 600 node tests/$t.mjs --site reports/site || bad="$bad $t"; echo '::endgroup::'
+          done
+          [ -z "$bad" ] || { echo "FAILED:$bad"; exit 1; }
+      - name: Each older page test
+        if: always()
+        run: |
+          bad=''
+          for c in cad-hardening ocr-remediation tool-remediation fid07 hud-dynamic; do
+            echo "::group::$c"; timeout 420 npx playwright test --config tests/playwright.$c.config.js --workers=2 --reporter=line || bad="$bad $c"; echo '::endgroup::'
+          done
+          [ -z "$bad" ] || { echo "FAILED:$bad"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: on-screen-tests
+          path: |
+            reports/designer
+            reports/damaged-files
+            tests/test-results
+          if-no-files-found: ignore
