@@ -1,5 +1,6 @@
 import { writeEntity } from './entity-writers/index.js';
 import {encodeNativeTagBlock,encodeNativeValue} from './dxf-native-encoding.js';
+import { escapeDxfText } from './dxf-encoding.js';
 import { nativeTags } from '../parser/dxf-source-index.js';
 import { normalizeHandle } from '../model/dxf-handle-registry.js';
 import { ownStyleOverrides } from '../../../geometry/cad/dimension-measure.js';
@@ -8,6 +9,7 @@ const SUBCLASS = {RAY:'AcDbRay',XLINE:'AcDbXline',MESH:'AcDbSubDMesh',LINE:'AcDb
   TEXT:'AcDbText',MTEXT:'AcDbMText',INSERT:'AcDbBlockReference',LWPOLYLINE:'AcDbPolyline',
   POLYLINE:'AcDb2dPolyline',VERTEX:'AcDb2dVertex',ATTRIB:'AcDbText',ATTDEF:'AcDbText',
   ELLIPSE:'AcDbEllipse',SPLINE:'AcDbSpline',SOLID:'AcDbTrace',TRACE:'AcDbTrace','3DFACE':'AcDbFace',LEADER:'AcDbLeader',DIMENSION:'AcDbDimension',HATCH:'AcDbHatch'};
+const DIMENSION_SUBCLASS=['AcDbAlignedDimension','AcDbAlignedDimension','AcDb2LineAngularDimension','AcDbDiametricDimension','AcDbRadialDimension','AcDb3PointAngularDimension','AcDbOrdinateDimension','AcDbAlignedDimension'];
 const COMMON = new Set([0,5,105,330,8,67,410,62,420,6,48,370,440]);
 const GEOMETRY_CODES={RAY:[10,20,30,11,21,31],XLINE:[10,20,30,11,21,31],MESH:[71,72,91,92,93,94,95,10,20,30,90,140],LINE:[10,20,30,11,21,31],CIRCLE:[10,20,30,40],ARC:[10,20,30,40,50,51],POINT:[10,20,30],
   ATTRIB:[10,20,30,11,21,31,1,2,7,40,41,50,51,70,71,72,73,74],ATTDEF:[10,20,30,11,21,31,1,2,3,7,40,41,50,51,70,71,72,73,74],
@@ -15,7 +17,7 @@ const GEOMETRY_CODES={RAY:[10,20,30,11,21,31],XLINE:[10,20,30,11,21,31],MESH:[71
   LWPOLYLINE:[10,20,38,40,41,42,43,70,90],POLYLINE:[10,20,30,40,41,66,70,71,72],VERTEX:[10,20,30,40,41,42,70,71,72,73,74],
   INSERT:[2,10,20,30,41,42,43,50,66,70,71,44,45],SPLINE:[10,20,30,11,21,31,40,41,70,71,72,73,74],
   ELLIPSE:[10,20,30,11,21,31,40,41,42],SOLID:[10,20,30,11,21,31,12,22,32,13,23,33],TRACE:[10,20,30,11,21,31,12,22,32,13,23,33],'3DFACE':[10,20,30,11,21,31,12,22,32,13,23,33,70],LEADER:[10,20,30,76],
-  DIMENSION:[1,2,3,10,20,30,11,21,31,13,23,33,14,24,34,42,50,52,70],HATCH:[2,10,20,30,41,52,70,71,72,73,75,76,77,78,91,92,93,97,98]};
+  DIMENSION:[1,2,3,10,20,30,11,21,31,12,22,32,13,23,33,14,24,34,15,25,35,16,26,36,40,42,50,52,70],HATCH:[2,10,20,30,41,52,70,71,72,73,75,76,77,78,91,92,93,97,98]};
 
 export function validateNativeEntity(entity, doc) {
   if (!SUBCLASS[entity.type]) throw new Error('Unsupported native record type: '+entity.type);
@@ -37,6 +39,14 @@ export function validateNativeEntity(entity, doc) {
 function checkFinite(v) {
   if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('Invalid finite native record field');
   if (v && typeof v === 'object') for (const [k,x] of Object.entries(v)) if (!['source','rawTags','subEntities','attribs'].includes(k)) checkFinite(x);
+}
+
+/** The style overrides of a dimension in its application data, with the name of the application when it holds nothing else. */
+function ownOverrideTags(raw){
+  const start=raw.findIndex((t,i)=>t.code===1000&&String(t.value).trim()==='DSTYLE'&&raw[i+1]?.code===1002);if(start<0)return null;
+  let end=start+2;while(end<raw.length&&raw[end].code!==1002)end++;
+  const alone=raw[start-1]?.code===1001&&(end+1>=raw.length||raw[end+1].code===1001);
+  return new Set(raw.slice(alone?start-1:start,end+1));
 }
 
 /** Typed new records are emitted with already committed identity/sequence resources. */
@@ -121,7 +131,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
     seqend();
   } else if(['ATTRIB','ATTDEF'].includes(entity.type)) {
     const a=entity.attributes;
-    point(entity.geometry.insertionPoint,10);add(40,a.height);add(1,a.text??'');
+    point(entity.geometry.insertionPoint,10);add(40,a.height);add(1,escapeDxfText(a.text??'',doc.tokenStream.encoding));
     for(const [key,code] of [['rotation',50],['widthFactor',41],['obliqueAngle',51],['styleName',7],['textGenFlags',71],['horizJust',72]])if(a[key]!=null)add(code,a[key]);
     if(entity.geometry.alignmentPoint)point(entity.geometry.alignmentPoint,11);
     if(entity.geometry.extrusion)point(entity.geometry.extrusion,210);
@@ -136,7 +146,7 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
     writeEntity(synthetic,lines);
     const pairs=[];for(let i=0;i<lines.length;i+=2)pairs.push({code:Number(lines[i]),value:lines[i+1]});
     let hatchPayload=false;
-    for(const t of pairs){if((entity.type==='HATCH'&&t.code===10)||(entity.type==='MESH'&&t.code===71))hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,t.value);}
+    for(const t of pairs){if((entity.type==='HATCH'&&t.code===10)||(entity.type==='MESH'&&t.code===71))hatchPayload=true;if(!COMMON.has(t.code)||hatchPayload)add(t.code,entity.attributes.text!=null&&(t.code===1||t.code===3&&entity.type==='MTEXT')?escapeDxfText(t.value,doc.tokenStream.encoding):t.value);}
     if(entity.geometry.extrusion && !pairs.some(t=>t.code===210)) {
       const ex=entity.geometry.extrusion;
       if(ex.x!==0 || ex.y!==0 || ex.z!==1)point(ex,210);
@@ -151,14 +161,15 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
       if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbArc'+newline);
     }
     const dimType = (entity.attributes?.dimType ?? 0) & 7;
-    if(modern && entity.type==='DIMENSION' && dimType<=1) {
-      const marker=rows.findIndex(x=>typeof x==='string' && x.startsWith('13'+newline));
-      if(marker>=0)rows.splice(marker,0,'100'+newline+'AcDbAlignedDimension'+newline);
+    if(modern && entity.type==='DIMENSION') {
+      // Everything from the first point of the kind on belongs to the subclass of the kind.
+      const marker=rows.findIndex(x=>typeof x==='string' && /^1[2-6]$/.test(x.slice(0,x.indexOf(newline))));
+      if(marker>=0)rows.splice(marker,0,'100'+newline+DIMENSION_SUBCLASS[dimType]+newline);
       if(dimType===0) add(100,'AcDbRotatedDimension');
     }
     // Text height (DIMSCALE, DIMTXT) and the factor of another unit (DIMLFAC) go out as the usual style overrides.
     const styled=entity.type==='DIMENSION'&&doc.tables.appIds.hasRecord('ACAD')?ownStyleOverrides(doc,entity):[];
-    if(styled.length) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],...styled.flatMap(([key,v])=>[[1070,key],[1040,v]]),[1002,'}']]) add(code,value);
+    if(styled.length) for(const [code,value] of [[1001,'ACAD'],[1000,'DSTYLE'],[1002,'{'],...styled.flatMap(([key,v])=>[[1070,key],[[79,179].includes(key)?1070:1040,v]]),[1002,'}']]) add(code,value);
   }
   const raw=entity.source?.affinePayloadRelocated?[]:(preserveFrom?.source?.rawTags || entity.source?.copiedRawTags || []);
   const originalType=preserveFrom?.type || raw.find(t=>t.code===0)?.value?.trim()?.toUpperCase() || entity.type;
@@ -169,7 +180,9 @@ export function encodeRecord(entity, doc, newline, preserveFrom = null,targetVer
   const splineIntervalChanged=entity.type==='SPLINE'&&(entity.source?.splineSubcurve||
     (preserveFrom?.type==='SPLINE'&&(preserveFrom.geometry.knots?.[0]!==entity.geometry.knots?.[0]||
       preserveFrom.geometry.knots?.at(-1)!==entity.geometry.knots?.at(-1))));
+  const replaced=entity.type==='DIMENSION'&&ownStyleOverrides(doc,entity).length?ownOverrideTags(raw):null;
   for(const t of raw){
+    if(replaced?.has(t))continue;
     if(splineIntervalChanged&&native.has(t)&&[12,22,32,13,23,33].includes(t.code))continue;
     if(!native.has(t) || (!['HATCH','MESH'].includes(originalType) && !COMMON.has(t.code) && t.code!==100 && !codes.has(t.code) && ![210,220,230].includes(t.code)))opaque.push(doc.tokenStream.byteSlice(t.start,t.end));
   }

@@ -8,7 +8,7 @@ import {addGenerated} from './edit-commands/generated-entity.js';
 import {isMeshEntity,transformMeshVertices} from '../../../geometry/cad/native-mesh.js';
 import {affinePoint} from '../../../geometry/cad/affine3d.js';
 import {transformHatch} from '../../../geometry/cad/native-hatch.js';
-import {adoptOwnDimension,refreshMeasurement,turnDimension} from '../../../geometry/cad/dimension-measure.js';
+import {adoptOwnDimension,kindOf,refreshMeasurement,turnDimension} from '../../../geometry/cad/dimension-measure.js';
 import { translationAffine, rotationAffine, scaleAffine, transformConic } from '../../../geometry/cad/affine3d.js';
 /**
  * core/commands/cad/transform-commands.js
@@ -56,16 +56,16 @@ function scalePoint(p, center, sx, sy, sz = 1) {
 function transformDefPoints(entity, seen, fn) {
   const dp = entity.geometry?.defPoints;
   if (!dp || typeof dp !== 'object') return;
-  for (const key of ['p10', 'p11', 'p13', 'p14']) {
+  for (const key of ['p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16']) {
     const pt = dp[key];
     if (pt && !seen.has(pt)) {
       seen.add(pt);
       fn(pt);
     }
   }
-  if (entity.type === 'DIMENSION' && entity.attributes?.blockName) {
-    entity.attributes.blockName = '';
-  }
+  if (entity.type !== 'DIMENSION') return;
+  if (kindOf(entity) === 6) refreshMeasurement(entity);
+  if (entity.attributes?.blockName) entity.attributes.blockName = '';
 }
 
 export function applyTranslation(entity, dx, dy, dz, seen=new Set()) {

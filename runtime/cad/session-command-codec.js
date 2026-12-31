@@ -23,6 +23,7 @@ const registry={
  CreateBlockCommand:args('blockName entityIds basePoint options'),
  EditInsertAttributesCommand:args('entityId updates'),CreateAttributeDefinitionCommand:args('entityId options'),
  BooleanRegionCommand:args('leftIds rightIds operation options'),
+ SetSetupCommand:args('setup description'),SetDimensionStyleCommand:args('entityIds styleName textHeight'),
  CompositeCadCommand:c=>[c.commands.map(encodeCommand),c.name,c.description]
 };
 function entityWire(e){if(e.source?.rawTags?.length||e.attributes?.subEntities?.length||e.attributes?.attribs?.length)throw Error('Worker AddEntity requires a generated standalone entity');return pick(e,'type layerId space layoutId ownerHandle style geometry attributes');}

@@ -6,6 +6,7 @@ import { DxfDocumentParser } from '../parser/dxf-document-parser.js';
 import { composeBytes } from './dxf-field-overlays.js';
 import { resourceOverlays } from './dxf-resource-overlays.js';
 import { entityOverlays } from './dxf-structural-overlays.js';
+import { ownDimStyle, ownTextStyle } from '../../../geometry/cad/drawing-setup.js';
 import { serializeNative } from './dxf-serialize.js';
 
 const baselines=new WeakMap();
@@ -23,7 +24,10 @@ export class DxfDocumentWriter {
     }
     const original = doc.originalBytes;
     let baseline=baselines.get(doc.tokenStream);
-    if(!baseline){baseline=DxfDocumentParser.parse(original,{documentId:doc.id,fileName:doc.source.fileName});baselines.set(doc.tokenStream,baseline);}
+    if(!baseline){
+      // A drawing opened from text is UTF-8 whatever code page it names, and has to be read back the same way.
+      const source=doc.tokenStream.inputKind==='text'?new TextDecoder('utf-8',{ignoreBOM:true}).decode(original):original;
+      baseline=DxfDocumentParser.parse(source,{documentId:doc.id,fileName:doc.source.fileName});baselines.set(doc.tokenStream,baseline);}
     if (baseline.readOnly) throw new Error('Invalid original source document; ordinary Save is unavailable');
     const patches = [], newline = doc.source.newline === 'mixed' ? '\n' : (doc.source.newline || '\n');
     const changes=entityOverlays(baseline,doc,newline,patches,validateReferences,targetVersion);
@@ -57,7 +61,7 @@ function validateReferences(before, after, doc) {
     throw new Error('Invalid dangling block reference');
   }
   if (before.attributes.styleName !== after.attributes.styleName && after.attributes.styleName !== 'STANDARD' &&
-      !doc.tables.textStyles.hasRecord(after.attributes.styleName)) throw new Error('Invalid dangling text style reference');
+      !doc.tables.textStyles.hasRecord(after.attributes.styleName) && !ownTextStyle(doc, after.attributes.styleName) && !ownDimStyle(doc, after.attributes.styleName)) throw new Error('Invalid dangling text style reference');
   if (before.style.lineType !== after.style.lineType && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(after.style.lineType) &&
       !doc.tables.lineTypes.hasRecord(after.style.lineType)) throw new Error('Invalid dangling line type reference');
 }

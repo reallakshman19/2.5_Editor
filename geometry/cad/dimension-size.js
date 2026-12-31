@@ -6,10 +6,9 @@
  */
 import { dimensionStyleFields, dimensionStyleOverrides } from './dimension-measure.js';
 import { linearDimension } from './linear-dimension.js';
+import { earlierHeight } from './dimension-drawing.js';
 
 const PAPER = { width: 380, height: 270, text: 3.5 }, SCALES = [1, 2, 5];
-/** The height that earlier versions drew, whatever the drawing: 120 to 220 by the length of the dimension. */
-export const earlierHeight = span => Math.max(120, Math.min(span * 0.075, 220));
 
 /** 50 for a drawing that fits A3 at 1:50, 0.5 for one that fits at 2:1. */
 export function sheetScale(width, height) {

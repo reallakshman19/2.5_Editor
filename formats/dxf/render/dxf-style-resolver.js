@@ -7,6 +7,7 @@
  */
 
 import { resolveLineTypePattern } from './dxf-linetype-resolver.js';
+import { ownTextStyle } from '../../../geometry/cad/drawing-setup.js';
 import { resolveInheritedLineType } from '../model/native-linetype.js';
 
 // Generate the authoritative 256 AutoCAD Color Index (ACI) RGB table
@@ -256,8 +257,9 @@ export function resolveEntityStyle(entity, document, context = {}) {
     const tag3 = rawTags.find((t) => t.code === 3)?.value;
     const tag1000 = rawTags.find((t) => t.code === 1000 && String(t.value || '').trim())?.value;
     const tag50 = rawTags.find((t) => t.code === 50)?.value;
+    const own = styleRec ? null : ownTextStyle(document, styleName);
     const fontFile = tag3 != null ? String(tag3).trim() : (styleRec?.attributes?.fontFile || null);
-    const textFont = tag1000 != null ? String(tag1000).trim() : (styleRec?.attributes?.fontName || fontFile || null);
+    const textFont = tag1000 != null ? String(tag1000).trim() : (styleRec?.attributes?.fontName || fontFile || own?.font || null);
     const styleObliqueAngle = tag50 != null && Number.isFinite(Number(tag50)) ? Number(tag50) : null;
     if (fontFile || textFont || styleObliqueAngle != null) {
       textStyleMeta = {

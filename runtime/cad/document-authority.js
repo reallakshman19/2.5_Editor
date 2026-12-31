@@ -19,6 +19,9 @@ import {captureDimensionGripCheckpoint} from './dimension-grip-checkpoint.js';
 
 import { DxfDocumentParser } from '../../formats/dxf/parser/dxf-document-parser.js';
 import { DxfDocumentWriter } from '../../formats/dxf/writer/dxf-document-writer.js';
+import { convertDxfFormat } from '../../formats/dxf/writer/dxf-format-conversion.js';
+import { exportDxfR12 } from '../../formats/dxf/writer/dxf-r12-export.js';
+import { dressDrawing, undressDrawing } from '../../formats/dxf/writer/drawing-extras.js';
 import { DxfDocument } from '../../formats/dxf/model/dxf-document.js';
 import { CommandHistory } from '../../core/commands/cad/command-history.js';
 import { DxfRenderAdapter } from '../../formats/dxf/render/dxf-render-adapter.js';
@@ -58,6 +61,8 @@ export class DocumentAuthority {
     if (this.status === 'DISPOSED') { const error = new Error('Authority disposed'); error.code = SessionErrorCode.SESSION_DISPOSED; throw error; }
     if(checkpoint){if(documentId!==checkpoint.documentId)throw Error('Checkpoint targets another document');this.adoptCheckpoint(yield* restoreNativeCheckpointSteps(checkpoint));const {source:unused,...baseline}=checkpoint;this._checkpoint=baseline;return this.getSummary();}
     if (source !== null && typeof source !== 'string' && !(source instanceof Uint8Array) && !(source instanceof ArrayBuffer)) throw new TypeError('Unsupported native source input');
+    // What this editor added to the file for other programs comes out first.
+    const extras = options.extras ?? undressDrawing(source); source = extras.source;
     let nextDocument, nextBytes = null;
     const assignedId = documentId || `doc:dxf:${Date.now()}:${nextDocId++}`;
 
@@ -78,6 +83,8 @@ export class DocumentAuthority {
       nextDocument = new DxfDocument({ id: assignedId });
     }
 
+    if (extras.setup) nextDocument.setup = extras.setup;
+    if (extras.pictures) nextDocument.ownPictures = extras.pictures;
     this.document = nextDocument;
     this.originalBytes = nextBytes;
     this.documentId = assignedId;
@@ -255,8 +262,10 @@ export class DocumentAuthority {
   save(options = {}) {
     this._ensureReady();
 
-    const legacy=options.version==='AC1009'?DxfDocumentWriter.writeAsR12(this.document,options):null;
-    const output = legacy?legacy.bytes:options.version?DxfDocumentWriter.writeAsVersion(this.document,options.version,{format:options.format}):options.format?DxfDocumentWriter.writeAsFormat(this.document,options.format):DxfDocumentWriter.writeBytes(this.document, options);
+    const {plain,...rest}=options,doc=this.document,dress=(bytes,how)=>plain?bytes:dressDrawing(bytes,doc,how);
+    // R12 has no layouts. A binary file has no place for the note that takes the additions out again.
+    const legacy=rest.version==='AC1009'?exportDxfR12(dress(DxfDocumentWriter.writeBytes(doc),{sheets:false,comment:false}),rest):null;
+    const output = legacy?legacy.bytes:rest.version?dress(DxfDocumentWriter.writeAsVersion(doc,rest.version,{format:rest.format})):rest.format==='binary'?convertDxfFormat(dress(DxfDocumentWriter.writeBytes(doc),{comment:false}),'binary'):dress(rest.format?DxfDocumentWriter.writeAsFormat(doc,rest.format):DxfDocumentWriter.writeBytes(doc, rest));
 
     // Return a defensive copy to guarantee transfer doesn't detach worker state
     const safeOutput = new Uint8Array(output.length);

@@ -89,7 +89,9 @@ export function entityOverlays(before, doc, newline, patches, validateReferences
       const splineTopology=after.type==='SPLINE' && (['controlPoints','fitPoints','knots','weights'].some(k=>old.geometry[k]?.length!==after.geometry[k]?.length)||old.geometry.knots?.[0]!==after.geometry.knots?.[0]||old.geometry.knots?.at(-1)!==after.geometry.knots?.at(-1));
       const leaderTopology=after.type==='LEADER' && old.geometry.vertices?.length!==after.geometry.vertices?.length;
       const hatchRewrite=after.type==='HATCH' && (!same(old.geometry,after.geometry)||!same(old.attributes,after.attributes));
-      if(old.type!==after.type || after.source.affinePayloadRelocated || topology || splineTopology || leaderTopology || hatchRewrite) {
+      // The height and the style of a dimension live in its application data, which is written anew as a whole.
+      const styled=after.type==='DIMENSION' && ['styleName','textHeight','linearFactor'].some(k=>old.attributes[k]!==after.attributes[k]);
+      if(old.type!==after.type || styled || after.source.affinePayloadRelocated || topology || splineTopology || leaderTopology || hatchRewrite) {
         const span=old.source.sequenceSpan || old.source.span;
         patches.push({start:span.start,end:span.end,bytes:encodeRecord(after,doc,newline,old,targetVersion)});
       } else {

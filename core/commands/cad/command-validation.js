@@ -1,6 +1,7 @@
 import {requiresAffineOccurrence,validateAffineOccurrence} from './edit-commands/affine-occurrence-wrap.js';
 import {transformPolylineCenterline,polylineHasWidth} from '../../../geometry/cad/polyline-affine.js';
 import { transformConic, scaleAffine } from '../../../geometry/cad/affine3d.js';
+import {ownTextStyle} from '../../../geometry/cad/drawing-setup.js';
 import {validateRemoval} from './native-reference-validation.js';
 import {validateEditing} from './edit-commands/edit-validation.js';
 /** Validate the entire source operand plan before the first mutation. */
@@ -75,7 +76,7 @@ export function validateCommand(command, document, context = null) {
     if(command.updates.height!=null && command.updates.height<=0) throw new Error('Text height must be positive');
     if(command.updates.styleName) {
       const styleKey = String(command.updates.styleName).trim();
-      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey)) {
+      if (styleKey.toUpperCase() !== 'STANDARD' && !document.tables.textStyles.getRecord?.(styleKey) && !ownTextStyle(document, styleKey)) {
         throw new Error('Unknown text style');
       }
     }

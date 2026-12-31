@@ -55,7 +55,7 @@ export function chooseDwgSave(session,status,{exportDxf}={}){
     try{
       if(session.document?.id!==documentId)throw Error('Drawing changed; reopen Save DWG As');
       if(!DWG_VERSIONS.includes(select.value))throw Error('Choose a target DWG version');
-      const snapshot=session.authority.save(),version=select.value;
+      const snapshot=session.authority.save({plain:true}),version=select.value;
       note.textContent='Encoding captured revision '+snapshot.revision+'…';
       const patch=source&&['patch','typed-native'].includes(mode.value);
       const op=mode.value==='typed-native'?'typed-apply':mode.value==='typed-convert'?'typed-create':patch?'apply':mode.value==='simple'?'create-simple':'create';

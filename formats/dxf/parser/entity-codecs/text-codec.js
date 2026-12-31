@@ -1,3 +1,4 @@
+import { readDxfText } from '../../dxf-unicode.js';
 import { DxfEntity } from '../../model/dxf-entity.js';
 import { parseCommonFields, parseNumber } from './codec-utils.js';
 
@@ -27,7 +28,7 @@ export const TextCodec = {
         case 21: ay = parseNumber(tag.value); hasAlign = true; break;
         case 31: az = parseNumber(tag.value); hasAlign = true; break;
         case 40: height = parseNumber(tag.value); break;
-        case 1: text = tag.value; break;
+        case 1: text = readDxfText(tag.value); break;
         case 50: rotation = parseNumber(tag.value); break;
         case 41: widthFactor = parseNumber(tag.value, 1.0); break;
         case 51: obliqueAngle = parseNumber(tag.value); break;
@@ -104,7 +105,7 @@ export const MtextCodec = {
       }
     }
 
-    text = textParts.join('');
+    text = readDxfText(textParts.join(''));
 
     return new DxfEntity({
       ...common,

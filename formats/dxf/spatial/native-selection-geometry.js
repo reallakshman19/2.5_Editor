@@ -1,4 +1,5 @@
-import {linearDimension} from '../../../geometry/cad/linear-dimension.js';
+import {dimensionDrawing,strokes} from '../../../geometry/cad/dimension-drawing.js';
+import {statedTextHeight} from '../../../geometry/cad/dimension-size.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDistance,clipConstructionLine} from '../../../geometry/cad/native-construction-line.js';
 import {isMeshEntity,meshTopology} from '../../../geometry/cad/native-mesh.js';
@@ -55,15 +56,9 @@ export function sourcePaths(e,doc,m=identityAffine(),ancestors=[],inheritedLayer
         const next=new Set(stack);next.add(block.name.toUpperCase());
         return block.entities.flatMap(child=>sourcePaths(child,doc,m,[...ancestors,{entity:e,layer}],layer,next,occurrence));
       }
-      const dp=g.defPoints || {},dt=(e.attributes?.dimType??0)&7;
-      if(dt===4 && dp.p10 && (dp.p14 || dp.p11))return [line(dp.p10,dp.p14 || dp.p11)];
-      if(dp.p13 && dp.p14 && dp.p10) {
-        const ends=linearDimension(e);if(ends)return [line(dp.p13,ends.start),line(dp.p14,ends.end),line(ends.start,ends.end)];
-        const z=dp.p10.z??0,horiz=dt===0 && Math.abs(dp.p10.x-dp.p14.x)<1e-3 && Math.abs(dp.p10.y-dp.p14.y)>=1e-3;
-        const vert=dt===0 && Math.abs(dp.p10.y-dp.p14.y)<1e-3 && Math.abs(dp.p10.x-dp.p14.x)>=1e-3;
-        const ext1=horiz?{x:dp.p13.x,y:dp.p10.y,z}:vert?{x:dp.p10.x,y:dp.p13.y,z}:{x:dp.p13.x+(dp.p10.x-dp.p14.x),y:dp.p13.y+(dp.p10.y-dp.p14.y),z};
-        return [line(dp.p13,ext1),line(dp.p14,dp.p10),line(ext1,dp.p10)];
-      }
+      const drawing=dimensionDrawing(e,statedTextHeight(e,doc)),dp=g.defPoints || {};
+      // The ticks and the arrows are left out: a click on them is a click on the line that they end.
+      if(drawing)return (((e.attributes?.dimType??0)&7)<=1?drawing.lines.slice(0,3):strokes(drawing)).map(([a,b])=>line(a,b));
       const pts=[dp.p13,dp.p14,dp.p10,dp.p11].filter(Boolean),out=[];
       for(let i=0;i<pts.length-1;i++)out.push(line(pts[i],pts[i+1]));
       return out;

@@ -240,7 +240,9 @@ export function computeItemBounds(item, options = {}) {
 
     case 'DIMENSION': {
       const dp = geom.defPoints || {};
-      const pts = [dp.p10, dp.p11, dp.p13, dp.p14, ...(item.points || [])].filter(Boolean);
+      // The zero point of an ordinate and the lines of an angle can lie far from what is drawn; those go by their points.
+      const ordinate = ((item.dimType ?? item.attributes?.dimType ?? 0) & 7) === 6;
+      const pts = [ordinate ? null : dp.p10, dp.p11, dp.p13, dp.p14, dp.p15, ...(item.points || [])].filter(Boolean);
       return computePointsBounds(pts);
     }
 

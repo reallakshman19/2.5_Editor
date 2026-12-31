@@ -1,3 +1,4 @@
+import { readDxfText } from '../../dxf-unicode.js';
 import {decodeHatchPayload} from '../../hatch-boundary-tags.js';
 import { DxfEntity } from '../../model/dxf-entity.js';
 import { parseCommonFields, parseNumber } from './codec-utils.js';
@@ -196,23 +197,17 @@ export const DimensionCodec = {
       switch (tag.code) {
         case 2: blockName = tag.value.trim(); break;
         case 70: dimType = parseInt(tag.value, 10); break;
-        case 1: text = tag.value; break;
+        case 1: text = readDxfText(tag.value); break;
         case 3: styleName = tag.value.trim(); break;
         case 42: geometry.actualMeasurement = parseNumber(tag.value); break;
         case 50: geometry.rotation = parseNumber(tag.value); break;
         case 52: geometry.obliqueAngle = parseNumber(tag.value); break;
-        case 10: defPoints.p10 = { ...(defPoints.p10 || {}), x: parseNumber(tag.value) }; break;
-        case 20: defPoints.p10 = { ...(defPoints.p10 || {}), y: parseNumber(tag.value) }; break;
-        case 30: defPoints.p10 = { ...(defPoints.p10 || {}), z: parseNumber(tag.value) }; break;
-        case 11: defPoints.p11 = { ...(defPoints.p11 || {}), x: parseNumber(tag.value) }; break;
-        case 21: defPoints.p11 = { ...(defPoints.p11 || {}), y: parseNumber(tag.value) }; break;
-        case 31: defPoints.p11 = { ...(defPoints.p11 || {}), z: parseNumber(tag.value) }; break;
-        case 13: defPoints.p13 = { ...(defPoints.p13 || {}), x: parseNumber(tag.value) }; break;
-        case 23: defPoints.p13 = { ...(defPoints.p13 || {}), y: parseNumber(tag.value) }; break;
-        case 33: defPoints.p13 = { ...(defPoints.p13 || {}), z: parseNumber(tag.value) }; break;
-        case 14: defPoints.p14 = { ...(defPoints.p14 || {}), x: parseNumber(tag.value) }; break;
-        case 24: defPoints.p14 = { ...(defPoints.p14 || {}), y: parseNumber(tag.value) }; break;
-        case 34: defPoints.p14 = { ...(defPoints.p14 || {}), z: parseNumber(tag.value) }; break;
+        case 40: geometry.leaderLength = parseNumber(tag.value); break;
+        default: {
+          // Definition points: 10 to 16 with their Y and Z ten and twenty further on.
+          const n = tag.code % 10, axis = 'xyz'[Math.floor(tag.code / 10) - 1];
+          if (axis && n <= 6 && tag.code < 40) { const key = 'p1' + n; defPoints[key] = { ...(defPoints[key] || {}), [axis]: parseNumber(tag.value) }; }
+        }
       }
     }
 
