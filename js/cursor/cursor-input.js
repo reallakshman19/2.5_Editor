@@ -41,7 +41,9 @@ export function createCursorInput({canvas,cad,hud,view,submit,isOn=()=>true,canc
  const move=e=>{inside=e.target===canvas()||Boolean(canvas()?.parentElement?.contains(e.target))&&!e.target.closest?.('[data-geometry-controls],button,input,select,.hud-overlay');pointer={x:e.clientX,y:e.clientY};later();};
  // A click after a value was typed uses the value: the mouse then only gives what was not typed.
  const press=e=>{if(e.type==='pointerdown')swallow=e.button===0&&any()&&inside&&!root.hidden&&!root.contains(e.target);if(!swallow)return;own(e);if(e.type==='click'){swallow=false;void use();}};
- const listeners=[['pointermove',move],['pointerdown',press],['pointerup',press],['click',press],['keyup',later]];for(const [n,f] of listeners)window.addEventListener(n,f,true);
+ // Esc ended the tool: the box goes at once, not two pictures later, which is long where pictures come slowly.
+ const key=()=>{if(!root.hidden&&!read())draw();else later();};
+ const listeners=[['pointermove',move],['pointerdown',press],['pointerup',press],['click',press],['keyup',key]];for(const [n,f] of listeners)window.addEventListener(n,f,true);
  return {refresh:later,isOpen:()=>!root.hidden,
   /** A number typed over the view. False when nothing here can take it. */
   type(text){draw();const [first]=inputs.values();if(root.hidden||!first||!/^[\d.,@+\-]/.test(text))return false;first.focus();first.value=text;typed[[...inputs.keys()][0]]=text;first.classList.add('is-typed');first.setSelectionRange(text.length,text.length);return true;},
