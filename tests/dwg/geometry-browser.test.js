@@ -28,7 +28,8 @@ test('Dimension grip recovery stores one shared base and restores the replacemen
   const recovery=await import('/runtime/cad/native-recovery-journal.js');
   const {GripEditCommand}=await import('/core/grips/grip-edit-command.js');
   const {DxfDocumentWriter}=await import('/formats/dxf/writer/dxf-document-writer.js');
-  const session=window.__cadCoordinator.session;
+  // The small packets of the worker path are what this test is about; edits in the page do not use them.
+  const session=window.__cadCoordinator.session;session.localEditObjects=()=>0;
   const put=IDBObjectStore.prototype.put,checkpointWrites=[];
   IDBObjectStore.prototype.put=function(value,...args){
    if(this.name==='checkpoints'&&value?.checkpoint)checkpointWrites.push(value.key);

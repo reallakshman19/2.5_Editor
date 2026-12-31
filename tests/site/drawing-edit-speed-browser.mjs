@@ -2,7 +2,7 @@
 // a dense and a very large drawing. Every edit is also compared with the drawing: the same objects, once each.
 // --report prints the figures and does not fail; --profile also says which functions took the time.
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
-import {openBrowser,openEditor,option,repo,serve} from './harness.mjs';
+import {drawLine,openBrowser,openEditor,option,ready,repo,serve} from './harness.mjs';
 const LIMIT=300,report=process.argv.includes('--report'),profile=process.argv.includes('--profile'),out=option('--shots','reports/edit-speed');
 const site=profile?await serve(repo,{unpacked:true}):await serve(option('--site','reports/site')),browser=await openBrowser({plain:true}),wrong=[],results={};
 const lines=n=>{let s='0\nSECTION\n2\nENTITIES\n';for(let i=0;i<n;i++){const x=(i%500)*20,y=Math.floor(i/500)*20;s+=`0\nLINE\n8\nL${i%12}\n10\n${x}\n20\n${y}\n11\n${x+15}\n21\n${y+(i%3)*7}\n`;}return Buffer.from(s+'0\nENDSEC\n0\nEOF\n');};
@@ -52,6 +52,14 @@ for(const [name,buffer,least] of DRAWINGS){
   const stored=await page.waitForFunction(r=>window.__stored.some(x=>x[0]==='stored'&&x[1]===r),revision,{timeout:20000}).then(()=>Date.now()-t0,()=>null);say('recovery copy after the last edit',stored);if(stored===null)wrong.push(name+': no recovery copy of the last edit');
   for(const label of ['save','save again']){const t=Date.now();const [d]=await Promise.all([page.waitForEvent('download',{timeout:40000}),page.evaluate(()=>document.getElementById('hifi-btn-save').click())]);await d.path();say(label,Date.now()-t);}
   say('memory, MB',await page.evaluate(()=>Math.round(performance.memory.usedJSHeapSize/1e6)));
+  // The browser is closed and opened again: the drawing comes back from its copy, with its history.
+  const count=()=>page.evaluate(()=>window.__cadCoordinator.session.document.entities.length),reopen=async()=>{await page.reload();await ready(page);const t=Date.now();await page.locator('[data-recover=draw]').click({timeout:20000});await page.waitForFunction(()=>window.__cadCoordinator.session.document?.entities.length>0,null,{timeout:60000});await page.waitForTimeout(500);return Date.now()-t-500;};
+  await page.evaluate(()=>{window.__stored=[];});await page.keyboard.press('Escape');await drawLine(page,'LINE 0,0 500,-500');const n2=await count(),r2=await page.evaluate(()=>window.__cadCoordinator.session.document.revision);
+  await page.waitForFunction(r=>window.__stored.some(x=>x[0]==='stored'&&x[1]===r),r2,{timeout:20000});say('open the recovery copy',await reopen());
+  if(await count()!==n2)wrong.push(name+': '+await count()+' of '+n2+' objects come back');
+  await page.evaluate(()=>window.__cadCoordinator.undo());if(await count()!==n2-1)wrong.push(name+': Undo does not go on after the recovery');
+  // Closed in the very moment after an edit: the copy is made while the page goes.
+  await drawLine(page,'LINE 0,0 600,-600');await reopen();say('objects lost when the page goes right after an edit',n2-await count());
   if(errors.length)wrong.push(name+': '+errors.join('; '));
  }catch(e){wrong.push(name+': '+e.message.split('\n')[0]);}
  for(const k of ['add a line','add another line','undo','redo','delete a picked line','undo the delete','move the picked line'])if(row[k]>LIMIT)wrong.push(name+': '+k+' takes '+row[k]+' ms, more than '+LIMIT);

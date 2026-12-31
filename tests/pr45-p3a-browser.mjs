@@ -12,7 +12,8 @@ export async function runPr45P3A(context,address){
  try{
   await page.goto(address.replace('/__engineering-test','/index.html'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!!window.__cadCoordinator&&!!window.__viewerShell);
   await page.locator('#hifi-btn-new-dxf').click();await page.waitForFunction(()=>window.__cadSession?.hasDocument()&&window.__cadSession.interactiveWorkerTransactions);
-  await page.evaluate(()=>{window.__p3aAcks=[];window.__cadSession.subscribe(e=>{if(e.reason==='execute')window.__p3aAcks.push({execution:e.execution,revision:e.document.revision});});});
+  // This runs the worker path. Edits in the page have tests of their own in cad-local-edits.test.mjs.
+  await page.evaluate(()=>{window.__cadSession.localEditObjects=()=>0;window.__p3aAcks=[];window.__cadSession.subscribe(e=>{if(e.reason==='execute')window.__p3aAcks.push({execution:e.execution,revision:e.document.revision});});});
   await send('L');await send('0,0,0');for(let i=1;i<=10;i++)await operation('LINE '+i,[`${i*100},0,0`],(a,b)=>{assert.equal(a.entities.length,b.entities.length+1);assert.deepEqual(a.entities.at(-1).geometry.start,{x:(i-1)*100,y:0,z:0});assert.deepEqual(a.entities.at(-1).geometry.end,{x:i*100,y:0,z:0});});await end();
   await send('CI');for(let i=0;i<5;i++)await operation('CIRCLE '+i,[`${2000+i*100},100,0`,'R=25'],(a,b)=>{assert.equal(a.entities.length,b.entities.length+1);assert.equal(a.entities.at(-1).type,'CIRCLE');assert.equal(a.entities.at(-1).geometry.radius,25);});await end();
   await send('MT');for(let i=0;i<5;i++)await operation('MTEXT '+i,[`TEXT=NOTE-${i}`,`${3000+i*100},100,0`],(a,b)=>{assert.equal(a.entities.length,b.entities.length+1);assert.equal(a.entities.at(-1).type,'MTEXT');assert.equal(a.entities.at(-1).text,'NOTE-'+i);});await end();
