@@ -19,7 +19,7 @@ try{
   await page.getByRole('button',{name:'Check',exact:true}).click();await page.locator('#hifi-btn-engineering-inventory').click();
   const dialog=page.getByRole('dialog').filter({hasText:'Authored piping material and support inventory'});const save=dialog.getByRole('button',{name:'Download occurrence MTO CSV',exact:true});await save.waitFor();
   const headline=await dialog.locator('.engineering-report-summary').innerText();assert.match(headline,new RegExp((f.expected_spans+f.expected_corners)+' warnings'));
-  assert.ok((await dialog.innerText()).includes('Unknown'));
+  assert.match(await dialog.innerText(),/not stated/);await dialog.getByText('Full data, all columns',{exact:true}).click();assert.ok((await dialog.innerText()).includes('Unknown'));
   const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),save.click()]);const csv=await readFile(await d.path(),'utf8');await writeFile(path.join(out,f.case+'-mto.csv'),csv);
   const [keys,...data]=rows(csv),v=key=>keys.indexOf(key);assert.equal(data.length,f.expected_spans+f.expected_corners);assert.ok(data.every(r=>r[v('Size')]===''&&r[v('Warnings')]==='1'));
   const pipes=data.filter(r=>r[v('Component')]==='PIPE');assert.equal(pipes.length,f.expected_spans);assert.ok(pipes.every(r=>r[v('Actual OD (mm)')]===''&&r[v('Warning detail')].includes('OD unavailable')));

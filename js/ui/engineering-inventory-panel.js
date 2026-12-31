@@ -4,7 +4,7 @@ export function attachInventoryPanel(button,engine,scheduler,status,settings){
  if(!button)return ()=>{};
  const client=new EngineeringInventoryClient({scheduler,settings});let closed=false,view=null;
  const open=async()=>{
-  try{const {inventoryDialog}=await import('./engineering-inventory-dialog.js');if(closed)return;view??=inventoryDialog({engine,client,status,settings});await view.open();}
+  try{const {inventoryDialog}=await import('../edit/index.js');if(closed)return;view??=inventoryDialog({engine,client,status,settings});await view.open();}
   catch(e){status?.(e.message,'active');}
  };
  button.addEventListener('click',open);

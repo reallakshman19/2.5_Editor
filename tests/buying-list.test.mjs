@@ -12,7 +12,7 @@ import {inventoryCsv,MTO_COLUMNS} from '../formats/engineering/export-mto-csv.js
 import {STEEL_MEMBER_COLUMNS,steelCsv} from '../formats/engineering/export-steel-mto.js';
 
 const sum=a=>a.reduce((x,y)=>x+y,0),near=(got,want,tol,what)=>assert.ok(Math.abs(got-want)<=tol,`${what}: ${got} for ${want}`);
-const job=buildCompleteJob(),report=(async()=>{const client=new EngineeringInventoryClient({workerFactory:()=>liveWorker('../runtime/engineering/inventory-worker.js')});try{return await client.report((await job).model(),{buying:true});}finally{client.dispose();}})();
+const job=buildCompleteJob(),report=(async()=>{const client=new EngineeringInventoryClient({workerFactory:()=>liveWorker('../runtime/engineering/inventory-worker.js')});try{return await client.report((await job).model(),{buying:buyingList});}finally{client.dispose();}})();
 const kg=v=>typeof v==='number'?v:0;
 
 test('ten columns, one row for each thing to buy, a total for each line',async()=>{

@@ -59,7 +59,7 @@ export function buyingList(components){
    rows.push({cells:[++item,line,description,size,wall,material,round(r.quantity),unit,r.each===null?NOT_STATED:round(r.each),weight(r.mass)]});
    if(r.mass===null)missing++;else mass+=r.mass;
   }
-  total(line,'Total '+line,mass,missing);all+=mass;lacking+=missing;
+  total(line,line===NO_LINE?'Total without a line number':'Total '+line,mass,missing);all+=mass;lacking+=missing;
  }
  if(names.length>1)total('','Total of '+names.length+' lines',all,lacking);
  return {columns:[...BUYING_COLUMNS],rows,items:item};
