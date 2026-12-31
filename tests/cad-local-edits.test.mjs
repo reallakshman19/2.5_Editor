@@ -135,5 +135,6 @@ test('a large drawing is copied for recovery in the pause after the edits, and a
  s.loadDxf(mixedDrawing(20));s.executeCommand(line(0,0,5,5));assert.equal(copies.length,1);
  s.loadDxf(mixedDrawing(1200));s.executeCommand(line(0,0,5,5));s.executeCommand(line(0,0,5,6));assert.equal(copies.length,1);const large=s.document.id;s.loadDxf(mixedDrawing(20));
  assert.equal(copies.length,2);assert.equal(copies[1].documentId,large);assert.equal(copies[1].revision,2);
+ const from=copies.length;s.executeCommand(new C.CompositeCadCommand(Array.from({length:3000},(_,i)=>line(0,i,5,i)),'MANY'));assert.equal(copies.length,from,'objects drawn here count too');s.recoveryJournal.deferred.flush();assert.equal(copies.length,from+1);
  const packed=await prepareDurableRecoveryRecord(copies[1]);assert.ok(packed.checkpoint.packed);const back=restoreRecoveryAuthority({...packed,checkpoint:unpackCheckpoint(structuredClone(packed.checkpoint))});assert.equal(back.document.entities.length,1200+Math.ceil((1200-6)/8)+2);s.clear();
 });

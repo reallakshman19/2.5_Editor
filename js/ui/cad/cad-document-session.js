@@ -67,7 +67,8 @@ const MINIMAL_BLANK_DXF = [
 ].join('\n');
 
 // Everything that belongs to one open drawing. The rest of the session is shared.
-const DEFER_COPY_TOKENS=16384;
+// What was read from the file and what was drawn since: about 2,700 lines, or some 30 ms for one copy.
+const DEFER_COPY_WORK=16384,copyWork=doc=>Math.max(doc.tokenStream?.tokens.length||0,doc.entities.length*6);
 const PARK_FIELDS=['authority','document','renderModel','spatialIndex','commandHistory','selectionManager','sourceName','dwgBinding','recoveryRecordKey','activeLayer','dirty','_savedContentStateId','_lastBlockCount','_lastLayerCount'];
 export class CadDocumentSession {
   constructor({transactionWorkerFactory,runtimeSettings}={}) {
@@ -209,7 +210,7 @@ export class CadDocumentSession {
     try{
       const key=this.recoveryRecordKey??=recoveryKey(),{deferred}=this.recoveryJournal,done=record=>this.recoveryJournal.enqueue(record);
       noteRecovery('draw',key,this.sourceName,this.isDirty());
-      if(deferred&&this.localEditObjects()>0&&!this.transactionLease.ownsSource&&(this.document.tokenStream?.tokens.length||0)>DEFER_COPY_TOKENS)deferred.request({steps:()=>captureRecoverySteps(this,key),done,failed});
+      if(deferred&&this.localEditObjects()>0&&!this.transactionLease.ownsSource&&copyWork(this.document)>DEFER_COPY_WORK)deferred.request({steps:()=>captureRecoverySteps(this,key),done,failed});
       else{deferred?.cancel();done(captureRecoveryRecord(this,key));}
     }catch(error){failed(error);}
   }
