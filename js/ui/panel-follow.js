@@ -11,9 +11,11 @@ export function createPanelFollow({isOpen,open,busy=()=>false,renderer=()=>null}
   if(listening)return;listening=true;
   window.addEventListener('pointerdown',e=>{down=true;press=e.target===renderer()?._renderer?.domElement&&!(e.shiftKey||e.ctrlKey||e.metaKey)?{x:e.clientX,y:e.clientY}:null;if(timer)later();},true);
   for(const n of ['pointerup','pointercancel'])window.addEventListener(n,()=>{down=false;if(timer)later();},true);
+  // Nor may it move a button away from a hand that is on its way there: it waits until the mouse rests.
+  window.addEventListener('pointermove',()=>{if(timer&&now&&!isOpen())later();},{capture:true,passive:true});
  }
  function step(){
-  timer=0;if(down)return later();
+  timer=0;if(down||now&&!isOpen()&&document.querySelector('.edit-bar:hover'))return later();
   if(now&&!isOpen()&&!busy()&&kept().follow&&innerWidth>760){mine=true;since=Infinity;open(true);uncover();requestAnimationFrame(()=>requestAnimationFrame(()=>{since=performance.now();}));}
   else if(!now&&mine){mine=false;if(isOpen())open(false);}
  }
