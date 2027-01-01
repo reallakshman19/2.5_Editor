@@ -41,7 +41,7 @@ function pipeTable(pipes){
  return (nps,schedule)=>table.get(nps+'|'+schedule)??null;
 }
 const BEND='calculated: pipe weight per metre x length of the bend',FACTOR='calculated: weight of the standard wall x ratio of the pipe weights ('+published.documents.RB.document+')',
- NO_PIPE='there is no pipe of this size and schedule in ASME B36.10M';
+ NO_PIPE='the pipe table (ASME B36.10M) has no wall for this size and schedule';
 const off=(was,kg)=>{const d=Math.abs(was/kg-1);return d>.3||d>.15&&Math.abs(was-kg)>=.05;};
 /** The columns of the pinned catalogue that hold no weights of their own, found by their pattern. */
 const SERIES={CAP:['10','100','120','140','80S'],TEE_STRAIGHT:['10','30']},TYPED_WRONG=new Set(['CAP|80|0+1/2','CAP|XS|0+1/2','TEE_STRAIGHT|5|0+1/2','TEE_STRAIGHT|5S|0+1/2']);
