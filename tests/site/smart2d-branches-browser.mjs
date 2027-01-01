@@ -284,6 +284,9 @@ async function synthetic() {
     await clickId(page,'hifi-btn-engineering-diagnostics');
     const diagnostics = page.locator('.engineering-dialog--diagnostics');
     await diagnostics.locator('.engineering-report-summary').filter({hasText:'2 connected groups'}).waitFor();
+    // The last column holds the corrections, so no column may lie outside the window.
+    const cut=await diagnostics.locator('.engineering-table-viewport').evaluateAll(all=>all.map(v=>v.scrollWidth-v.clientWidth));
+    assert.ok(cut.every(n=>n<=1),'a table of Check is wider than its window by '+cut+' px');
     await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());
     await diagnostics.getByRole('button',{name:'Recheck current model'}).click();
     await diagnostics.locator('.engineering-report-summary').filter({hasText:'5 pipe segments'}).waitFor();

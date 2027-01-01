@@ -292,3 +292,4 @@ dialog.equipment-3d-dialog[open] {
 }
 /* The table of Check wraps instead of hiding its last column, where the corrections are. */
 .engineering-dialog--diagnostics .engineering-table-viewport table { width: 100%; }
+.engineering-dialog--diagnostics .engineering-table-viewport td { white-space: normal; }
