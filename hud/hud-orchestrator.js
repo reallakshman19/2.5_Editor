@@ -367,7 +367,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     const leavingExternal=priorMode==='external-edit'&&state.mode!=='external-edit';
     if(state.mode!==priorMode){if(priorMode==='line-draw'||priorMode==='polyline-draw')pipeSnaps.retire();lineGeneration++;priorMode=state.mode;}
     const owner=pathOwner(state);if(owner!==priorOwner){priorOwner?.closed();priorOwner=owner;}owner?.update?.(state);
-    const base=state.draft?.anchorPoint||state.draftPoints?.at(-1)||null;
+    // Compared by its values: a draft is often copied with the same last point, and pointing again would copy it again, without an end.
+    const last=state.draft?.anchorPoint||state.draftPoints?.at(-1)||null,base=last&&state.mode+' '+[last.x,last.y,last.z].join();
     if(base!==priorBase){priorBase=base;if(base||!state.pathOwner)queueMicrotask(pointAgain);}
     if(leavingExternal)shellApi?.closeExternalEdit?.();
     if(!_isCadActive?.()){
