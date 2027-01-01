@@ -7,6 +7,21 @@ import {sceneXYZ} from '../../core/engineering/scene-axes.js';
 
 const SCENE_SCALE = 0.001;
 
+/** The outline of a guide shape while it is drawn, in the plane it is drawn in. A tool of its own draws its own preview. */
+export function guideOutline(type, points, to, {plane = 'XY', sides = 6} = {}) {
+  const [a, b] = points, [u, v] = {XY: ['x', 'y'], XZ: ['x', 'z'], YZ: ['y', 'z']}[plane] || ['x', 'y'];
+  if (!a || !to) return [];
+  const at = (du, dv) => ({...a, [u]: a[u] + du, [v]: a[v] + dv}), ring = (n, f) => Array.from({length: n + 1}, (_, i) => at(...f(i / n * Math.PI * 2)));
+  const du = (b || to)[u] - a[u], dv = (b || to)[v] - a[v], r = Math.hypot(du, dv), turn = Math.atan2(dv, du);
+  if (type === 'RECTANGLE') return [at(0, 0), at(du, 0), at(du, dv), at(0, dv), at(0, 0)];
+  if (type === 'POLYGON') return ring(Math.max(3, Math.min(64, Math.round(Number(sides)) || 6)), t => [r * Math.cos(turn + t), r * Math.sin(turn + t)]);
+  if (type === 'ELLIPSE' && b && r > 0) {
+    const half = Math.abs(((to[v] - a[v]) * du - (to[u] - a[u]) * dv) / r);
+    return ring(48, t => [Math.cos(t) * du - Math.sin(t) * half * dv / r, Math.cos(t) * dv + Math.sin(t) * half * du / r]);
+  }
+  return [...points, to];
+}
+
 export function buildHudPreviewObject(hudState, THREE, isCadMode, theme = 'NavisDark') {
   if (!hudState?.visible || !hudState?.mode || hudState.mode === 'idle') return null;
 
@@ -85,6 +100,14 @@ export function buildHudPreviewObject(hudState, THREE, isCadMode, theme = 'Navis
       line.renderOrder = 999;
       return line;
     }
+  }
+
+  if (hudState.mode === 'planar-guide') {
+    const points = hudState.pathOwner ? [] : guideOutline(hudState.guideType, hudState.draftPoints || [], hudState.currentPreviewPoint, {plane: hudState.guidePlane, sides: hudState.guideSides});
+    if (points.length < 2) return null;
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(toV)), mat);
+    line.renderOrder = 999;
+    return line;
   }
 
   if (hudState.mode === 'ellipse-draw') {

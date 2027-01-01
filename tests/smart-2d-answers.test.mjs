@@ -7,6 +7,7 @@ import {compose,fieldsOf,readTools} from '../js/cursor/spec.js';
 import {createHistorySteps} from '../js/ui/history-shortcuts.js';
 import {parseTypedStep} from '../hud/hud-typed-point.js';
 import {createWorkspaceOverlayRegistry} from '../js/ui/workspace-overlay-lifecycle.js';
+import {guideOutline} from '../js/renderer/hud-preview-builder.js';
 const p=(x,y,z=0)=>({x,y,z}),hud=s=>({getState:()=>s}),guide=(type,pts,to,o={})=>readTools({hud:hud({mode:type==='circle'?'circle-draw':type==='arc'?'arc-draw':'planar-guide',guideType:type.toUpperCase(),draftPoints:pts,currentPreviewPoint:to,...o})});
 test('a point that is nearly in line with the last one is in line with it',()=>{
  assert.deepEqual(nearAxis(p(8000,0),p(7990,3999),50),p(8000,3999));assert.deepEqual(nearAxis(p(0,0,5),p(900,3,5.2),50),p(900,0,5));
@@ -39,4 +40,8 @@ test('Undo and Redo say what they did, and when nothing is left',async()=>{
 test('Esc closes the window that was opened last, and nothing that is not a window',()=>{
  const r=createWorkspaceOverlayRegistry(),shut=[],open=new Set(['a','b','rail']),add=(name,tagName)=>r.register('viewer',{tagName,name},{isOpen:()=>open.has(name),close:()=>{open.delete(name);shut.push(name);},contains:()=>false});
  add('a','DIALOG');add('b','DIALOG');add('rail','NAV');assert.ok(r.closeLast('viewer'));assert.ok(r.closeLast('viewer'));assert.equal(r.closeLast('viewer'),false);assert.deepEqual(shut,['b','a']);assert.equal(r.closeLast('threeEdit'),false);
+});
+test('a guide shape is shown while it is drawn',()=>{
+ const box=guideOutline('RECTANGLE',[p(0,0)],p(4,3));assert.deepEqual(box,[p(0,0),p(4,0),p(4,3),p(0,3),p(0,0)]);assert.equal(guideOutline('POLYGON',[p(0,0)],p(5,0)).length,7);assert.deepEqual(guideOutline('LINE',[p(1,1)],p(5,0)),[p(1,1),p(5,0)]);
+ const e=guideOutline('ELLIPSE',[p(0,0),p(20,0)],p(3,-7));assert.ok(Math.abs(Math.max(...e.map(q=>q.y))-7)<.05&&Math.abs(Math.max(...e.map(q=>q.x))-20)<1e-9);assert.deepEqual(guideOutline('RECTANGLE',[p(1,9,2)],p(4,9,8),{plane:'XZ'})[2],p(4,9,8));assert.deepEqual(guideOutline('ELLIPSE',[],p(1,1)),[]);
 });

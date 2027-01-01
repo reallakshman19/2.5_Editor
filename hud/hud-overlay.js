@@ -173,23 +173,23 @@ function splineDraftHtml(state) {
     + actionsBar([{ label:'Add', action:'spline-add', primary:true }, { label:'Undo', action:'spline-undo' }, { label:'Clear', action:'spline-clear' }, { label:'Finish', action:'spline-finish', primary:true }, { label:'Esc', action:'cancel', danger:true }], ac);
 }
 
-function constructionPlaneFields(state){return fieldRow([{id:'guidePlane',label:'Working plane',type:'select',opts:['XY','XZ','YZ'],val:state.guidePlane||'XY',flex:1},{id:'guidePlaneOffset',label:'Its distance from zero (mm)',type:'number',val:state.guidePlaneOffset??'',flex:1}]);}
+function constructionPlaneFields(state){return fieldRow([{id:'guidePlane',label:'Working plane',type:'select',opts:['XY','XZ','YZ'],val:state.guidePlane||'XY',flex:1},{id:'guidePlaneOffset',label:'Plane at (mm)',type:'number',val:state.guidePlaneOffset??'',flex:1}]);}
 function circleDraftHtml(state) {
   const pts = state.draftPoints || [];
   const ac = TOOL_COLOR['circle-draw'];
   return constructionPlaneFields(state)+`<div class="hud-fields-section">${fieldRow([{ id:'step', label:'Step', type:'badge', val: pts.length === 0 ? '1 / 2' : '2 / 2', flex:1 }])}</div>`
-    + infoStrip(['Action', pts.length === 0 ? 'Click canvas to set center' : 'Click to set radius point', 'Center', pts[0] ? `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}` : '—'])
+    + infoStrip(['Action', pts.length === 0 ? 'Click the centre' : 'Click a point on the circle', 'Centre', pts[0] ? `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}` : '—'])
     + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
 }
 
 function arcDraftHtml(state) {
   const pts = state.draftPoints || [];
   const ac = TOOL_COLOR['arc-draw'];
-  let step = '1 / 3', info = ['Action', 'Click to set arc center'];
-  if (pts.length === 1) { step = '2 / 3'; info = ['Action', 'Click to set start point (radius)', 'Center', `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}`]; }
+  let step = '1 / 3', info = ['Action', 'Click the centre'];
+  if (pts.length === 1) { step = '2 / 3'; info = ['Action', 'Click where the arc starts', 'Centre', `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}`]; }
   else if (pts.length >= 2) {
     const r = Math.round(Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y, (pts[1].z || 0) - (pts[0].z || 0)));
-    step = '3 / 3'; info = ['Action', 'Click to set end point', 'Radius', `${r} mm`];
+    step = '3 / 3'; info = ['Action', 'Click where the arc ends', 'Radius', `${r} mm`];
   }
   return constructionPlaneFields(state)+`<div class="hud-fields-section">${fieldRow([{ id:'step', label:'Step', type:'badge', val: step, flex:1 }])}</div>`
     + infoStrip(info)
@@ -197,8 +197,8 @@ function arcDraftHtml(state) {
 }
 
 function planarGuideHtml(state){
- const type=state.guideType,pts=state.draftPoints||[],steps=type==='LINE'?['Start point','End point']:type==='POLYLINE'?['First point','Next point; Finish when complete']:type==='RECTANGLE'?['First corner','Opposite corner']:type==='POLYGON'?['Center','Vertex']:['Center','Major-axis endpoint','Minor-axis distance point'];
- return (!['LINE','POLYLINE'].includes(type)?constructionPlaneFields(state):'')+(type==='POLYGON'?`<div class="hud-fields-section">${fieldRow([{id:'guideSides',label:'Sides (3–64)',type:'number',val:state.guideSides??'',flex:1}])}</div>`:'')+infoStrip(['Guide',type,'Action',steps[Math.min(pts.length,steps.length-1)],'Mode','Construction geometry, not pipe'])+actionsBar([...(type==='POLYLINE'?[{label:'Finish',action:'construction-finish',primary:true}]:[]),{label:'Esc',action:'cancel',danger:true}],TOOL_COLOR['planar-guide']);
+ const type=state.guideType,pts=state.draftPoints||[],steps=type==='LINE'?['Start point','End point']:type==='POLYLINE'?['First point','Next point; Finish when complete']:type==='RECTANGLE'?['First corner','Opposite corner']:type==='POLYGON'?['Centre','A corner']:['Centre','End of the first axis','How wide it is across that'];
+ return (!['LINE','POLYLINE'].includes(type)?constructionPlaneFields(state):'')+(type==='POLYGON'?`<div class="hud-fields-section">${fieldRow([{id:'guideSides',label:'Sides (3–64)',type:'number',val:state.guideSides??'',flex:1}])}</div>`:'')+infoStrip(['Next',steps[Math.min(pts.length,steps.length-1)],'This is','a guide line, not a pipe'])+actionsBar([...(type==='POLYLINE'?[{label:'Finish',action:'construction-finish',primary:true}]:[]),{label:'Esc',action:'cancel',danger:true}],TOOL_COLOR['planar-guide']);
 }
 const LINES = 'Works on guide lines. ';
 const MODIFY_HINTS = {MOVE:'Click the part to move.', COPY:'Click the part to copy.', ROTATE:'Click the part to turn.', STRETCH:'Click the pipe or member whose end moves.', BREAK:'Click a pipe or a guide line where it is to be cut.', DELETE:'Click the part to delete.', ARRAY:'Click the part to repeat.', SCALE:'Click the guide line or object to scale.', MIRROR:LINES + 'Click the one to mirror.', TRIM:LINES + 'Click the one to shorten.', EXTEND:LINES + 'Click the one to lengthen.', OFFSET:LINES + 'Click the one to copy at a distance.', JOIN:LINES + 'Click the first of the two.', FILLET:LINES + 'Click the first line of the corner to round.', CHAMFER:LINES + 'Click the first line of the corner to cut.', EXPLODE:LINES + 'Click the polyline or shape to take apart.', MATCHPROP:'Click the part whose values are to be copied.'};
@@ -347,7 +347,7 @@ export function createHudOverlay(container, handlers = {}) {
       return;
     }
 
-    root.style.width = isCad && cadTool !== 'idle' ? (cadTool === 'OCR_CONVERT' ? '320px' : '300px') : '264px';
+    root.style.width = isCad && cadTool !== 'idle' ? (cadTool === 'OCR_CONVERT' ? '272px' : '248px') : '264px';
     root.style.opacity = String(state.opacity ?? 1);
 
     if (isCad) {

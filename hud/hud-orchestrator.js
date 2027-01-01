@@ -144,7 +144,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ visible: true, mode: 'arc-draw', guideType:'ARC',...guidePlaneFields(),draft:null,draftPoints: [],currentPreviewPoint:null, errors: [] });
     emitHudTrace('ARC_MODE_OPEN');
   };
-  const activatePlanarGuide=(type,owner=null)=>{autoCollapseBm1();store.patch({visible:true,mode:'planar-guide',guideType:type,pathOwner:owner,...guidePlaneFields(),guideSides:'',draft:null,draftPoints:[],currentPreviewPoint:null,errors:[]});};
+  const activatePlanarGuide=(type,owner=null)=>{autoCollapseBm1();store.patch({visible:true,mode:'planar-guide',guideType:type,pathOwner:owner,...guidePlaneFields(),guideSides:type==='POLYGON'?'6':'',draft:null,draftPoints:[],currentPreviewPoint:null,errors:[]});};
   let catalogueEpoch=0;
   const activateInsert = (component,record=null) => {
     const ticket=++catalogueEpoch;
@@ -368,7 +368,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     if(state.mode!==priorMode){if(priorMode==='line-draw'||priorMode==='polyline-draw')pipeSnaps.retire();lineGeneration++;priorMode=state.mode;}
     const owner=pathOwner(state);if(owner!==priorOwner){priorOwner?.closed();priorOwner=owner;}owner?.update?.(state);
     const base=state.draft?.anchorPoint||state.draftPoints?.at(-1)||null;
-    if(base!==priorBase){priorBase=base;if(base)queueMicrotask(pointAgain);}
+    if(base!==priorBase){priorBase=base;if(base||!state.pathOwner)queueMicrotask(pointAgain);}
     if(leavingExternal)shellApi?.closeExternalEdit?.();
     if(!_isCadActive?.()){
       const active=engineeringHudIntent(state);
@@ -460,7 +460,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   };
   let pointer=null; // the last movement; the preview is drawn a frame later
   /** After a point, the line to the next one starts under the mouse at once, not when the mouse moves again. */
-  const pointAgain = () => { const state = store.getState(); if (pointer && container.isConnected !== false && (isPipeDraw(state) || isPlanarMode(state) || ['planar-guide', 'spline-draw'].includes(state.mode)) && !state.pathOwner?.pointer && (state.draft?.anchorPoint || state.draftPoints?.length)) onPointerMove(pointer.ev); };
+  const pointAgain = () => { const state = store.getState(); if (pointer && container.isConnected !== false && (isPipeDraw(state) || isPlanarMode(state) || ['planar-guide', 'spline-draw'].includes(state.mode)) && !state.pathOwner?.pointer && (!state.pathOwner || state.draftPoints?.length)) onPointerMove(pointer.ev); };
   const onPointerMove = (ev) => {
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
