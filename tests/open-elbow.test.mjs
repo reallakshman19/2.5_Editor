@@ -62,7 +62,7 @@ test('Delete on a corner leaves the pipes alone, and a corner that came from a f
  const {nodeId,routeId,...source}=corner.metadata.source,entry={id:'from-file',type:'ELBOW',geometry:corner.geometry,attributes:{SIZE:'NPS8','ENGINEERING-BEND-BASIS':'VISUAL_CORNER_ONLY'},metadata:{source}};
  const model={...before,components:[entry]};assert.ok(isVisualRouteCorner(entry));assert.deepEqual(sharedGeometryActions(entry),[]);
  const can=engineeringEditCapabilities(model,entry);assert.equal(can.placement,false);assert.match(can.reason,/only the corner of two pipes\. Move the pipes instead/);
- const own=engine.getState;engine.getState=()=>({...own(),model});assert.deepEqual(press(entry),{said:[],opened:['delete from-file']});
+ const own=engine.getState,sent=[];engine.getState=()=>({...own(),model});engine.executeNetwork=async command=>{sent.push(command);return null;};assert.deepEqual(press(entry),{said:[],opened:[]},'one press, without a form');assert.deepEqual(sent,[{type:'deleteInlineOwner',ownerId:'from-file',disposition:'retain-open-ends'}]);
 });
 test('Place elbow takes the one elbow of the catalogue that fits, and says what is missing otherwise',async()=>{
  // Rows as the fitting catalogue has them: metric size, centre to end, outside diameter.

@@ -30,6 +30,7 @@ import { RouteSpatialClient } from '../../runtime/engineering/spatial-client.js'
 import { createCommand,CommandTypes } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
+import { hudTools } from '../ui/hud-tools.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
 import {createDesignerCatalogue} from '../ui/designer-catalogue.js'; import {canStageCatalogueInsertion} from '../ui/three-edit-catalogue-insert.js';
 import {renderDesignerProperties,propertyDetails} from '../ui/designer-properties.js';import {steelConversionHost} from '../ui/cad/steel-conversion-panel.js';import {belongsElsewhere} from '../../core/workspaces/index.js';import {asCornerPoint} from '../../core/engineering/visual-route-corner.js';
@@ -133,7 +134,7 @@ function selectComponent(component, mesh = null, reason = 'select-component', id
   if(_cad.hasDocument()){_cad.syncSelectionIds(selectedIds);}else{if(getDomain()?.name==='piping')_sceneRenderer?.highlightEntityIds(selectedIds);else _sceneRenderer?.highlight(mesh || null);openComponentPanel(component || null, mesh || null);}_selectionBar?.refresh();
   emit('component-selected', { id: _selectedComponentId, comp: _selectedComponent, component: _selectedComponent, mesh: mesh || null, reason, at: Date.now() });
 }
-function openCommonGeometryEdit(component,operation){try{if(!_viewerActive||_cad.hasDocument())throw Error('Select engineering geometry in the active view');if(operation==='elbow')return Boolean(autoBendRoute({source:'corner'}));_sharedEdit?.open(component,operation);return true;}catch(e){setViewerStatus(e.message,'error');return false;}}
+const openGeometryForm=(component,operation)=>{_sharedEdit?.open(component,operation);return true;};function openCommonGeometryEdit(component,operation){try{if(!_viewerActive||_cad.hasDocument())throw Error('Select engineering geometry in the active view');if(operation==='elbow')return Boolean(autoBendRoute({source:'corner'}));if(operation==='delete'&&getSelectedComponent()?.id===component?.id)return deleteSelectedRouteComponent();return openGeometryForm(component,operation);}catch(e){setViewerStatus(e.message,'error');return false;}}
 function applySharedSelection(ids,primary){if(_cad.hasDocument()){const next=sharedSelection.set(ids,primary,id=>Boolean(_cad.getEntity(id)));if(_viewerActive){_cad.syncSelectionIds(next);_selectionBar?.refresh();}return next;}if(!_viewerActive)return sharedSelection.set(ids,primary);const prior=sharedSelection.read(),byId=new Map(getSceneComponents().map(c=>[c.id,c])),next=sharedSelection.set(ids,primary,id=>byId.has(id));if(prior.length!==next.length||prior.some((id,i)=>id!==next[i]))_sharedEdit?.close();selectComponent(byId.get(next.at(-1))||null,null,'cross-view-selection',next);return next;}
 const _propertyPanel=createPropertyPanel({status:setViewerStatus,pick:ids=>applySharedSelection(ids,ids.at(-1)),change:want=>_selectionBar?.changeTo(want),side:{isOpen:()=>_viewerUiStore?.getState().panelVisibility?.inspector!==false,open:showSide,renderer:()=>_sceneRenderer,busy:()=>!_viewerActive||(_cad.hasDocument()?_cad.isAnyToolActive():!['idle','cad-tool',undefined].includes(_hudApi?.getState?.()?.mode))}});
 function showSide(open){_viewerUiStore?.dispatch({type:VIEWER_UI_ACTIONS.setPanelVisibility,panelKey:'inspector',open});_selectionBar?.refresh();}function showInspector(){_propertyPanel.byHand(true);showSide(true);}
@@ -287,7 +288,7 @@ function buildViewerUiBindingsConfig(settings) {
     },
     onShowHudBlockMode: () => {if(ensureCadWorkspace())return _cad.activateBlockInsertTool();setViewerStatus('Open or create a native DXF drawing first','idle');return false;},
     onActivateModifyTool:createViewerModifyAdapter({cad:_cad,hud:()=>_hudApi,model:()=>_routeEngine?.getState().model,selected:getSelectedComponent,open:openCommonGeometryEdit,openBar:(kind,otherwise)=>_selectionBar?_selectionBar.openOr(kind,otherwise):otherwise(),deleteSelected:deleteSelectedRouteComponent,status:setViewerStatus}),
-    onActivateAnnotateTool: (tool) => ensureCadWorkspace()?_cad.activateAnnotateTool(tool):_sharedEdit?.open(getSelectedComponent(),'annotation-create',{kind:String(tool).toUpperCase()}),
+    onActivateAnnotateTool: (tool) => {if(ensureCadWorkspace())return _cad.activateAnnotateTool(tool);const kind=String(tool).toUpperCase(),picked=getSelectedComponent(),form=()=>{_sharedEdit?.open(picked,'annotation-create',{kind});_hudApi?.showExternalEdit?.(tool.replace('_','-'));};return hudTools.note?hudTools.note(kind,form):form();},
     onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
     onToggleGridSnap: () => _cad.toggleGridSnap(),
     onCancelCadOpen: sourceOpen.cancelCadOpen,
@@ -325,7 +326,7 @@ function autoBendRoute(meta={}){return convertRoute(autoBendRouteOp,meta);}
 function autoTeeRoute(meta={}){return convertRoute(autoTeeRouteOp,meta);}
 function deleteSelectedRouteComponent() {
   if(!_cad.hasDocument()&&sharedSelection.read().length>1){_selectionBar?.open('delete');return true;}
-  return deleteSelectedRouteComponentOp(routeOpCtx(),{getSelection:sharedSelection.read,openScope:openCommonGeometryEdit,isCurrent:engine=>_routeEngine===engine&&_viewerActive});
+  return deleteSelectedRouteComponentOp(routeOpCtx(),{getSelection:sharedSelection.read,openScope:openGeometryForm,isCurrent:engine=>_routeEngine===engine&&_viewerActive});
 }
 function onNonCadKeyDown(ev) {
  if(!_viewerActive||ev.defaultPrevented)return;

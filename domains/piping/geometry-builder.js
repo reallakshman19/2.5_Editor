@@ -388,6 +388,8 @@ export function buildMesh(comp, theme, options = {}) {
 export function buildLabel(comp, {visualProfile} = {}) {
   if(comp.type==='GUIDE'&&comp.geometry?.annotation?.labelPoint){
     const a=comp.geometry.annotation,label=createDxfTextLabel(a.text,a.labelPoint,{color:a.status==='BROKEN'?0xd98f2d:comp.attributes?.guideColor,textHeight:a.height});
+    // A note starts at its point; the value of a dimension sits on the middle of its line.
+    if(['MTEXT','LEADER'].includes(a.kind)){label.center?.set(0,.5);label.element.style.paddingLeft=a.kind==='LEADER'?'4px':'0';}
     if(a.kind==='DIM_ASSOCIATIVE'){
       label.userData.dimensionStatus=a.status;
       label.element.classList.add('engineering-dimension-label');

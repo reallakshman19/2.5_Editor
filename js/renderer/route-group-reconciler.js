@@ -1,5 +1,6 @@
 import {iterateImmutableRoute,localProjectionDiff} from '../../editor/immutable-route-projection.js';
-import {routeModelToComponents} from '../../editor/route-engine-utils.js';
+import {guideToComponent,routeModelToComponents} from '../../editor/route-engine-utils.js';
+import {projectDimensionGuides} from '../../core/engineering/associative-dimension.js';
 import {sameComponentRenderRecord} from './route-render-reconciler.js';
 // One group per immutable route, plus legacy inline components/guides. Only
 // changed groups are projected/fingerprinted; no whole-scene fingerprint map.
@@ -37,7 +38,9 @@ export class RouteGroupReconciler{
     };
     for(const route of model.routes||[])reconcile('route:'+route.id,route,()=>iterateImmutableRoute(route));
     reconcile('legacy:inline',model.components,()=>routeModelToComponents([],model.components||[],[]));
-    reconcile('legacy:guides',model.guides,()=>routeModelToComponents([],[],model.guides||[]));
+    // A dimension between parts is read from those parts, so it changes with them.
+    const guides=model.guides&&projectDimensionGuides(model.routes||[],model.components||[],model.guides);
+    reconcile('legacy:guides',guides,()=>(guides||[]).map(guideToComponent));
     for(const [key,old] of this.groups)if(!next.has(key))for(const id of old.records.keys())removedIds.push(id);
     this.groups=next;this.sources=sources;
     return {added,updated,removedIds,changed:!!(added.length||updated.length||removedIds.length)};

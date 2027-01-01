@@ -67,8 +67,9 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   const isPlanarMode=s=>['circle-draw','arc-draw','planar-guide'].includes(s.mode)&&!['LINE','POLYLINE'].includes(s.guideType);
   const guidePlaneFields=()=>({guidePlane:shellApi.renderer?.constructionPlaneForView?.()||'XY',guidePlaneOffset:'0'});
   const pickForState=(ev,state,z)=>{if(!isPlanarMode(state))return pickPlane(ev,z);const ndc=cadPointerNdc(ev,shellApi.renderer,container),offset=String(state.guidePlaneOffset??'').trim();return ndc&&offset?shellApi.renderer?.pickConstructionPlane?.(ndc.x,ndc.y,state.guidePlane,Number(offset)):null;};
-  const snappedForState=(raw,snap,state)=>isPlanarMode(state)?(pointOnConstructionPlane(snap?.point,state.guidePlane,Number(state.guidePlaneOffset))?snap.point:raw):(snap?.point||raw);
-  const snapOptions=(ev,state)=>({straight:isPipeDraw(state)||state.mode==='planar-guide'&&(state.pathOwner?Boolean(state.pathOwner.straight):/LINE$/.test(state.guideType||'')),ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
+  // A note may sit on a part at any level; a shape stays in its plane.
+  const snappedForState=(raw,snap,state)=>isPlanarMode(state)&&!state.pathOwner?.anyLevel?(pointOnConstructionPlane(snap?.point,state.guidePlane,Number(state.guidePlaneOffset))?snap.point:raw):(snap?.point||raw);
+  const snapOptions=(ev,state)=>({round:isPipeDraw(state)||Boolean(state.pathOwner?.straight),straight:isPipeDraw(state)||state.mode==='planar-guide'&&(state.pathOwner?Boolean(state.pathOwner.straight):/LINE$/.test(state.guideType||'')),ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)&&!state.pathOwner?.anyLevel?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
   const pickHit = (ev) => {
     const ndc=cadPointerNdc(ev,shellApi.renderer,container);
     return ndc?shellApi.renderer?.pick?.(ndc.x,ndc.y,{pixelTolerance:snapController.tolerancePx,includeGlbReference:false}):null;
@@ -89,7 +90,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     }finally{if(guideCommit===ticket)guideCommit=null;}
   };
   // It can also say with false that a click was no point.
-  const ownPoint=(ev,state,point,snap)=>{const own=state.pathOwner.pick?.({point,snapped:Boolean(snap?.isObjectSnap),straight:ev.shiftKey,last:state.draftPoints?.at(-1)||null,ev,hit:()=>pickHit(ev)});return own===false?null:own??point;};
+  const ownPoint=(ev,state,point,snap,raw)=>{const own=state.pathOwner.pick?.({point,raw,snapped:Boolean(snap?.isObjectSnap),straight:ev.shiftKey,last:state.draftPoints?.at(-1)||null,ev,hit:()=>pickHit(ev)});return own===false?null:own??point;};
   let pathBusy=false,pathEnds=false;
   const commitPath=async(state,points)=>{
     const engine=shellApi.getRouteEngine?.(),owner=state.pathOwner;if(!engine||pathBusy)return false;
@@ -406,7 +407,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     if (isPipeDraw(state)) return pipeDrawing.click(ev, state, rawPt, basePt);
     const snapResult = snapController.resolveSnap(rawPt, basePt,snapOptions(ev,state));
     const worldPt = snappedForState(rawPt,snapResult,state);
-    if(pathOwner(state)){if(repeats(ev))return;const at=ownPoint(ev,state,worldPt,snapResult);if(at){shellApi.renderer?.clearSnapGlyph?.();await addPathPoint(state,at);}return;}
+    if(pathOwner(state)){if(repeats(ev))return;const at=ownPoint(ev,state,worldPt,snapResult,rawPt);if(at){shellApi.renderer?.clearSnapGlyph?.();await addPathPoint(state,at);}return;}
     if(isPlanarMode(state)&&!worldPt){store.patch({errors:['No intersection with selected construction plane; choose another plane/view or use exact XYZ guide creation.']});return;}
     shellApi.renderer?.clearSnapGlyph?.();
     if (state.mode === 'insert-component') {
@@ -471,7 +472,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     pointer={ev,raw:rawHit};
     if (isPipeDraw(state)) return pipeDrawing.move(ev, state, rawHit, basePt);
     const snapResult = snapController.resolveSnap(rawHit, basePt,snapOptions(ev,state));
-    let hit = snappedForState(rawHit,snapResult,state);if(pathOwner(state))hit=ownPoint(ev,state,hit,snapResult);
+    let hit = snappedForState(rawHit,snapResult,state);if(pathOwner(state))hit=ownPoint(ev,state,hit,snapResult,rawHit);
     if (snapResult?.isObjectSnap) shellApi.renderer?.setSnapGlyph?.(snapResult);
     else shellApi.renderer?.clearSnapGlyph?.();
     snapController.updateSnapbarUI(snapResult);

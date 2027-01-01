@@ -5,6 +5,8 @@ import {readSteelMember} from '../../core/engineering/steel-member.js';
 import {isTray} from '../../data/catalogue/steel-catalogue.js';
 import {routeLineNumber} from '../../core/engineering/line-number.js';
 import {solidAxes,localToModel,wallLine} from '../../core/engineering/shape-solid.js';
+import {projectDimensionGuides} from '../../core/engineering/associative-dimension.js';
+import {dimensionAxis} from '../../core/engineering/note-geometry.js';
 import {num,opt,path,pickLine,pt,words} from './words.js';
 const newIn=(after,before)=>{const had=new Set((before||[]).map(r=>r.id));return (after||[]).filter(r=>!had.has(r.id));};
 const pipeText=route=>{const s=route.spec||{},line=routeLineNumber(route);return 'POLYLINE '+path(route.nodes)+opt('SIZE',s.size)+opt('SCHEDULE',s.schedule)+opt('CLASS',s.rating)+(s.odMm&&!s.schedule?opt('OD',num(s.odMm)):'')+opt('PIPELINE',line);};
@@ -18,7 +20,7 @@ function solidText(c){
 const GUIDES=new Set(['RECTANGLE','CIRCLE','ARC','POLYGON','ELLIPSE','HATCH','DIM_LINEAR','DIM_ALIGNED','DIM_RADIUS','MTEXT','LEADER']);
 function guideText({guideType,points,options={}}){
  const type=String(guideType).toUpperCase(),at=points.map(p=>pt(p)).join(' ');if(type==='SPLINE')return 'SPLINE '+at;if(!GUIDES.has(type))return null;
- return type+' '+at+(type==='POLYGON'?opt('SIDES',options.sides):'')+(options.text?' '+words(options.text):'')+opt('HEIGHT',options.height);
+ return type+' '+at+(type==='POLYGON'?opt('SIDES',options.sides):'')+(options.text?' '+words(options.text):'')+(type==='DIM_LINEAR'&&(options.axis||'X')!==dimensionAxis(...points)?opt('AXIS',options.axis||'X'):'')+opt('HEIGHT',options.height);
 }
 const TRANSFORM={mirror:t=>opt('PIVOT',pt(t.pivot))+opt('ANGLE',num(t.angle)),scale:t=>opt('PIVOT',pt(t.pivot))+opt('FACTOR',num(t.factor)),array:t=>opt('DELTA',pt(t.delta))+opt('COUNT',t.count),stretch:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),trim:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),extend:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),break:t=>opt('POINT',pt(t.point)),offset:t=>opt('DISTANCE',num(t.distance)),explode:()=>'',
  join:()=>' WITH=PICKED2',matchprop:()=>' WITH=PICKED2',fillet:t=>' WITH=PICKED2'+opt('RADIUS',num(t.radius)),chamfer:t=>' WITH=PICKED2'+opt('DISTANCE1',num(t.distance1))+opt('DISTANCE2',num(t.distance2))};
@@ -52,6 +54,10 @@ export function modelLines(command,before,after,parts){
   const line=WAYS[p.operation]?.(p);return line?{lines:[pick(p.ids),line]}:null;
  }
  if(first.type==='GUIDE_CREATE'){const line=guideText({...p,guideType:p.guideType||'LINE'});return line?{lines:[line]}:null;}
+ if(first.type==='GUIDE_ASSOCIATE'&&!p.replace&&p.association?.plane==='XY'){
+  const made=newIn(after.guides,before.guides)[0],g=made&&projectDimensionGuides(after.routes,after.components,[made])[0]?.annotation;if(!g)return null;const [a,b]=g.definition,line=g.segments.find(s=>Math.hypot(s[0].x-a.x,s[0].y-a.y)>1e-6&&Math.hypot(s[0].x-b.x,s[0].y-b.y)>1e-6)||[a];
+  return {lines:['DIM_ALIGNED '+[a,b,line[0]].map(q=>pt(q)).join(' ')+opt('HEIGHT',g.height)]};
+ }
  if(first.type==='GUIDE_TRANSFORM'){const t=p.transform,make=TRANSFORM[t.kind];return make?{lines:[pick([p.id,...(t.otherId?[t.otherId]:[])]),'GUIDE_EDIT PICKED1 '+t.kind.toUpperCase()+make(t)]}:null;}
  if(first.type==='GUIDE_MOVE'&&p.delta)return {lines:[pick([p.id]),'MOVE_PART @'+pt(p.delta)]};
  if(first.type==='GUIDE_DELETE')return {lines:[pick([p.id]),'DELETE_PART']};

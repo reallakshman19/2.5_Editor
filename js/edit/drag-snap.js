@@ -1,10 +1,9 @@
 // Snapping while something is dragged: one of its own points meets a point of something else on
 // screen. Without a match the distance is rounded to a value that is easy to read.
 import {KEYS,add,minus} from './view-frame.js';
+import {niceStep,roundTo} from '../renderer/easy-length.js';
+export {niceStep,roundTo};
 const CELL=12,REACH=10,MAX_TARGETS=60000;
-/** 1, 2 or 5 times a power of ten, at least `least`. */
-export function niceStep(least){if(!(least>0)||!Number.isFinite(least))return 1;const p=10**Math.floor(Math.log10(least));return [1,2,5,10].map(m=>m*p).find(s=>s>=least*(1-1e-9));}
-export function roundTo(value,step){const n=Math.round(value/step)*step;return Number(n.toPrecision(12))+0;}
 
 export function createDragSnap(frame,own,targets){
  const r=frame.rect(),grid=new Map(),cell=(x,y)=>x*73856093^y*19349663;let count=0;

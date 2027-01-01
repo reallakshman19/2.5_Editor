@@ -1,3 +1,4 @@
+import {roundAlong} from '../js/renderer/easy-length.js';
 import {safeResolveLineDraftPreview, updateLineDraftField} from './hud-line-professional.js';
 import {addPolylineAbsolutePoint, finishPolylineDraftPayload, setPolylinePreviewPoint} from './hud-polyline-professional.js';
 import {commitPreparedPolyline, planQualifiedPolyline} from './prepared-route-actions.js';
@@ -38,6 +39,7 @@ export function createPipeDrawing({
     if (event.detail > 1 && anchor && !port) return;
     if (offAxis(state, anchor, port)) port = null;
     if (state.lockedAxis && anchor) precise = null;
+    if (precise && anchor) precise = roundAlong(anchor, precise, snapController.easyStep(precise, snapOptions(event, state)));
     const snap = port ? {mode: 'END', point: port.point} : precise ? {mode: 'AXIS', point: precise} : snapController.resolveSnap(raw, anchor, snapOptions(event, state));
     const point = tidy(onAxis(state, anchor, snap?.point || raw), anchor, Boolean(port || precise || snap?.isObjectSnap));
     if (!point) return;
@@ -156,6 +158,7 @@ export function createPipeDrawing({
       const state = store.getState();
       if (offAxis(state, anchor, port)) port = null;
       if (state.lockedAxis && anchor) precise = null;
+      if (precise && anchor) precise = roundAlong(anchor, precise, snapController.easyStep(precise, snapOptions(event, state)));
       const snap = port ? {mode:'END', point:port.point, isObjectSnap:true} :
         precise ? {mode:'AXIS', point:precise} : snapController.resolveSnap(point, anchor, snapOptions(event,state));
       const hit = onAxis(state, anchor, snap?.point || point);

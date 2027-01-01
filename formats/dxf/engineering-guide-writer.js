@@ -9,7 +9,7 @@ export function appendExactEngineeringGuide(lines,comp,layer,warn=()=>{}){
  const style=nativeGuideStyle(comp.attributes),ann=comp.derived?.guideAnnotation;
  if(ann){if(ann.kind==='HATCH'){HatchWriter.write({layerId:layer,style,geometry:{elevation:ann.boundary[0].z,boundaries:[{kind:'polyline',closed:true,points:ann.boundary}]},attributes:{isSolid:true,patternName:'SOLID',associative:false}},lines);return true;}
   for(const [a,b] of ann.segments)appendNativeLine(lines,a,b,layer,style);
-  (ann.kind==='MTEXT'||ann.kind==='LEADER'?MtextWriter:TextWriter).write({layerId:layer,style,geometry:{insertionPoint:ann.labelPoint},attributes:{height:ann.height,text:ann.text}},lines);
+  (ann.kind==='MTEXT'||ann.kind==='LEADER'?MtextWriter:TextWriter).write({layerId:layer,style,geometry:{insertionPoint:ann.labelPoint},attributes:{height:ann.height,text:ann.text,...(ann.kind==='MTEXT'||ann.kind==='LEADER'?{attachmentPoint:4}:{})}},lines);
   if(ann.kind==='DIM_ASSOCIATIVE')warn('Measured dimension exported as editable line and text. Use the native project to retain live references.');
   else if(ann.kind.startsWith('DIM_')||ann.kind==='LEADER')warn('Annotation exported as explicit editable line and text geometry. UXML and project files carry its typed definition.');
   return true;}

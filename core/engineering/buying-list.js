@@ -5,6 +5,7 @@ import {inventoryIncludes} from './inventory-occurrences.js';
 import {reportedPhysicalInventoryGroup,CORNER_WITHOUT_FITTING,FUNCTION_ONLY_SUPPORT} from './inventory-grouping.js';
 import {nominalSizeLabel} from './nominal-size.js';
 import {kindName} from './part-names.js';
+import {isVisualRouteCorner} from './visual-route-corner.js';
 export const NOT_STATED='not stated',NO_LINE='No line number';
 export const BUYING_COLUMNS=Object.freeze(['Item','Line','Description','Size','Schedule or class','Material','Quantity','Unit','Unit weight (kg)','Total weight (kg)']);
 const text=v=>String(v??'').trim(),round=(n,d=3)=>Math.round(n*10**d)/10**d;
@@ -20,7 +21,8 @@ function describe(type,row,g){
  const sub=text(row.preset).toUpperCase(),face=text(row.facing),ends=text(row.endType).toUpperCase(),more=(...x)=>x.filter(Boolean).join(', ');
  switch(type){
  case 'PIPE':return more('Pipe',row.insulation&&'insulated '+row.insulation);
- case CORNER_WITHOUT_FITTING:return 'Turn without an elbow, nothing to buy yet';
+ // The views show a bend where two pipes meet. The elbow is still to be placed, and it will have to be bought.
+ case CORNER_WITHOUT_FITTING:{const angle=bend(g);return more('Elbow'+(angle?' '+angle+'°':''),'not placed yet');}
  case 'ELBOW':case 'BEND':{const angle=bend(g),radius={LR:'long radius',SR:'short radius'}[sub]||(sub&&!/^\d/.test(sub)?lower(kindName(sub)):'');return more(kindName(type)+(angle?' '+angle+'°':''),radius,ends);}
  case 'TEE':return more(/RED/.test(sub)?'Reducing tee':/EQUAL|STRAIGHT/.test(sub)?'Equal tee':'Tee',ends);
  case 'REDUCER':return more(/ECC/.test(sub)?'Eccentric reducer':'Concentric reducer',ends);
@@ -38,7 +40,7 @@ const byName=new Intl.Collator('en',{numeric:true,sensitivity:'base'}).compare;
 export function buyingList(components){
  const lines=new Map();
  for(const c of components){
-  if(!inventoryIncludes(c))continue;const type=String(c.type||'UNKNOWN');if(type==='PCF_SOURCE_RECORD')continue;
+  if(!inventoryIncludes(c))continue;const type=isVisualRouteCorner(c)?CORNER_WITHOUT_FITTING:String(c.type||'UNKNOWN');if(type==='PCF_SOURCE_RECORD')continue;
   const a=c.attributes||{},g=c.geometry||{},q=componentQuantities(c),row=reportedPhysicalInventoryGroup(c,q),pipe=type==='PIPE',bolts=type==='BOLT'&&row.boltsPerSet>0;
   const mm=pipe&&g.ep1&&g.ep2?Math.hypot(g.ep2.x-g.ep1.x,g.ep2.y-g.ep1.y,g.ep2.z-g.ep1.z):0,quantity=pipe?mm/1000:bolts?row.boltsPerSet:1;
   const mass=(pipe?q.catalogueProcurementMassKg:null)??q.dryMassKg,each=mass===null||!quantity?null:mass/quantity;

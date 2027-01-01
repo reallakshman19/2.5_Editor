@@ -20,7 +20,7 @@ export function exactGuideFromDerived(d){
    const annotation={...structuredClone(b),kind:'DIM_SNAPSHOT'};
    return {type:annotation.kind,annotation,points:annotationPoints(annotation)};
   }
-  const a=createGuideAnnotation(type,b.definition,{height:b.height,text:b.text});return {type,annotation:a,points:annotationPoints(a)};
+  const a=createGuideAnnotation(type,b.definition,{height:b.height,text:b.text,axis:b.axis});return {type,annotation:a,points:annotationPoints(a)};
  }
  if(key==='conic'){
   if(!validGuideConic(b))throw Error('Invalid exact conic basis');

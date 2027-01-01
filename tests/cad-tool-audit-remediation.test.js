@@ -38,10 +38,6 @@ test('Tool & Context Menu Remediation E2E: Previews, Zoom-to-Sel, MTEXT dblclick
   const pipeCount=()=>page.evaluate(()=>window.__viewerShell.getSceneComponents().filter(c=>c.type==='PIPE').length);
   expect(await pipeCount()).toBe(1);
   await page.click('#hifi-tool-delete');
-  const apply=page.getByRole('button',{name:'Apply deletion',exact:true});
-  await expect(apply).toBeVisible();
-  expect(await pipeCount()).toBe(1);
-  await apply.click();
   await expect.poll(pipeCount).toBe(0);
 
   await page.evaluate(async()=>{
@@ -51,9 +47,6 @@ test('Tool & Context Menu Remediation E2E: Previews, Zoom-to-Sel, MTEXT dblclick
   });
   expect(await pipeCount()).toBe(1);
   await page.keyboard.press('Delete');
-  await expect(apply).toBeVisible();
-  expect(await pipeCount()).toBe(1);
-  await apply.click();
   await expect.poll(pipeCount).toBe(0);
 
   await page.evaluate(()=>{

@@ -6,13 +6,15 @@
  */
 
 import { emit as emitBus } from '../../core/event-bus.js';
-import {resolveEngineeringEditOwner,standaloneSupportOwner} from '../../editor/engineering-edit-owner.js';
+import {resolveEngineeringEditOwner} from '../../editor/engineering-edit-owner.js';
 import { readStagedSjson } from '../../formats/sjson/staged-sjson-import.js';
 import {isVisualRouteCorner,NO_ELBOW_TO_DELETE} from '../../core/engineering/visual-route-corner.js';
 import {applyCatalogueClassRule} from '../../core/engineering/catalogue-class-rules.js';
 import {nominalSizeLabel,nominalSizeToDn} from '../../core/engineering/nominal-size.js';
 import {teeProblem} from '../../core/engineering/tee-fit.js';
 import {findTeeJoint} from '../../editor/tee-joint.js';
+import {partName} from '../../core/engineering/part-names.js';
+import {isRoomPart} from '../../core/engineering/shape-solid.js';
 
 
 export function getSelectedRouteRef(selectedComponent, routeEngine) {
@@ -132,15 +134,29 @@ export async function autoTeeRouteOp(ctx, meta = {}) {
   return inserted;
 }
 
+/** The command that deletes one part with what belongs to it; null where a form or the bar of the selection has to ask. */
+function ownerDeletion({kind,route,segment,attachment,inline,guide}){
+  if(guide)return {type:'GUIDE_DELETE',payload:{id:guide.id},meta:{source:'delete-selected'}};
+  if(attachment)return {type:'deleteParts',routeId:route.id,parts:[{routeId:route.id,id:attachment.id}]};
+  if(inline)return isRoomPart(inline)?null:{type:'deleteInlineOwner',ownerId:inline.id,disposition:'retain-open-ends'};
+  if(kind!=='span')return null;
+  const hosted=(route.engineering||[]).some(e=>e.type==='SUPPORT'&&!e.ports&&e.anchor?.segmentId===segment.id);
+  return {type:'deletePipeScope',routeId:route.id,segmentId:segment.id,...(hosted?{removeHostedSupports:true}:{})};
+}
+
 export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedComponent, selectedComponentId, components, setComponents, selectComponent, setViewerStatus, refreshScene },{getSelection,openScope,isCurrent}={}) {
   if (cad?.hasDocument?.() || (!selectedComponent && !selectedComponentId)) return false;
   const model=routeEngine?.getState().model;
   if (isVisualRouteCorner(selectedComponent)&&!resolveEngineeringEditOwner(model,selectedComponent)) { setViewerStatus?.(NO_ELBOW_TO_DELETE,'active'); return true; }
-  if(openScope&&resolveEngineeringEditOwner(model,selectedComponent)){
-    const support=standaloneSupportOwner(model,selectedComponent);
-    if(!support||getSelection().length!==1)return openScope(selectedComponent,'delete');
-    routeEngine.executeNetwork({type:'deleteInlineOwner',ownerId:support.id,disposition:'retain-open-ends'},{isCurrent:()=>isCurrent(routeEngine)&&routeEngine.getState().model===model&&!cad.hasDocument()&&getSelection()[0]===support.id})
-      .then(result=>{if(result)setViewerStatus('Support deleted · Undo available','ok');})
+  const owner=openScope&&resolveEngineeringEditOwner(model,selectedComponent);
+  if(owner){
+    const command=ownerDeletion(owner);
+    if(!command)try{return openScope(selectedComponent,'delete');}catch(error){setViewerStatus(error.message,'error');return true;}
+    // One press, as for several parts: what goes is what the form would take, and one Undo brings it back.
+    const current=()=>isCurrent(routeEngine)&&routeEngine.getState().model===model&&!cad?.hasDocument?.()&&getSelection()[0]===selectedComponent.id;
+    const name=owner.route?partName(owner.route,owner.segment?.id||owner.attachment?.id):owner.guide?'Guide line':selectedComponent.label||'Part',supports=command.removeHostedSupports?' with its supports':'';
+    (owner.guide?routeEngine.executeAsync(command,{isCurrent:current}):routeEngine.executeNetwork(command,{isCurrent:current}))
+      .then(result=>{if(result)setViewerStatus([name+supports+' deleted',...(owner.guide?[]:routeEngine.getState().diagnostics?.networkWarnings||[]),'Ctrl+Z undoes it'].join(' · '),'ok');})
       .catch(error=>setViewerStatus(error.message,'error'));
     return true;
   }
