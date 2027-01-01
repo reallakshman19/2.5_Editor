@@ -1,3 +1,4 @@
+import {withLineMaterials} from './class-part-materials.js';
 import {inventoryWarningDetails} from './quantity-input-evidence.js';
 import {inventoryIncludes,inventoryOccurrenceRows} from './inventory-occurrences.js';
 import {projectEquipmentJoints} from './equipment-joint-projection.js';
@@ -50,10 +51,12 @@ export class EngineeringInventory{
    this.accumulate(group,old,-1);this.accumulate(this.buckets,old,-1);this.accumulate(group,next,1);this.accumulate(this.buckets,next,1);this.work.deltaRoutes++;
   }else{const supports=new Map();this.apply(key,this.contribution(streamRouteComponents(route),supports));this.supportGroups.set(key,supports);this.work.fullRoutes++;}
   this.routes.set(route.id,route);
+  // The fittings at the corners of a line follow its class.
+  if(before?.spec!==route.spec&&this.besideLines?.some(c=>c.attributes?.ROUTE_ID===route.id))this.updateInline(this.besideLines);
  }
  updateRouteDelta(delta){const before=this.routes.get(delta.id);if(!before)throw Error('Missing inventory route for delta');this.updateRoute(applyRouteRecordDelta(before,delta));}
  removeRoute(id){this.apply('route:'+id,null);this.routes.delete(id);this.supportGroups.delete('route:'+id);}
- updateInline(components){const supports=new Map();this.inlineComponents=projectEquipmentJoints(components);this.apply('inline',this.contribution(this.inlineComponents,supports));this.supportGroups.set('inline',supports);}
+ updateInline(components){this.besideLines=components;const supports=new Map();this.inlineComponents=withLineMaterials(projectEquipmentJoints(components),this.routes);this.apply('inline',this.contribution(this.inlineComponents,supports));this.supportGroups.set('inline',supports);}
  setRouteOrder(ids){if(ids.length!==this.routes.size||new Set(ids).size!==ids.length||ids.some(id=>!this.routes.has(id)))throw Error('Inventory route order mismatch');this.routes=new Map(ids.map(id=>[id,this.routes.get(id)]));}
  *occurrenceSources(){for(const route of this.routes.values()){const key='route:'+route.id;yield {key,identity:route,rows:()=>inventoryOccurrenceRows(streamRouteComponents(route),key,route)};}const components=this.inlineComponents;yield {key:'inline',identity:components,rows:()=>inventoryOccurrenceRows(components,'inline')};}
  *occurrences(){for(const source of this.occurrenceSources())yield* source.rows();}

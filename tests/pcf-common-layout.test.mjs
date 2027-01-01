@@ -24,8 +24,9 @@ const domain=Object.values(piping).find(x=>x?.parse),log={info(){},warn(){},erro
 const read=text=>pcfToModel(domain.parse(text,'other.pcf',log),'other.pcf'),sum=a=>a.reduce((x,y)=>x+y,0),near=(got,want,tol,what)=>assert.ok(Math.abs(got-want)<=tol,`${what}: ${got} for ${want}`);
 const counts=model=>{const n={};for(const r of inventoryRows(model))n[r.pipeline+' '+r.type]=(n[r.pipeline+' '+r.type]||0)+1;return n;},lengths=model=>{const n={};for(const r of inventoryRows(model))if(r.type==='PIPE')(n[r.pipeline+' DN '+r.size]||=[]).push(Math.round(r.lengthMm*10)/10);for(const v of Object.values(n))v.sort((a,b)=>a-b);return n;};
 async function check(m){const d=new EngineeringDiagnostics();for(const r of m.routes)d.updateRoute(r);d.updateInline(m.components||[]);d.updateConnections(m.connections||[]);return d.result();}
-// What a buyer orders by: kind, item code and weight of every part, with the total. Pipe goes by its length.
-const partsOf=model=>[...model.routes.flatMap(r=>[...streamRouteComponents(r)]),...(model.components||[])].filter(c=>c.type!=='PIPE').map(c=>[c.type,String(c.attributes?.['ITEM-CODE']||catalogueRecordOf(c.attributes)),componentQuantities(c).dryMassKg]).sort((a,b)=>a.join()<b.join()?-1:1),total=parts=>Math.round(sum(parts.map(p=>p[2]||0))*1000)/1000;
+// What a buyer orders by: kind, item code and weight of every part, with the total. Pipe goes by its length. A bolt set
+// goes without its weight, as readers differ on whether that is one bolt or the set.
+const partsOf=model=>[...model.routes.flatMap(r=>[...streamRouteComponents(r)]),...(model.components||[])].filter(c=>c.type!=='PIPE').map(c=>[c.type,String(c.attributes?.['ITEM-CODE']||catalogueRecordOf(c.attributes)),c.type==='BOLT'?null:componentQuantities(c).dryMassKg]).sort((a,b)=>a.join()<b.join()?-1:1),total=parts=>Math.round(sum(parts.map(p=>p[2]||0))*1000)/1000;
 const buying=model=>{const inv=new EngineeringInventory();for(const r of model.routes)inv.updateRoute(r);inv.updateInline(model.components||[]);return inv.result({buying:buyingList}).buying.rows.map(r=>String(r.cells[2]));};
 function sameParts(model,kg){const {text,warnings}=serializeCommonPcf({model}),back=read(text).project.model,want=partsOf(model);assert.deepEqual(partsOf(back),want);assert.equal(total(want),kg);const codes=want.filter(p=>p[1]).map(p=>p[1]);for(const c of codes)assert.ok(text.split('MATERIALS')[1].includes('ITEM-CODE '+c+'\n'),c);return {text,back,warnings,want};}
 const HEAD='ISOGEN-FILES ISOGEN.FLS\nUNITS-BORE INCH\nUNITS-CO-ORDS MM\nUNITS-BOLT-DIA INCH\nUNITS-BOLT-LENGTH MM\nUNITS-WEIGHT LBS\n';
@@ -39,8 +40,7 @@ test('the file has one head for each line, common names and units, and nothing p
   assert.match(text,/\nTEE\n(?:    END-POINT .*\n){2}    CENTRE-POINT 5000 0 0\n    BRANCH1-POINT 5000 168 0 150\n/);assert.match(text,/\nSUPPORT\n    CO-ORDS 1000 0 0 200\n    NAME PS-1\n/);
   // Keywords stand at the margin and their values under them, as readers expect.
   for(const l of lines.filter(Boolean))assert.match(l,/^(?:[A-Z][A-Z0-9-]*(?: \S.*)?|    [A-Z][A-Z0-9-]* \S.*)$/);
-  assert.deepEqual(warnings,['L-101 bolt: Bolt length is not in the catalogue source; specify it before procurement (2 times)','L-102 bolt: Bolt length is not in the catalogue source; specify it before procurement (2 times)',
-   'Without an item code, as no catalogue record is given: 2 supports, 4 bolt sets','Without a weight: 8 pipes, 2 supports, 4 bolt sets']);assert.match(warning,/one head for each line, with 4 notes/);
+  assert.deepEqual(warnings,['Without an item code, as no catalogue record is given: 2 supports, 4 bolt sets','Without a weight: 8 pipes, 2 supports, 4 bolt sets']);assert.match(warning,/one head for each line, with 2 notes/);
   // The tee has the item and the weight of the buying list, although its branch was open when it was placed; the bolt is the bolt of that list.
   assert.match(text,/\nTEE\n(?:    .*\n)*    ITEM-CODE FITTING\|TEE_REDUCING\|NPS8x6\|SCH40\|METRIC\n(?:    .*\n)*    WEIGHT 28\n/);assert.match(text,/\nITEM-CODE FITTING\|TEE_REDUCING\|NPS8x6\|SCH40\|METRIC\n    DESCRIPTION /);
   assert.deepEqual([...new Set(text.match(/    BOLT-DIA .*/g))],['    BOLT-DIA 19.05']);assert.equal(buying(model()).filter(t=>/^Stud bolt 3\/4 in/.test(t)).length,2);
@@ -53,7 +53,9 @@ test('every part reads back with its item code and weight: tees, outlets, tees f
  const whole=await buildCompleteJob();
  try{
   // 2 elbows 40.6, tee 28, flanges 70.8 + 21.8 + 6.8, valves 144 + 77, gaskets 0.868 + 0.604, reducer 3.9.
-  const {back}=sameParts(whole.model(),394.372);assert.deepEqual(buying(back).filter(t=>/^Stud bolt/.test(t)),buying(whole.model()).filter(t=>/^Stud bolt/.test(t)));
+  const {back,text}=sameParts(whole.model(),394.372);
+  for(const b of text.split(/\n(?=\S)/).filter(b=>/^BOLT\n/.test(b))){assert.match(b,/BOLT-LENGTH (110|100)\n/);assert.doesNotMatch(b,/WEIGHT/);}
+  assert.deepEqual(buying(back).filter(t=>/^Stud bolt/.test(t)),buying(whole.model()).filter(t=>/^Stud bolt/.test(t)));
  }finally{whole.engine.dispose();}
  const job=await openJob(),{run,model,engine,library}=job,line=async(name,size,points)=>{await run(`POLYLINE ${points} PIPELINE=${name} SIZE=${size} SCHEDULE=40 RATING=150`);return model().routes.at(-1).id;};
  try{

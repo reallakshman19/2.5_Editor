@@ -1,4 +1,3 @@
-import {impossibleRowHold} from '../../core/engineering/catalogue-doubts.js';
 // Map only named, source-backed values. Nominal identifiers are not physical OD.
 const str=v=>v===undefined||v===null?'':String(v);
 const numeric=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
@@ -59,7 +58,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  }
  if(component==='PIPE')Object.assign(r,{odMm:read(row,'odMm'),wallThicknessMm:read(row,'wallMm'),weightKgPerM:read(row,'weightKgPerM','weights')});
  if(component==='REDUCER')Object.assign(r,{length:read(row,'overallLengthMm'),odMm:read(row,'largeEndOdMm'),reducerSmallOdMm:read(row,'smallEndOdMm'),wallThicknessMm:first(row,['largeEndWallMm','largeEndWallThicknessMm','wallMm']),reducerSmallWallThicknessMm:first(row,['smallEndWallMm','smallEndWallThicknessMm'])});
- if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:first(row,['boreMm','soBoreMm']),flangeBoltHoleMm:read(row,'boltHoleMm'),flangeBoltDiaMm:read(row,'isoBoltSizeMm'),flangeBoltSizeUnc:uncBoltSize(row.boltSizeUnc)});
+ if(component==='FLANGE')Object.assign(r,{length:subtype==='BLIND'?first(row,['blindThicknessMm','flangeThicknessMm']):read(row,'wnLengthMm'),flangeOdMm:read(row,'flangeOdMm'),flangeThicknessMm:read(row,'flangeThicknessMm'),flangeBoltCircleMm:read(row,'pcdMm'),flangeBoltCount:read(row,'boltCount'),flangeBoreMm:first(row,['boreMm','soBoreMm']),flangeBoltHoleMm:read(row,'boltHoleMm'),flangeBoltDiaMm:read(row,'isoBoltSizeMm'),flangeBoltSizeUnc:uncBoltSize(row.boltSizeUnc),...(read(row,'studLengthMm')?{flangeStudLengthMm:read(row,'studLengthMm'),flangeStudLengthBlindMm:read(row,'studLengthBlindMm')}:{})});
  if(component==='LINE_BLANK')Object.assign(r,{length:read(row,'thicknessMm'),lineBlankOdMm:read(row,'outerDiaMm'),lineBlankBoreMm:read(row,'innerDiaMm'),lineBlankThicknessMm:read(row,'thicknessMm'),lineBlankCentreMm:read(row,'centerToCenterMm'),lineBlankWebWidthMm:read(row,'webWidthMm'),lineBlankWebThicknessMm:read(row,'webThicknessMm')});
  if(component==='OLET')Object.assign(r,{oletHeightMm:read(row,'heightAMm'),oletOdMm:read(row,'odMm'),oletHoleMm:read(row,'holeMm'),oletBoreMm:read(row,'innerBoreMm'),oletSocketDepthMm:read(row,'socketDepthMm'),oletSocketBoreMm:read(row,'socketBoreMm'),oletScheduleOrRating:str(row.scheduleOrRating)});
  if(component==='GASKET')Object.assign(r,{gasketOdMm:read(row,'outerDiaMm'),gasketBoreMm:read(row,'innerDiaMm'),gasketThicknessMm:read(row,'thicknessMm')});
@@ -95,7 +94,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
  if(component==='FLANGE'&&row.placementHold?.code==='WN_LENGTH_STUD_COLUMN_CONFLICT'){
   r.length=null;r.flangeHubLengthMm=null;r.placementHold=row.placementHold;
  }
- const hold=impossibleRowHold(r.id);if(hold)r.placementHold=hold;
+ if(row.placementHold?.code==='SIZE_NOT_MADE')r.placementHold=row.placementHold;
  r.fieldSources={};
  if(r.materialGrade)r.fieldSources.materialGrade={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:rawGrade?.sourceColumn??(row.materialGrade!=null?'materialGrade':'grade'),sourceValue:r.materialGrade,basis:'SOURCE_MATERIAL_GRADE'};
  for(const [field,keys] of Object.entries(fields)){
@@ -103,7 +102,7 @@ export function projectCatalogueRow(row,family,nominals,revision){
   const group=['weight','weightKgPerM'].includes(field)?'weights':'dimensions',factor=component==='TEE'&&field==='length'?2:1,key=keys.find(k=>{const v=read(row,k,group);return v!==null&&factor*v===r[field];});
   if(!key)continue;
   const raw=row[group]?.[key]??row[key];
-  r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:raw?.sourceColumn??key,sourceField:key,sourceGroup:group,sourceValue:read(row,key,group),factor,unit:raw?.unit??(field==='weightKgPerM'?'kg/m':field==='weight'?'kg':field==='flangeBoltCount'?'count':'mm'),basis:raw?.basis==='DERIVED_SOURCE_AXIAL_SPAN'?'DERIVED_SOURCE_AXIAL_SPAN':factor===2?'DERIVED_TWO_CENTER_TO_END':'SOURCE_DIMENSION',...(raw?.derivation?{derivation:raw.derivation,sourceInputs:raw.sourceInputs}: {})};
+  r.fieldSources[field]={recordId:r.id,revision:r.revision,source:r.source,sourceRow:r.sourceRow,sourceColumn:raw?.sourceColumn??key,sourceField:key,sourceGroup:group,sourceValue:read(row,key,group),factor,unit:raw?.unit??(field==='weightKgPerM'?'kg/m':field==='weight'?'kg':field==='flangeBoltCount'?'count':'mm'),basis:raw?.basis==='DERIVED_SOURCE_AXIAL_SPAN'||raw?.correction?raw.basis:factor===2?'DERIVED_TWO_CENTER_TO_END':'SOURCE_DIMENSION',...(raw?.correction?{correction:raw.correction}:{}),...(raw?.derivation?{derivation:raw.derivation,sourceInputs:raw.sourceInputs}: {})};
  }
  // The raw record remains available for inspection. Unsupported geometry stays unassigned.
  return r;

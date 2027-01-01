@@ -12,6 +12,7 @@ export {openMeasureTool} from './measure-tool.js';
 export {openNoteTool} from './note-tool.js';
 export {openObjectTool} from './object-tool.js';
 export {openArrayPanel} from './array-panel.js';
+export {appendSpecificationEditor} from '../ui/engineering-specification-editor.js';
 export {openMaterialPanel} from './material-panel.js';
 export {createModelMarquee} from './model-marquee.js';
 export {wholeScope,alikeScope,pickText} from './pick-scope.js';

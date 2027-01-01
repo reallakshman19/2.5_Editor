@@ -7,6 +7,7 @@ import {projectDimensionGuides} from '../core/engineering/associative-dimension.
 import {hostOutletProjection} from '../core/engineering/catalogue-branch-outlet.js';
 import {routeInputPoint,elevationUnresolved,elevationSummary} from './route-elevation.js';
 import {circularBend,bendDimensions} from '../core/engineering/circular-bend.js';
+import {applyPartMaterial,withLineMaterials} from '../core/engineering/class-part-materials.js';
 import {catalogueMass} from '../core/engineering/catalogue-authoring.js';
 import {physicalGeometryFields} from '../core/engineering/physical-dimensions.js';
 import {recordPosition} from './fixed-collection-change.js';
@@ -337,6 +338,7 @@ export function routeAttachmentToComponent(route,record,attachmentLookup){
   if(!Object.hasOwn(record.payload||{},'dryMassKg')&&!Object.hasOwn(record.properties||{},'dryMassKg'))delete p.dryMassKg;
   const comp=normalizeInlineComponent(p,{model:{routes:[route]},selection:{activeRouteId:route.id}});
   comp.attributes={...comp.attributes,...engineeringAttributes(spec,{...record.payload,...record.properties,custom:{...record.payload?.custom,...record.properties?.custom}},{inheritCatalogue:false}),ENGINEERING_ATTACHMENT_ID:record.id,...(datumNodes.some(elevationUnresolved)?{'ENGINEERING-ELEVATION-STATUS':'UNRESOLVED'}:{})};
+  applyPartMaterial(comp.attributes,spec,record.type,{...record.payload,...record.properties});
   comp.geometry.pipeAxis=g.axis||null;
   if(record.uxmlImported){const replaced=record.payload?.catalogueRecordId&&record.payload?.provenance!=='UXML',physical=comp.geometry;const pick=(value,prior,source)=>replaced||prior!==undefined&&(value??null)!==prior?value??null:source??null;physical.bore=pick(physical.odMm,record.uxmlSourceOdMm,record.uxmlSourceBore);physical.branchBore=pick(physical.branchOdMm,record.uxmlSourceBranchOdMm,record.uxmlSourceBranchBore);physical.outletBore=pick(physical.reducerSmallOdMm,record.uxmlSourceOutletOdMm,record.uxmlSourceOutletBore);}
   if(record.type==='OLET'&&record.payload?.outletProfile){if(g.equipmentJoint)comp.geometry.equipmentJoint=g.equipmentJoint;else delete comp.geometry.equipmentJoint;comp.attributes['ENGINEERING-HOST-SEGMENT']=record.anchor?.segmentId??'';comp.attributes['ENGINEERING-HOST-STATION-FRACTION']=record.anchor?.fraction??'';comp.attributes['ENGINEERING-OUTLET-PROFILE']=record.payload.outletProfile;}
@@ -399,6 +401,6 @@ export function routeModelToComponents(routes = [], inlineComponents = [], guide
     }
   }
   for(const g of projectDimensionGuides(routes||[],inlineComponents||[],guides||[]))components.push(guideToComponent(g));
-  return [...components, ...projectEquipmentJoints(inlineComponents || [])];
+  return [...components, ...withLineMaterials(projectEquipmentJoints(inlineComponents || []),routes)];
 }
 export { normalizeAxisDelta, normalizePoint, pointsEqual, classifySegmentOrientation, routeNodeIndex, createRouteNode, createRouteSegment };

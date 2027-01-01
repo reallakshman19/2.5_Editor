@@ -2,6 +2,7 @@ import {setEngineeringProperty,MATERIAL_TRACE_FIELDS} from './engineering-proper
 import {PROCESS_KEYS} from './process-properties.js';
 import {normalizeCatalogueRules} from './catalogue-class-rules.js';
 import {normalizeClassQualification} from './piping-class-validation.js';
+import {normalizePartMaterials} from './class-part-materials.js';
 import {applyConnectedClassCatalogue} from './connected-class-catalogue.js';
 const own=(o,k)=>Object.hasOwn(o||{},k);
 const fields=[...PROCESS_KEYS,...MATERIAL_TRACE_FIELDS,'size','schedule','odMm','wallThicknessMm','pipingClass','rating','material','insulation','insulationThickness','isonote','materialDensityKgM3','fluid','fluidDensityKgM3','fluidFillFraction','insulationDensityKgM3'];
@@ -9,6 +10,7 @@ export function specificationValues(source={}){
  const out={};
  if(own(source,'catalogueRules'))out.catalogueRules=normalizeCatalogueRules(source.catalogueRules);
  if(own(source,'qualification')&&source.qualification!=null)out.qualification=normalizeClassQualification(source.qualification);
+ if(own(source,'partMaterials')&&source.partMaterials!=null){const parts=normalizePartMaterials(source.partMaterials);if(Object.keys(parts).length)out.partMaterials=parts;}
  for(const k of fields)if(own(source,k)&&source[k]!==undefined&&source[k]!==null&&source[k]!=='')setEngineeringProperty(out,k,source[k]);
  for(const [k,v] of Object.entries(source.custom||{}))if(v!==null&&v!==undefined)setEngineeringProperty(out,k,v);
  return out;
@@ -21,7 +23,7 @@ export function effectiveSpecification(base={},local={}){
 export function assignSpecification(route,template,{retain=true}={}){
  const next={...route};
  const local=retain?{...(route.specOverrides||route.spec||{}),custom:{...(route.specOverrides||route.spec||{}).custom}}:{};
- delete local.catalogueRules; // Rules belong to the selected class, not a stale override.
+ for(const k of ['catalogueRules','partMaterials'])delete local[k]; // These belong to the selected class, not a stale override.
  // Pipeline identity is never a class default; preserve it even when replacing overrides.
  for(const k of ['pipeline','pipelineRef'])if(own(route.spec,k))local[k]=route.spec[k];
  // Replacing a piping class may change materials and dimensions, not the

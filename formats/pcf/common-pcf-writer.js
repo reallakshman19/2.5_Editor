@@ -30,8 +30,9 @@ function commonBlock(text,c,graph){
  for(const [i,l] of out.entries())if(rank(l)<4)out[i]=l.replace(/-?\d+\.\d{7,}(?:e-?\d+)?/g,v=>String(Number(Number(v).toFixed(6))));
  const ends=type==='OLET'&&outletEnds(c,graph,out.filter(l=>keyOf(l)==='END-POINT'));if(ends)out.splice(0,out.length,...ends,...out.filter(l=>rank(l)>3));
  if(type==='ELBOW'||type==='BEND'){const angle=hundredths(lines);if(angle)out.push('    ANGLE '+angle);}
- // The weight that the buying list has. Pipe is weighed by its length, and its file says none.
- const kg=type==='PIPE'?null:componentQuantities({type:c.type,attributes:a,geometry:c.derived?.engineeringGeometry||{}}).dryMassKg,at=out.findIndex(l=>keyOf(l)==='WEIGHT');if(kg!==null)out.splice(at<0?out.length:at,at<0?0:1,'    WEIGHT '+Number((pounds(graph)?kg/.45359237:kg).toFixed(3)));
+ // The weight that the buying list has. Pipe is weighed by its length, and its file says none. A bolt set says none
+ // either: readers differ on whether that weight is one bolt or the whole set.
+ const kg=type==='PIPE'||type==='BOLT'?null:componentQuantities({type:c.type,attributes:a,geometry:c.derived?.engineeringGeometry||{}}).dryMassKg,at=out.findIndex(l=>keyOf(l)==='WEIGHT');if(kg!==null)out.splice(at<0?out.length:at,at<0?0:1,'    WEIGHT '+Number((pounds(graph)?kg/.45359237:kg).toFixed(3)));
  const inches=type==='BOLT'&&boltInchesToMm(a['BOLT-SIZE-UNC']),dia=out.findIndex(l=>keyOf(l)==='BOLT-DIA');if(inches&&dia>=0)out[dia]='    BOLT-DIA '+Number((Number(valueOf(out[dia]))*inches/Number(a['BOLT-DIA'])).toFixed(4));
  const material=a['MATERIAL-GRADE']||a.MATERIAL;if(material&&type!=='SUPPORT')out.push('    MATERIAL '+String(material).replace(/[\r\n]+/g,' '));
  return [type==='REDUCER'?(/ECC/.test(sub)?'REDUCER-ECCENTRIC':'REDUCER-CONCENTRIC'):type,...out.sort((x,y)=>rank(x)-rank(y))];
