@@ -1,5 +1,9 @@
 // One bolt set per bolted joint, derived from the assembly's own flange and gasket records.
 // It is never stored: replacing, moving or removing the assembly changes its bolting with it.
+// The length of a stud is that of the flange table (ASME B16.5 and B16.47). A part clamped between the two flanges adds
+// its own thickness and its second gasket, as the length rule of ASME B16.5 adds up every part between the nuts.
+import {classPartMaterial} from './class-part-materials.js';
+import {BOLT_WEIGHT_BASIS,studBoltKg} from './bolt-weights.js';
 const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const count=v=>Number.isSafeInteger(v)&&v>0;
 // Through-bolted joints clamp the middle part between one flange pair, so they take one long set.
@@ -9,19 +13,28 @@ const JOINTS={
  FLANGE_PAIR:[['INLET_FLANGE','GASKET']],TERMINAL_BLIND:[['INLET_FLANGE','GASKET']],
  WAFER_VALVE:[['INLET_FLANGE','INLET_GASKET']],OPEN_LINE_BLANK:[['INLET_FLANGE','INLET_GASKET']],CLOSED_LINE_BLANK:[['INLET_FLANGE','INLET_GASKET']],
 };
-export function boltSetDefinition(kind,gasketRole,flange,valve){
- const wafer=kind==='WAFER_VALVE'?valve:null,warnings=[];
+const STEP=5,GASKET_MM=3;
+function studLength(kind,flange,middle){
+ const pair=kind==='TERMINAL_BLIND'?flange?.flangeStudLengthBlindMm:flange?.flangeStudLengthMm;if(!positive(pair))return null;
+ if(!THROUGH.has(kind))return {lengthMm:pair,basis:'flange table'};
+ const between=middle?.lineBlankThicknessMm??middle?.faceToFaceMm,gasket=positive(middle?.gasketMm)?middle.gasketMm:GASKET_MM;
+ return positive(between)?{lengthMm:Math.ceil((pair+between+gasket)/STEP)*STEP,basis:`flange table ${pair} mm + ${between} mm between the flanges + gasket ${gasket} mm`}:null;
+}
+/** @param middle the valve of a flanged valve, or the wafer valve or line blank between the flanges */
+export function boltSetDefinition(kind,gasketRole,flange,middle){
+ const wafer=kind==='WAFER_VALVE'?middle:null,warnings=[];
  const quantity=count(wafer?.waferBoltCount)?wafer.waferBoltCount:count(flange?.flangeBoltCount)?flange.flangeBoltCount:null;
  // A wafer record that gives its own bolt diameter is not relabelled with the flange inch size.
  const waferDia=positive(wafer?.waferBoltDiaMm)?wafer.waferBoltDiaMm:null;
  const diameterMm=waferDia??(positive(flange?.flangeBoltDiaMm)?flange.flangeBoltDiaMm:null);
  const sizeUnc=waferDia!==null&&waferDia!==flange?.flangeBoltDiaMm?null:flange?.flangeBoltSizeUnc||null;
- const lengthMm=positive(wafer?.waferBoltLengthMm)?wafer.waferBoltLengthMm:null;
+ const found=positive(wafer?.waferBoltLengthMm)?{lengthMm:wafer.waferBoltLengthMm,basis:'wafer valve table'}:studLength(kind,flange,middle),lengthMm=found?.lengthMm??null;
+ const each=sizeUnc&&lengthMm!==null?studBoltKg(sizeUnc,lengthMm):null,massKg=each!==null&&quantity!==null?Number((each*quantity).toFixed(3)):null;
  if(quantity===null)warnings.push('Bolt quantity is not in the flange source record');
  if(diameterMm===null)warnings.push('Bolt diameter is not in the flange source record');
  if(lengthMm===null)warnings.push('Bolt length is not in the catalogue source; specify it before procurement');
  if(wafer&&count(wafer.waferBoltCount)&&count(flange?.flangeBoltCount)&&wafer.waferBoltCount!==flange.flangeBoltCount)warnings.push('Wafer valve and flange bolt counts differ');
- return {role:'BOLT_SET',gasketRole,kind,through:THROUGH.has(kind),quantity,diameterMm,sizeUnc,lengthMm,
+ return {role:'BOLT_SET',gasketRole,kind,through:THROUGH.has(kind),quantity,diameterMm,sizeUnc,lengthMm,lengthBasis:found?.basis??'',massKg,
   size:flange?.size??'',rating:flange?.rating??'',flangeRecordId:flange?.catalogueRecordId??flange?.id??null,warnings};
 }
 // One line per bolt set, with unknown values named rather than guessed.
@@ -29,13 +42,14 @@ export function boltSetText(set){
  const joint=set.gasketRole.replaceAll('_',' ').toLowerCase(),size=[set.diameterMm!==null?'M'+set.diameterMm:'diameter unknown',set.sizeUnc?set.sizeUnc+' in':null].filter(Boolean).join(' / ');
  return 'Bolt set at '+joint+': '+(set.quantity??'unknown quantity')+' × '+size+', '+(set.lengthMm!==null?set.lengthMm+' mm long':'length not in source');
 }
-export function plannedBoltSets(kind,flange,valve){return (JOINTS[kind]||[]).map(([,gasket])=>boltSetDefinition(kind,gasket,flange,valve));}
+export function plannedBoltSets(kind,flange,middle,gasketMm){return (JOINTS[kind]||[]).map(([,gasket])=>boltSetDefinition(kind,gasket,flange,{...middle,gasketMm}));}
 
-function component(set,{assemblyId,gasketId,origin,flange,routeId}){
+function component(set,{assemblyId,gasketId,origin,flange,routeId,material}){
  const a={
-  SIZE:set.size,RATING:set.rating,SUBTYPE:'BOLT_SET','ASSEMBLY-ID':assemblyId,'ASSEMBLY-ROLE':set.role,'ASSEMBLY-KIND':set.kind,ROUTE_ID:routeId,
+  SIZE:set.size,RATING:set.rating,SUBTYPE:'BOLT_SET','ASSEMBLY-ID':assemblyId,'ASSEMBLY-ROLE':set.role,'ASSEMBLY-KIND':set.kind,ROUTE_ID:routeId,...(material?{MATERIAL:material}:{}),
   ...(set.quantity!==null?{'BOLT-QUANTITY':set.quantity}:{}),...(set.diameterMm!==null?{'BOLT-DIA':set.diameterMm}:{}),
-  ...(set.sizeUnc?{'BOLT-SIZE-UNC':set.sizeUnc}:{}),...(set.lengthMm!==null?{'BOLT-LENGTH':set.lengthMm}:{}),
+  ...(set.sizeUnc?{'BOLT-SIZE-UNC':set.sizeUnc}:{}),...(set.lengthMm!==null?{'BOLT-LENGTH':set.lengthMm,'BOLT-LENGTH-BASIS':set.lengthBasis}:{}),
+  ...(set.massKg!==null?{'DRY-MASS-KG':set.massKg,'BOLT-WEIGHT-BASIS':BOLT_WEIGHT_BASIS}:{}),
  };
  for(const k of ['PIPELINE-REFERENCE','PIPING-CLASS'])if(flange?.attributes?.[k])a[k]=flange.attributes[k];
  a['BOLT-SOURCE-FLANGE']=set.flangeRecordId||'';
@@ -54,8 +68,9 @@ export function* deriveAssemblyBoltSets(route,project,assemblyIds=null){
   for(const [flangeRole,gasketRole] of JOINTS[kind]||[]){
    const flange=roles.get(flangeRole),gasket=roles.get(gasketRole);if(!flange||!gasket)continue;
    const g=project(gasket).geometry||{},origin=g.origin||(g.ep1&&g.ep2?{x:(g.ep1.x+g.ep2.x)/2,y:(g.ep1.y+g.ep2.y)/2,z:(g.ep1.z+g.ep2.z)/2}:gasket.lastPoint);
-   const set=boltSetDefinition(kind,gasketRole,{...flange.payload,...flange.properties},roles.get('WAFER_VALVE')?.payload);
-   yield component(set,{assemblyId,gasketId:gasket.id,origin,flange:project(flange),routeId:route.id});
+   const between=roles.get(kind),second=roles.get('OUTLET_GASKET')?.payload;
+   const set=boltSetDefinition(kind,gasketRole,{...flange.payload,...flange.properties},between&&{...between.payload,...between.properties,gasketMm:second?.gasketThicknessMm??second?.length});
+   yield component(set,{assemblyId,gasketId:gasket.id,origin,flange:project(flange),routeId:route.id,material:classPartMaterial(route.spec,'BOLT')});
   }
  }
 }

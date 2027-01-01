@@ -1,6 +1,7 @@
 import {classNominal} from './catalogue-class-rules.js';
 import {authoredPipeSpecificationValues} from './connected-pipe-specification.js';
 import {PRESSURE_BASES} from './process-properties.js';
+import {classPartMaterial} from './class-part-materials.js';
 import {routeDependencies} from './route-dependencies.js';
 
 const clean = value => String(value ?? '').trim().toUpperCase();
@@ -131,7 +132,7 @@ export function pipeClassValues(route,span) {
 
 export function fittingClassValues(route,record) {
   const p={...record.payload,...record.properties};
-  return {...route.spec,...p,material:p.materialGrade||p.material||route.spec?.materialGrade||route.spec?.material,
+  return {...route.spec,...p,material:p.materialGrade||p.material||classPartMaterial(route.spec,record.type)||route.spec?.materialGrade||route.spec?.material,
     branchSchedule:p.branchSchedule||p.smallSchedule||null};
 }
 

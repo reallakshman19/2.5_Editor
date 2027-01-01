@@ -43,11 +43,14 @@ export const PIECE_KG={
  'FLANGE 200':17.7,'FLANGE 150':10.9,'FLANGE 100':6.8, // Flan/Flg150.csv 17, 16, 14
  'VALVE 200':144,    // Vlfl/VLV1150.csv 16
  'VALVE 150':77,     // Vlfl/VLV5150.csv 15
+ // Stud bolts 3/4 in with two heavy hex nuts, eight in a set: 110 mm at class 150 DN 200, 100 mm at DN 150 (ASME B16.5).
+ // One weighs 0.373 kg at 100 mm and 0.560 kg at 200 mm: boltport.com, stud bolt with 2 heavy hex nuts.
+ 'BOLT 200':8*(.373+.187*.1),'BOLT 150':8*.373,
  'GASKET 200':.434,'GASKET 150':.302, // Gspr/Gspr1.csv 14, 13
 };
-export const PIECES={'ELBOW 200':2,'TEE 200':1,'REDUCER 150':1,'FLANGE 200':4,'FLANGE 150':2,'FLANGE 100':1,'VALVE 200':1,'VALVE 150':1,'GASKET 200':2,'GASKET 150':2};
-/** Bolts and supports: the tables give no weight, so the lists have to say so. */
-export const NO_WEIGHT=['BOLT','SUPPORT'];
+export const PIECES={'ELBOW 200':2,'TEE 200':1,'REDUCER 150':1,'FLANGE 200':4,'FLANGE 150':2,'FLANGE 100':1,'VALVE 200':1,'VALVE 150':1,'GASKET 200':2,'GASKET 150':2,'BOLT 200':2,'BOLT 150':2};
+/** Supports: no table gives their weight, so the lists have to say so. */
+export const NO_WEIGHT=['SUPPORT'];
 /** The part's own outside diameter in mm. A valve has none in the tables. */
 export const OWN_OD={'FLANGE 200':345,'FLANGE 150':280,'FLANGE 100':230,'GASKET 200':279.4,'GASKET 150':222.3,'VALVE 200':null,'VALVE 150':null};
 export const COUNT={PIPE:8,ELBOW:2,TEE:1,REDUCER:1,VALVE:2,FLANGE:7,GASKET:4,BOLT:4,SUPPORT:2};

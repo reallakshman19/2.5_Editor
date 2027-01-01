@@ -25,7 +25,7 @@ function describe(type,row,g){
  case 'TEE':return more(/RED/.test(sub)?'Reducing tee':/EQUAL|STRAIGHT/.test(sub)?'Equal tee':'Tee',ends);
  case 'REDUCER':return more(/ECC/.test(sub)?'Eccentric reducer':'Concentric reducer',ends);
  case 'GASKET':return more(sub?kindName(sub)+' gasket':'Gasket',face);
- case 'BOLT':return more('Stud bolt'+(row.boltSizeUnc?' '+row.boltSizeUnc+' in':row.boltDiaMm?' M'+row.boltDiaMm:''),row.boltLengthMm?row.boltLengthMm+' mm long':'length '+NOT_STATED);
+ case 'BOLT':return more('Stud bolt'+(row.boltSizeUnc?' '+row.boltSizeUnc+' in':row.boltDiaMm?' M'+row.boltDiaMm:''),row.boltLengthMm?row.boltLengthMm+' mm long':'length '+NOT_STATED,row.boltLengthMm&&'with 2 nuts');
  case 'SUPPORT':return more(sub?kindName(sub)+' support':'Support',row.supportHardwareStatus===FUNCTION_ONLY_SUPPORT&&'hardware '+NOT_STATED);
  default:{const name=kindName(type,{subtype:row.preset});return more(name,sub&&name===kindName(type)&&lower(kindName(sub)),{FLANGED:'flanged',THREADED:'threaded'}[ends]||ends,face);}
  }
@@ -44,7 +44,7 @@ export function buyingList(components){
   const mass=(pipe?q.catalogueProcurementMassKg:null)??q.dryMassKg,each=mass===null||!quantity?null:mass/quantity;
   const size=v=>text(v)?nominalSizeLabel(v):'',out=text(a.BRANCH_SIZE),dn=[size(row.size),out&&['TEE','REDUCER','OLET'].includes(type)&&size(out)].filter(Boolean).join(' x ')||NOT_STATED;
   const wall=text(row.schedule)&&(/^\d/.test(text(row.schedule))?'SCH '+text(row.schedule):text(row.schedule)),cl=text(row.rating)&&(/^\d+$/.test(text(row.rating))?'CL'+text(row.rating):text(row.rating));
-  const own=[describe(type,row,g),dn,(BY_CLASS.test(type)?cl||wall:wall||cl)||NOT_STATED,text(row.material)||NOT_STATED,pipe?'m':type==='BOLT'&&!bolts?'sets':'pcs'],line=text(a['PIPELINE-REFERENCE']),name=line&&line!=='ROUTE-AUTHORED'?line:NO_LINE;
+  const own=[describe(type,row,g),dn,(BY_CLASS.test(type)?cl||wall:wall||cl)||NOT_STATED,(text(row.material)&&text(row.material)+(a['ENGINEERING-MATERIAL-BASIS']==='LINE_CONTEXT'?' (as the pipe)':''))||NOT_STATED,pipe?'m':type==='BOLT'&&!bolts?'sets':'pcs'],line=text(a['PIPELINE-REFERENCE']),name=line&&line!=='ROUTE-AUTHORED'?line:NO_LINE;
   if(!lines.has(name))lines.set(name,new Map());
   const key=JSON.stringify([type,own,each===null?null:round(each)]),rows=lines.get(name),old=rows.get(key);
   if(old){old.quantity+=quantity;if(mass!==null)old.mass+=mass;}else rows.set(key,{type,own,quantity,mass,each});

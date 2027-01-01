@@ -6,13 +6,14 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {siblingRepository} from './sibling-repository.mjs';
 import {PCD_REVISION,PCD_FAMILIES} from '../data/catalogue/source-pin.js';
+import {CORRECTIONS_VERSION} from './catalogue-corrections/apply.mjs';
 const arg=name=>{const i=process.argv.indexOf(name);return i<0?undefined:process.argv[i+1];};
 const source=resolve(arg('--source')||process.env.PCD_SOURCE||'.pcd-upstream'),target=resolve(arg('--target')||'.');
 const snapshot=join(target,'data/catalogue/snapshot'),repository=()=>process.env.PCD_REPOSITORY_URL||siblingRepository('PipeComponentData');
 const run=(cmd,args)=>execFileSync(cmd,args,{stdio:'inherit'});
 async function verified(path){
  try{const m=JSON.parse(await readFile(join(path,'manifest.json'),'utf8'));
-  if(m.schema!=='editor-pcd-snapshot/v1'||m.revision!==PCD_REVISION||m.families.length!==PCD_FAMILIES.length)return false;
+  if(m.schema!=='editor-pcd-snapshot/v1'||m.corrections?.version!==CORRECTIONS_VERSION||createHash('sha256').update(await readFile(join(path,m.corrections.file))).digest('hex')!==m.corrections.sha256||m.revision!==PCD_REVISION||m.families.length!==PCD_FAMILIES.length)return false;
   for(const family of PCD_FAMILIES){const f=m.families.find(x=>x.family===family);if(!f||f.file!==family.toLowerCase()+'.json')return false;
    const bytes=await readFile(join(path,f.file)),pack=JSON.parse(bytes);
    if(createHash('sha256').update(bytes).digest('hex')!==f.sha256||pack.revision!==PCD_REVISION||pack.family!==family||pack.rows.length!==f.rowCount||!f.rowCount)return false;

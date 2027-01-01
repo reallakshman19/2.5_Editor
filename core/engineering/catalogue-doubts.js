@@ -1,15 +1,22 @@
-// Catalogue rows that contradict themselves (data/catalogue/row-doubts.js). A row that cannot exist is held back from
-// placement. A doubtful weight is used as the catalogue states it, and always named as not confirmed.
-import {INSIDE_PIPE,BLIND_WEIGHT,OFF_VOLUME} from '../../data/catalogue/row-doubts.js';
-const blind=new Set(BLIND_WEIGHT);
-/** The hold for a row that cannot exist, else null. */
+// Records of the pinned catalogue that were corrected from a published source (tools/catalogue-corrections). The list
+// comes with the catalogue, so a part that an earlier version placed with the old value can still be told apart.
+let reasons=[],changes={};
+/** Called by the library when the catalogue is read. */
+export function registerCatalogueCorrections(list){reasons=list?.reasons||[];changes=list?.changes||{};}
+const change=(id,field)=>{const c=Object.hasOwn(changes,id)?changes[id][field]:null;return c?{was:c[0],now:c[1],why:reasons[c[2]]||''}:null;};
+/** The hold for a part that no standard and no maker lists, else null. */
 export function impossibleRowHold(id){
- const found=Object.hasOwn(INSIDE_PIPE,id)?INSIDE_PIPE[id]:null;
- return found?{code:'CENTRE_TO_END_INSIDE_PIPE',centreToEndMm:found[0],pipeOdMm:found[1]}:null;
+ const size=change(id,'centerToEndMm');if(!size||size.now!==null)return null;
+ const [,,,nps,cl]=String(id).split('|');return /^NPS/.test(nps||'')&&!/\|CAP\|/.test(id)?{code:'SIZE_NOT_MADE',nps:nps.slice(3),classRating:String(cl||'').slice(2)}:null;
+}
+/** A fitting that was placed with a centre-to-end that the catalogue has since corrected, in words, else ''. */
+export function placedSizeDoubt(id,placedMm){
+ const size=change(id,'centerToEndMm');
+ return size&&size.now!==null&&Math.abs(Number(placedMm)-size.was)<.01?`placed with a centre-to-end of ${size.was} mm; the corrected catalogue gives ${size.now} mm (${size.why}). Place it again`:'';
 }
 /** Why a row is held back, in words. */
 export function placementHoldText(hold){
- return hold?.code==='CENTRE_TO_END_INSIDE_PIPE'?`the catalogue gives a centre-to-end of ${hold.centreToEndMm} mm, which lies inside the pipe of ${hold.pipeOdMm} mm OD`:'weld-neck length conflicts with source stud-bolt column';
+ return hold?.code==='SIZE_NOT_MADE'?`neither ASME B16.11 nor the maker's catalogue lists NPS ${hold.nps} in class ${hold.classRating}`:'weld-neck length conflicts with source stud-bolt column';
 }
 /**
  * Elbows and tees that earlier versions placed have the record and its weight, but not as their mass. The weight counts
@@ -20,8 +27,13 @@ export function placedRecordMass(attributes={}){
  if(attributes['DRY-MASS-KG']!=null||!attributes['CATALOGUE-REVISION']||attributes['CATALOGUE-OVERRIDES']||!(kg>0))return null;
  return /^FITTING\|TEE_/.test(id)||elbow&&Math.abs(Number(attributes.ANGLE)-Number(elbow[1]))<=.01?kg:null;
 }
-/** Why the weight of a row is not confirmed, or ''. */
-export function weightDoubt(id){
- if(blind.has(id))return 'the catalogue gives this weld neck flange the weight of the blind flange';
- return Object.hasOwn(OFF_VOLUME,id)?`the steel in this bend weighs about ${OFF_VOLUME[id]} kg`:'';
+/** Why the weight that a part was placed with is not confirmed, or ''. */
+export function weightDoubt(id,kg){
+ const weight=change(id,'weightKg');if(!weight||Math.abs(Number(kg)-weight.was)>1e-6)return '';
+ return weight.now===null?`the earlier catalogue weight of ${weight.was} kg was withdrawn: ${weight.why}`:`the earlier catalogue weight of ${weight.was} kg was corrected to ${weight.now} kg (${weight.why}). Place the part again to take it`;
+}
+/** Where a corrected value of a catalogue row comes from, in words, for each field that differs from the source table. */
+export function correctionNotes(row){
+ const words={weight:['Weight','kg'],centerToEnd:['Centre-to-end','mm'],runCenterToEnd:['Centre-to-end','mm'],endFittingLengthMm:['Length beyond the pipe','mm']};
+ return Object.entries(words).flatMap(([field,[name,unit]])=>{const c=row?.fieldSources?.[field]?.correction;return c?[`${name} ${row[field]} ${unit}: ${c.why}. The source table says ${c.was??'nothing'}${c.was==null?'':' '+unit}.`]:[];});
 }

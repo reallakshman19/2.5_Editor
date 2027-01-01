@@ -173,7 +173,7 @@ export function buildMtoRows(scene, includeIds, st, lineVisible) {
     if (m.OccurrenceId && drawn.has(m.OccurrenceId)) continue;
     if (m.OccurrenceId) drawn.add(m.OccurrenceId);
     const nb = m.NominalBore || '', br = m.BranchBore || m.SmallBore || '';
-    const mat = m.Material || m.MATERIAL || '', sch = m.SCHEDULE || '', pcls = m['PIPING-CLASS'] || '';
+    const mat = m.Material || m.MATERIAL || record?.material || '', sch = m.SCHEDULE || '', pcls = m['PIPING-CLASS'] || record?.pipingClass || '';
     const section = FAB_TYPES.has(tp) ? 'FAB' : 'ERECT', secOrd = (!st.mtoSplitFabErect || section === 'FAB') ? 0 : 1;
     let desc = tp, key = '', isPipe = false, tag = '';
     const explicitDesc = m.Description || m.DESCRIPTION || m['ITEM-DESCRIPTION'] || '';

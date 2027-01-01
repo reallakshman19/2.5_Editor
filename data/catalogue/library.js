@@ -2,19 +2,22 @@ import {canonicalNps} from './nominal.js';
 import {registerPipeSectionRows} from '../../core/engineering/pipe-section.js';
 import {createPipeEndAuthority,enrichReducerPipeEnds} from './pipe-end-authority.js';
 import {PCD_REVISION,familyForComponent} from './source-pin.js';
+import {registerCatalogueCorrections} from '../../core/engineering/catalogue-doubts.js';
 import {projectCatalogueRow,createNominalMap} from './project-row.js';
 import {createMasterDbResolver} from '../masterdb-resolver.js';
 import {createResolverResult} from '../masterdb-contract.js';
 const base=new URL('./snapshot/',import.meta.url);
 export function createCatalogueLibrary({read=async name=>{const response=await fetch(new URL(name,base));if(!response.ok)throw Error('Catalogue snapshot unavailable ('+response.status+'): '+name+'. Prepare the pinned browser runtime with npm run prepare:runtime or use the prepared deployment');return response.json();}}={}){
- let manifestPromise,pipeEndLookup,layoutPromise;
+ let manifestPromise,correctionsPromise,pipeEndLookup,layoutPromise;
  const packs=new Map(),pending=new Map(),mapped=new Map(),byId=new Map(),conflicts=new Set();
  const manifest=()=>manifestPromise??=read('manifest.json').then(m=>{if(m.revision!==PCD_REVISION||!Array.isArray(m.families))throw Error('Catalogue version mismatch');return m;}).catch(e=>{manifestPromise=null;throw e;});
+ // What was corrected is read beside the first family, so that it costs no time of its own.
+ const corrections=m=>correctionsPromise??=m.corrections?read(m.corrections.file).then(registerCatalogueCorrections,()=>{}):Promise.resolve();
  async function rawFamily(family){
   if(packs.has(family))return packs.get(family);
   if(pending.has(family))return pending.get(family);
   const task=(async()=>{const m=await manifest(),f=m.families.find(x=>x.family===family);if(!f)throw Error('Unknown catalogue family '+family);
-   const pack=await read(f.file);if(pack.revision!==m.revision||pack.family!==family||pack.rows.length!==f.rowCount)throw Error('Catalogue pack mismatch '+family);
+   const [pack]=await Promise.all([read(f.file),corrections(m)]);if(pack.revision!==m.revision||pack.family!==family||pack.rows.length!==f.rowCount)throw Error('Catalogue pack mismatch '+family);
    for(const row of pack.rows)byId.set(row.id,row);
    for(const item of pack.conflicts||[])conflicts.add(item.id);
    packs.set(family,pack.rows);return pack.rows;

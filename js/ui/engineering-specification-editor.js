@@ -1,6 +1,7 @@
 import {specificationValues} from '../../core/engineering/specification-registry.js';
 import {appendClassCataloguePreview} from './class-catalogue-preview.js';
 import {appendStarterFittingRules} from './starter-fitting-rules-button.js';
+import {appendClassSources} from './class-sources.js';
 import {classQualificationContext, routeClassResults} from '../../core/engineering/piping-class-validation.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export function appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent,catalogueResolver}){
@@ -17,13 +18,15 @@ export function appendSpecificationEditor(container,engine,routeId,{onChange,isC
  const exchange=el('textarea');exchange.rows=4;exchange.style.width='100%';exchange.setAttribute('aria-label','Piping class import or export JSON');
  const qualification=el('textarea');qualification.rows=5;qualification.style.width='100%';qualification.setAttribute('aria-label','Class qualification JSON');
  const qualificationLabel=el('label','Sourced class qualification JSON ');qualificationLabel.append(qualification);
+ const more=el('div');let parts={};
  const validation=el('div');validation.setAttribute('aria-live','polite');
  const retain=el('input');retain.type='checkbox';retain.checked=true;const label=el('label','Keep existing route overrides ');label.append(retain);
  function fill(){
   const t=registry.find(x=>x.id===selected.value),values=t?.values||route.spec||{};
   name.value=t?.id||'';for(const [k,c] of controls)c.value=String(values[k]??'');rules.value=JSON.stringify(values.catalogueRules||[],null,2);
-  qualification.value=values.qualification?JSON.stringify(values.qualification,null,2):'';
+  qualification.value=values.qualification?JSON.stringify(values.qualification,null,2):'';setParts(values.partMaterials);
  }
+ function setParts(v){parts={...v};more.dispatchEvent(new Event('class-parts'));}
  root.append(selected,name);
  for(const [k,title] of fields){const l=el('label',title+' '),c=el('input');c.style.width='100%';if(['insulationThickness','odMm','wallThicknessMm','fluidFillFraction'].includes(k)||k.endsWith('KgM3')){c.type='number';c.step='any';}l.append(c);root.append(l);controls.set(k,c);}
  selected.onchange=fill;fill();
@@ -33,7 +36,7 @@ export function appendSpecificationEditor(container,engine,routeId,{onChange,isC
  starter.onchange=()=>{
   const rating=starter.value;if(!rating)return;
   selected.value='';name.value='CS'+rating;controls.get('pipingClass').value=name.value;controls.get('rating').value=rating;
-  rules.value='[]';qualification.value='';starter.value='';
+  rules.value='[]';qualification.value='';starter.value='';setParts();
   status.textContent='Unqualified class draft. Add sourced section and service limits when available.';
  };
  root.append(starter);
@@ -44,6 +47,7 @@ export function appendSpecificationEditor(container,engine,routeId,{onChange,isC
   values.catalogueRules=JSON.parse(rules.value.trim()||'[]');
   if(qualification.value.trim())values.qualification=JSON.parse(qualification.value);
   else delete values.qualification;
+  values.partMaterials=parts;
   return specificationValues(values);
  };
  function check(){
@@ -61,7 +65,8 @@ export function appendSpecificationEditor(container,engine,routeId,{onChange,isC
  }
  const ruleLabel=el('label','Size-specific catalogue rules (exact DN/NPS, optional branch and angle) ');ruleLabel.append(rules);
  const exchangeLabel=el('label','Class JSON — copy to export, paste to import ');exchangeLabel.append(exchange);
- root.append(ruleLabel,qualificationLabel,exchangeLabel,button('Export class JSON',()=>{try{exchange.value=JSON.stringify({id:name.value.trim(),values:readValues()},null,2);status.textContent='Class JSON ready to copy';}catch(e){status.textContent=e.message;}}),button('Import class JSON',()=>{try{const source=JSON.parse(exchange.value),values=specificationValues(source.values);if(!String(source.id||'').trim())throw Error('Class name required');name.value=source.id;for(const [k,c] of controls)c.value=String(values[k]??'');rules.value=JSON.stringify(values.catalogueRules||[],null,2);qualification.value=values.qualification?JSON.stringify(values.qualification,null,2):'';status.textContent='Imported draft. Save to apply.';}catch(e){status.textContent=e.message;}}),button('Save specification defaults',()=>{
+ appendClassSources(more,{name,controls,qualification,status,parts:()=>parts,setParts,lineSize:route.spec?.size});
+ root.append(more,ruleLabel,qualificationLabel,exchangeLabel,button('Export class JSON',()=>{try{exchange.value=JSON.stringify({id:name.value.trim(),values:readValues()},null,2);status.textContent='Class JSON ready to copy';}catch(e){status.textContent=e.message;}}),button('Import class JSON',()=>{try{const source=JSON.parse(exchange.value),values=specificationValues(source.values);if(!String(source.id||'').trim())throw Error('Class name required');name.value=source.id;for(const [k,c] of controls)c.value=String(values[k]??'');rules.value=JSON.stringify(values.catalogueRules||[],null,2);qualification.value=values.qualification?JSON.stringify(values.qualification,null,2):'';setParts(values.partMaterials);status.textContent='Imported draft. Save to apply.';}catch(e){status.textContent=e.message;}}),button('Save specification defaults',()=>{
   try{run({type:'saveSpecification',specId:name.value.trim(),values:readValues()});}catch(e){status.textContent=e.message;}
  }),label,button('Assign selected specification',()=>run({type:'assignSpecification',routeId,specId:selected.value,retain:retain.checked})),
  button('Detach — keep effective values',()=>run({type:'detachSpecification',routeId,specId:route.specTemplateId||'detached'})),status,
