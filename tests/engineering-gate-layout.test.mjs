@@ -17,7 +17,7 @@ const [row]=references;
 const q={component:'VALVE',subtype:'GATE',size:'NPS8',endType:'BW',rating:'150'};
 const resolver=createDesignerCatalogueResolver({getRows:()=>[],setLastResolution:()=>{}},lib);
 test('six exact source-backed layout records have only BW length and separately labelled reference mass',async()=>{
- assert.equal(base.length,974);assert.equal(references.length,6);
+ assert.equal(base.length,974+815);assert.equal(references.length,6);
  const m=await lib.manifest();assert.equal(createHash('sha256').update(await literal(m.layoutReferences.file)).digest('hex'),m.layoutReferences.sha256);
  assert.deepEqual(references.map(r=>[r.rating,r.length,r.referenceOnly.buttWeldKg.value]),[['150',419,122],['300',419,185],['600',660,351],['900',737,539],['1500',832,1003],['2500',1022,940]]);
  for(const p of references){
@@ -74,5 +74,5 @@ test('normalizer rejects RF fallback, duplicate or missing size, and inconsisten
 test('failed reference sidecar does not change normal catalogue availability',async()=>{
  const l=createCatalogueLibrary({read:async f=>f==='valve-layout.json'?{family:'VALVE',rows:[]}:read(f)});
  await assert.rejects(l.loadLayoutReferences('VALVE'),/snapshot mismatch/);
- assert.equal((await l.loadFamily('VALVE')).length,974);
+ assert.equal((await l.loadFamily('VALVE')).length,974+815);
 });

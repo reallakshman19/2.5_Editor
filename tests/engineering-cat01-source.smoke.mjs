@@ -24,7 +24,7 @@ for(const f of m.families){
  const rows=await lib.loadFamily(f.family);
  all.set(f.family,rows);
  test(f.family+' actual pack and identity coverage',async()=>{
-  assert.equal(rows.length,f.rowCount);assert.equal(f.rowCount,f.advertisedRows);
+  assert.equal(rows.length,f.rowCount);assert.equal(f.rowCount-f.addedRows,f.advertisedRows);
   assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);
   assert.equal(createHash('sha256').update(await bytes(f.file)).digest('hex'),f.sha256);
   for(const r of rows){assert.ok(r.id);assert.equal(r.revision,PCD_REVISION);assert.ok(lib.raw(r.id));}
