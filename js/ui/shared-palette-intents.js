@@ -39,6 +39,9 @@ const rows=[
  ['toolDimLinear','dim-linear','onActivateAnnotateTool','dim_linear'],
  ['toolDimAligned','dim-aligned','onActivateAnnotateTool','dim_aligned'],
  ['toolDimRadius','dim-radius','onActivateAnnotateTool','dim_radius'],
+ ['toolDimDiameter','dim-diameter','onActivateAnnotateTool','dim_diameter','draw'],
+ ['toolDimAngular','dim-angular','onActivateAnnotateTool','dim_angular','draw'],
+ ['toolDimOrdinate','dim-ordinate','onActivateAnnotateTool','dim_ordinate','draw'],
  ['toolMText','mtext','onActivateAnnotateTool','mtext'],
  ['toolLeader','leader','onActivateAnnotateTool','leader'],
  ['toolHatch','hatch','onActivateAnnotateTool','hatch'],
@@ -48,8 +51,8 @@ const rows=[
  ['convertTee','auto-tee','onAutoTee',null],
  ['convertOcr','ocr','onOcrConvert',null],
 ];
-// Their words and short names are in js/commands/list.js.
-export const COMMON_PALETTE=Object.freeze(rows.map(([key,id,callback,arg])=>Object.freeze({key,elementId:VIEWER_UI_IDS[key],id,callback,arg,conversion:key.startsWith('convert')})));
+// Their words and short names are in js/commands/list.js. A last word 'draw' means that only 2D Draw has the tool.
+export const COMMON_PALETTE=Object.freeze(rows.map(([key,id,callback,arg,only=null])=>Object.freeze({key,elementId:VIEWER_UI_IDS[key],id,callback,arg,conversion:key.startsWith('convert'),only})));
 const byId=new Map(COMMON_PALETTE.map(d=>[d.id,d]));
 export function dispatchPaletteIntent(id,handlers){
  const d=byId.get(id);if(!d)throw Error('Unknown common palette command '+id);

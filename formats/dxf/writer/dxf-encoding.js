@@ -27,3 +27,13 @@ export function encodeDxfText(text, encoding = 'utf-8') {
   }
   return Uint8Array.from(bytes);
 }
+
+/** Text for a file whose code page lacks some of its characters: DXF writes those as \U+0000 with the number of the character. */
+export function escapeDxfText(text, encoding = 'utf-8') {
+  text = String(text);
+  if (encoding === 'utf-8' || !/[^\x00-\x7f]/.test(text)) return text;
+  return Array.from(text, char => {
+    try { encodeDxfText(char, encoding); return char; }
+    catch { return Array.from({ length: char.length }, (_, i) => '\\U+' + char.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')).join(''); }
+  }).join('');
+}

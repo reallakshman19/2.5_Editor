@@ -4,6 +4,7 @@
  * Public CAD Command and History Framework API.
  */
 
+export {SetDimensionStyleCommand,SetSetupCommand} from './setup-command.js';
 export {
   ChangeSet,
   snapshotEntityState,

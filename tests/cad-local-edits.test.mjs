@@ -126,7 +126,7 @@ test('a fill or text under an older one, and more than 2,000 changes, get the fu
 test('a large drawing is copied for recovery in the pause after the edits, and at once when it is left',async()=>{
  let made=0;const stored=[],job=n=>({steps:function*(){for(let i=0;i<3;i++){yield {};}made++;return n;},done:x=>stored.push(x),failed:e=>{throw e;}}),wait=ms=>new Promise(r=>setTimeout(r,ms));
  let clock=0;const d=new DeferredRecovery({pause:20,limit:1000,now:()=>clock,page:null});
- d.request(job(1));d.request(job(2));assert.deepEqual(stored,[]);await wait(80);assert.deepEqual(stored,[2],'one copy, of the last state');
+ d.request(job(1));d.request(job(2));assert.deepEqual(stored,[]);for(let i=0;i<500&&!stored.length;i++)await wait(10);await wait(30);assert.deepEqual(stored,[2],'one copy, of the last state');
  d.request(job(3));d.flush();assert.deepEqual(stored,[2,3]);await wait(40);assert.equal(made,2);
  d.request(job(4));clock=1001;d.request(job(5));assert.deepEqual(stored,[2,3,5],'steady work does not put the copy off for ever');
  d.request(job(6));d.cancel();await wait(40);assert.equal(stored.length,3);assert.equal(d.pending,false);

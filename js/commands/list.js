@@ -73,6 +73,10 @@ const GROUPS=[
   ['dim-linear','DIMLINEAR DL DIMLIN','Linear dimension','Along X or Y',all('dim-linear')],
   ['dim-aligned','DIMALIGNED DA','Aligned dimension','Along the line',all('dim-aligned')],
   ['dim-radius','DIMRADIUS DR DIMRAD','Radius dimension','Of a circle or arc',all('dim-radius')],
+  ['dim-diameter','DIMDIAMETER DDI DIMDIA','Diameter dimension','Across a circle or arc',{draw:'tool:dim-diameter'}],
+  ['dim-angular','DIMANGULAR DAN DIMANG','Angle dimension','Between two lines, of an arc, or a corner and two points',{draw:'tool:dim-angular'}],
+  ['dim-ordinate','DIMORDINATE DOR DIMORD','Ordinate dimension','X or Y from a zero point',{draw:'tool:dim-ordinate'}],
+  ['styles','STYLES STY STYLE DIMSTYLE','Text and dimension styles','Heights on paper, fonts and line ends',button('hifi-btn-styles','draw')],
   ['hatch','HATCH H BH','Hatch','Fills a closed outline',all('hatch')],
   ['ocr','OCR OCRNATIVE OCRCONVERT','Read text from lines','Makes drawn letters into real text',{draw:'tool:ocr',edit:'3d:common.ocr'}]]],
  ['Pick and see',[
@@ -105,7 +109,8 @@ const GROUPS=[
  ['File and history',[
   ['undo','UNDO U','Undo','One step back',{...button('hifi-btn-undo'),edit:'3d:3d.undo'}],
   ['redo','REDO','Redo','One step forward again',{...button('hifi-btn-redo'),edit:'3d:3d.redo'}],
-  ['save','SAVE','Save','The open drawing or project',button('hifi-btn-save')]]],
+  ['save','SAVE','Save','The open drawing or project',button('hifi-btn-save')],
+  ['sheets','SHEETS LO LAYOUT PLOT PRINT PDF','Sheets','On paper to scale with a title block, as PDF or to the printer',button('hifi-btn-sheets','draw')]]],
 ];
 export const MODES=Object.freeze({draw:'2D Draw',model:'Smart 2D Model',edit:'3D Edit'});
 export const COMMANDS=Object.freeze(GROUPS.flatMap(([group,rows])=>rows.map(([id,words,name,hint,runs])=>Object.freeze({id,group,name,hint,words:Object.freeze(words.split(' ')),runs:Object.freeze(runs)}))));

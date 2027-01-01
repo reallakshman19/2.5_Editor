@@ -16,14 +16,15 @@ import { registerMacroRouteFlangeCommands } from './macro-route-flange-commands.
 import { registerAtomicEngineeringCommands } from './macro-atomic-engineering.js';
 import { registerSmart2dCommands } from './macro-smart-2d.js';
 import { registerCadMacroCommands } from './macro-cad-bridge.js';
+import { prepareCadMacro } from './macro-cad-bridge-modify.js';
 import {
   appendMacroScriptResult,
   createMacroScriptReport,
   finalizeMacroScriptReport,
   normalizeMacroScriptError,
-  splitMacroScript,
   stripMacroComments,
 } from './macro-script-report.js';
+import { inTurn, macroScriptEntries } from './macro-repeat.js';
 import { createMacroScriptLintReport } from './macro-script-lint.js';
 
 let _bootstrapped = false;
@@ -45,6 +46,8 @@ function ensureBuiltins() {
       getCommandHandler.register(alias, (args, ctx) => (getCommandHandler(target) || fn)(args, ctx));
     }
   }
+  // The runners write repeats out before a line gets here, so these two only come alone.
+  for (const word of ['REPEAT', 'END_REPEAT']) getCommandHandler.register(word, () => { throw new Error(`${word} belongs in a macro of several lines, with END_REPEAT after the lines to repeat`); });
   _bootstrapped = true;
 }
 
@@ -121,11 +124,14 @@ function describeTransaction(report,outcome,rollback){
  else if(!outcome.collapsed)report.transactionWarning='Script lines keep separate Undo steps: '+outcome.reason;
 }
 
+/** A macro whose repeats can not be written out runs nothing at all. */
+const refuse=(report,problems)=>{for(const {entry,message} of problems)appendMacroScriptResult(report,{...entry,ok:false,error:{name:'Error',message}});};
+
 export function executeMacroScriptReport(script, context, options = {}) {
   ensureBuiltins();
 
   if (context) context.pickedIds = null;
-  const executableLines = splitMacroScript(script);
+  const { entries: executableLines, problems } = macroScriptEntries(script);
   const stopOnError = options.stopOnError !== false;
   const throwOnError = options.throwOnError === true;
 
@@ -136,6 +142,7 @@ export function executeMacroScriptReport(script, context, options = {}) {
   });
 
   report.linesTotal = executableLines.length;
+  refuse(report, problems);
   const restoreSession = captureSession(context || {});
   const transaction = scriptEngine(context)?.beginMacroScriptSync?.();
 
@@ -157,7 +164,7 @@ export function executeMacroScriptReport(script, context, options = {}) {
         lineNo: entry.lineNo,
         command: entry.command,
         raw: entry.raw,
-        error: normalizeMacroScriptError(err),
+        error: inTurn(entry, normalizeMacroScriptError(err)),
       });
 
       if (stopOnError) break;
@@ -217,6 +224,7 @@ async function executeMacroInContext(line,context){
   if(/(?:(?<!["\w])|(?<=")(?=[^"\s]*""))(?:SIZE|NPS|BRANCH(?:_SIZE)?)=[\d./-]+"/i.test(line))throw Error('Write a size in inches as NPS=8, or SIZE=NPS8');
   const [word,...values]=tokenize(line);
   if(word&&context.getCatalogueResolver&&scriptEngine(context)&&namesPipeValues(word.toUpperCase(),values))await (await import('../js/edit/index.js')).checkPipeValues(word.toUpperCase(),values,context.getCatalogueResolver());
+  if(MACRO_COMMAND_ALIASES[word?.toUpperCase()]==='OCR_CONVERT'||word?.toUpperCase()==='OCR_CONVERT')await prepareCadMacro('OCR_CONVERT');
   const result=await executeMacro(line,context),engine=context.getRouteEngine?.(),components=result?.comps||(result?.comp?[result.comp]:[]);
   if(!components.length||!engine?.executeAsync)return result;
   // Preserve the exact authored records (including text, guides and source
@@ -239,8 +247,8 @@ async function executeMacroInContext(line,context){
 }
 export function executeMacroScriptReportAsync(script,context={},options={}){return orderedMacro(context,()=>executeMacroScriptInContext(script,context,options));}
 async function executeMacroScriptInContext(script,context,options){
- const entries=splitMacroScript(script),report=createMacroScriptReport(options);
- report.linesTotal=entries.length;context.pickedIds=null;
+ const {entries,problems}=macroScriptEntries(script),report=createMacroScriptReport(options);
+ report.linesTotal=entries.length;refuse(report,problems);for(const item of report.results)await options.onResult?.(item);context.pickedIds=null;
  const restoreSession=captureSession(context),transaction=await scriptEngine(context)?.beginMacroScript?.();
  let settled=false;
  const settle=async undo=>{
@@ -251,7 +259,7 @@ async function executeMacroScriptInContext(script,context,options){
  try{for(const entry of entries){
   let item;
   try{item={...entry,ok:true,result:await executeMacroInContext(entry.command,context)};}
-  catch(e){item={...entry,ok:false,error:normalizeMacroScriptError(e)};}
+  catch(e){item={...entry,ok:false,error:inTurn(entry,normalizeMacroScriptError(e))};}
   appendMacroScriptResult(report,item);
   // Result application must precede subsequent commands that consume the
   // component list or route context.

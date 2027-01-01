@@ -4,6 +4,7 @@
  * Codec for ATTRIB entities following INSERT records.
  */
 
+import { readDxfText } from '../../dxf-unicode.js';
 import { DxfEntity } from '../../model/dxf-entity.js';
 import { parseCommonFields, parseNumber } from './codec-utils.js';
 
@@ -38,7 +39,7 @@ export const AttribCodec = {
         case 220: ey=parseNumber(t.value);hasExtrusion=true;break;
         case 230: ez=parseNumber(t.value,1);hasExtrusion=true;break;
         case 40: height = parseNumber(t.value); break;
-        case 1: text = t.value; break;
+        case 1: text = readDxfText(t.value); break;
         case 2: tag = t.value.trim(); break;
         case 51: obliqueAngle=parseNumber(t.value);break;
         case 70: flags = parseInt(t.value, 10); break;

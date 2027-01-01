@@ -9,9 +9,7 @@
 import {drainCadSteps} from '../../core/cad-work-slices.js';
 import { buildCadPlanarText } from './cad-text-builder.js';
 import { CadTextAtlas } from './cad-text-atlas.js';
-import { computeHatchPatternLines } from '../../core/geometry/cad-primitive-generators.js';
-import { earlierHeight } from '../../geometry/cad/dimension-size.js';
-import { TICK } from '../../geometry/cad/dimension-layout.js';
+import { computeHatchPatternLines, hatchSpacing } from '../../core/geometry/cad-primitive-generators.js';
 
 const DEFAULT_LINE_COLOR = 0xffffff;
 
@@ -131,7 +129,7 @@ function createPrimitiveObject(prim, THREE, options = {}) {
       if (!prim.isSolid) {
         const hatchSegs = computeHatchPatternLines(bounds, {
           angleDeg: prim.angle ?? 45,
-          spacing: Math.max(10, 120 * (Number(prim.scale) || 1)),
+          spacing: hatchSpacing(prim.scale),
         });
         if (hatchSegs.length) {
           const flat = [];
@@ -145,43 +143,11 @@ function createPrimitiveObject(prim, THREE, options = {}) {
     }
 
     case 'dimension': {
-      const dp = prim.defPoints || {};
-      const dt = (prim.dimType ?? 0) & 7;
-      const grp = new THREE.Group();
-      const segPts = [];
-      let labelPos = dp.p11, rotDeg = 0, span = 1000;
-      if (dt === 4 && dp.p10 && (dp.p14 || dp.p11)) {
-        const tip = dp.p14 || dp.p11;
-        segPts.push(dp.p10, tip);
-        labelPos = tip;
-        span = Math.hypot(tip.x - dp.p10.x, tip.y - dp.p10.y) || 600;
-      } else if (dp.p13 && dp.p14 && dp.p10) {
-        const z = dp.p10.z ?? 0;
-        const horiz = dt === 0 && Math.abs(dp.p10.x - dp.p14.x) < 1e-3 && Math.abs(dp.p10.y - dp.p14.y) >= 1e-3;
-        const vert = dt === 0 && Math.abs(dp.p10.y - dp.p14.y) < 1e-3 && Math.abs(dp.p10.x - dp.p14.x) >= 1e-3;
-        // A turned dimension measures along its own direction, which its corner points alone do not tell.
-        const ext1 = prim.ends?.[0] ?? (horiz ? { x: dp.p13.x, y: dp.p10.y, z } : vert ? { x: dp.p10.x, y: dp.p13.y, z }
-          : { x: dp.p13.x + (dp.p10.x - dp.p14.x), y: dp.p13.y + (dp.p10.y - dp.p14.y), z });
-        const ext2 = prim.ends?.[1] ?? dp.p10;
-        const ddx = ext2.x - ext1.x, ddy = ext2.y - ext1.y;
-        span = Math.hypot(ddx, ddy) || 500;
-        const ux = ddx / span, uy = ddy / span, nx = -uy, ny = ux;
-        const tk = prim.textHeight > 0 ? prim.textHeight * TICK : Math.max(70, Math.min(span * 0.04, 150));
-        segPts.push(dp.p13, ext1, dp.p14, ext2, ext1, ext2);
-        segPts.push({ x: ext1.x - (ux + nx) * tk * 0.5, y: ext1.y - (uy + ny) * tk * 0.5, z }, { x: ext1.x + (ux + nx) * tk * 0.5, y: ext1.y + (uy + ny) * tk * 0.5, z });
-        segPts.push({ x: ext2.x - (ux + nx) * tk * 0.5, y: ext2.y - (uy + ny) * tk * 0.5, z }, { x: ext2.x + (ux + nx) * tk * 0.5, y: ext2.y + (uy + ny) * tk * 0.5, z });
-        const h = prim.textHeight > 0 ? prim.textHeight : earlierHeight(span);
-        labelPos = { x: (ext1.x + ext2.x) / 2 + nx * h * 0.75, y: (ext1.y + ext2.y) / 2 + ny * h * 0.75, z };
-        rotDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
-        if (rotDeg > 90 || rotDeg <= -90) rotDeg = ((rotDeg + 180) % 360 + 360) % 360;
-      }
-      if (segPts.length >= 2) {
-        const geo = new THREE.BufferGeometry().setFromPoints(segPts.map((p) => new THREE.Vector3(p.x, p.y, p.z || 0)));
-        grp.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color })));
-      }
-      if (prim.text && labelPos) {
-        const h = prim.textHeight > 0 ? prim.textHeight : earlierHeight(span);
-        const txt = createTextObject({ text: prim.text, position: labelPos, height: h, rotation: rotDeg, style: prim.style }, THREE, options);
+      const grp = new THREE.Group(), vector = (p) => new THREE.Vector3(p.x, p.y, p.z || 0), segPts = (prim.segments || []).flat();
+      if (segPts.length >= 2) grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segPts.map(vector)), new THREE.LineBasicMaterial({ color })));
+      if (prim.fills?.length) grp.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(prim.fills.flat().map(vector)), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide ?? 2 })));
+      if (prim.text && prim.label) {
+        const txt = createTextObject({ ...prim.label, text: prim.text, style: prim.style }, THREE, options);
         if (txt) {
           txt.userData = { ...(txt.userData || {}), isCadLabel: true };
           grp.add(txt);

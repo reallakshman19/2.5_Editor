@@ -95,10 +95,11 @@ check('ASCII edit retains untouched Windows-1252 text bytes', () => {
   doc.entities[0].geometry.insertionPoint.x = 99;
   assert.deepEqual(Buffer.from(Writer.writeBytes(doc)), Buffer.from(input.toString('latin1').replace('\n10\n1\n','\n10\n99\n'), 'latin1'));
 });
-check('Unencodable source-codepage text edit rejects without mutating the document', () => {
+check('A character outside the source code page is written by its number, as DXF does, and read back as itself', () => {
   const doc = Parser.parse(ansi()); doc.entities[0].attributes.text = '水';
-  const before = doc.originalBytes;
-  assert.throws(() => Writer.writeBytes(doc), /encoding/);
+  const before = doc.originalBytes, saved = Writer.writeBytes(doc);
+  assert.match(Buffer.from(saved).toString('latin1'), /\n1\n\\U\+6C34\n/);
+  assert.equal(Parser.parse(saved).entities[0].attributes.text, '水');
   assert.deepEqual(doc.originalBytes, before);
   assert.equal(doc.entities[0].attributes.text, '水');
 });

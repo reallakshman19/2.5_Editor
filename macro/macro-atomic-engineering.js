@@ -1,4 +1,5 @@
-import {appendMacroScriptResult,createMacroScriptReport,finalizeMacroScriptReport,normalizeMacroScriptError,splitMacroScript} from './macro-script-report.js';
+import {appendMacroScriptResult,createMacroScriptReport,finalizeMacroScriptReport,normalizeMacroScriptError} from './macro-script-report.js';
+import {inTurn,macroScriptEntries} from './macro-repeat.js';
 import {parseRouteDeltaToken} from './macro-route-edit-results.js';
 import {ASYNC_ROUTE_CONTEXT} from './macro-prepared-route.js';
 
@@ -56,17 +57,18 @@ function parse(line){
 }
 
 export async function runAtomicEngineeringScript(script,ctx={},options={}){
- const entries=splitMacroScript(script),report=createMacroScriptReport({...options,stopOnError:true});
+ const {entries,problems}=macroScriptEntries(script),report=createMacroScriptReport({...options,stopOnError:true});
  report.linesTotal=entries.length;
  report.atomic=true;
  report.published=false;
  const fail=(index,error)=>{
   const row=entries[index]??{line:index+1,lineNo:index+1,raw:'',command:''};
-  appendMacroScriptResult(report,{...row,ok:false,error:normalizeMacroScriptError(error)});
+  appendMacroScriptResult(report,{...row,ok:false,error:inTurn(row,normalizeMacroScriptError(error))});
   return finalizeMacroScriptReport(report,{linesTotal:entries.length});
  };
  const engine=ctx.getRouteEngine?.(),cad=ctx.getCadCoordinator?.();
  if(!engine?.executeEngineeringMoveBatch||cad?.hasDocument?.())return fail(0,Error('Open an engineering project (not native CAD) to run atomic moves'));
+ if(problems.length){entries.unshift(problems[0].entry);return fail(0,Error(problems[0].message));}
  if(!entries.length||entries.length>100)return fail(0,Error('Enter 1 to 100 engineering lines'));
  const operations=[];
  for(const [i,e] of entries.entries())try{operations.push(parse(e.command));}catch(error){return fail(i,error);}

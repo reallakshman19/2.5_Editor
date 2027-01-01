@@ -7,11 +7,13 @@ import {createCadDocumentSession} from '../../js/ui/cad/cad-document-session.js'
 import {DxfDocumentParser} from '../../formats/dxf/parser/dxf-document-parser.js';
 import {DxfDocumentWriter} from '../../formats/dxf/writer/dxf-document-writer.js';
 import {executeCadMacroCommand} from '../../macro/macro-cad-bridge.js';
+import {prepareCadMacro} from '../../macro/macro-cad-bridge-modify.js';
 import {analyzeOcrConversion,DEFAULT_OCR_OPTIONS} from '../../core/geometry/ocr-reconstruct/index.js';
 import {captureOcrRecords} from '../../runtime/cad/ocr-analysis-protocol.js';
 import {OcrAnalysisClient} from '../../runtime/cad/ocr-analysis-client.js';
 import {ConvertOcrToNativeCommand} from '../../core/commands/cad/index.js';
 import {externalEndpointAnchors} from '../../core/geometry/ocr-reconstruct/document-topology-context.js';
+await prepareCadMacro('OCR_CONVERT');
 
 const opts={...DEFAULT_OCR_OPTIONS,textMode:'skip',endpointGapTol:.05};
 const q=[15,5,0],v=(code,p)=>[code,p[0],code+10,p[1],code+20,p[2]??0];

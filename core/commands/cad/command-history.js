@@ -7,7 +7,7 @@ import {atomically,commandIds} from './transaction-state.js';
 import {captureAssociatedHatches,reconcileAssociatedHatches,restoreAssociatedHatches} from './hatch-associations.js';
 import {isModelLineGrip} from '../../grips/grip-edit-command.js';
 function fingerprint(command) {
-  const keys=['name','leftIds','rightIds','operation','options','entityIds','sourceEntityIds','entityId','dx','dy','dz','basePoint','angleDeg','sx','sy','sz','properties','updates','gripKey','newPoint','entity1Id','entity2Id','pick1','pick2','dist1','dist2','cuttingEdgeIds','boundaryEdgeIds','clickPoint','pickPoint','sidePoint','radius','distance','newPosition','basePosition','grip'];
+  const keys=['name','leftIds','rightIds','operation','options','entityIds','sourceEntityIds','entityId','dx','dy','dz','basePoint','angleDeg','sx','sy','sz','properties','updates','gripKey','newPoint','entity1Id','entity2Id','pick1','pick2','dist1','dist2','cuttingEdgeIds','boundaryEdgeIds','clickPoint','pickPoint','sidePoint','radius','distance','newPosition','basePosition','grip','setup','styleName','textHeight'];
   return JSON.stringify(command.commands ? command.commands.map(fingerprint) : Object.fromEntries(keys.filter(k=>command[k]!==undefined).map(k=>[k,command[k]])));
 }
 // Only exact built-in LINE edits can borrow unchanged source collections.

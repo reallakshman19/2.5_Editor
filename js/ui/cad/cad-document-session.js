@@ -16,55 +16,13 @@ import {prepareSourceInWorker,nativeSourceWorker} from '../../../runtime/cad/sou
  */
 
 import {runCadSteps,cadLoadCancelled} from '../../../core/cad-work-slices.js';
+import {blankDrawing} from '../../../formats/dxf/blank-drawing.js';
+import {undressDrawing} from '../../../formats/dxf/writer/drawing-extras.js';
 import {DocumentAuthority} from '../../../runtime/cad/document-authority.js';
 import {snapshotSubmission} from '../../../runtime/cad/session-command-identity.js';
 import { SelectionManager } from '../../../core/selection/selection-manager.js';
 import { hasDocumentLayerOrImplicit, wrapWithImplicitLayerClosure } from './cad-layer-closure.js';
 import { appLogger } from '../../debug/logger.js';
-
-const MINIMAL_BLANK_DXF = [
-  '0', 'SECTION',
-  '2', 'HEADER',
-  '9', '$ACADVER', '1', 'AC1015',
-  '9', '$HANDSEED', '5', '40',
-  '9', '$INSUNITS', '70', '4',
-  '9', '$MEASUREMENT', '70', '1',
-  '0', 'ENDSEC',
-  '0', 'SECTION',
-  '2', 'TABLES',
-  '0', 'TABLE', '2', 'LTYPE', '5', '10', '70', '1',
-  '0', 'LTYPE', '5', '11', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
-  '0', 'ENDTAB',
-  '0', 'TABLE', '2', 'LAYER', '5', '12', '70', '1',
-  '0', 'LAYER', '5', '13', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS',
-  '0', 'ENDTAB',
-  '0', 'TABLE', '2', 'STYLE', '5', '14', '70', '1',
-  '0', 'STYLE', '5', '15', '2', 'STANDARD', '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', 'txt', '4', '',
-  '0', 'ENDTAB',
-  '0', 'TABLE', '2', 'DIMSTYLE', '5', '16', '70', '1',
-  '0', 'DIMSTYLE', '5', '17', '2', 'STANDARD', '70', '0', '40', '1.0', '41', '2.5', '42', '0.625', '43', '3.75', '44', '1.25', '140', '2.5',
-  '0', 'ENDTAB',
-  '0', 'TABLE', '2', 'APPID', '5', '1F', '70', '1',
-  '0', 'APPID', '5', '20', '2', 'ACAD', '70', '0',
-  '0', 'ENDTAB',
-  '0', 'TABLE', '2', 'BLOCK_RECORD', '5', '18', '70', '2',
-  '0', 'BLOCK_RECORD', '5', '19', '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', '*Model_Space',
-  '0', 'BLOCK_RECORD', '5', '1A', '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', '*Paper_Space',
-  '0', 'ENDTAB',
-  '0', 'ENDSEC',
-  '0', 'SECTION',
-  '2', 'BLOCKS',
-  '0', 'BLOCK', '5', '1B', '8', '0', '2', '*Model_Space', '70', '0', '10', '0.0', '20', '0.0', '30', '0.0', '3', '*Model_Space', '1', '',
-  '0', 'ENDBLK', '5', '1C', '8', '0',
-  '0', 'BLOCK', '5', '1D', '8', '0', '2', '*Paper_Space', '70', '0', '10', '0.0', '20', '0.0', '30', '0.0', '3', '*Paper_Space', '1', '',
-  '0', 'ENDBLK', '5', '1E', '8', '0',
-  '0', 'ENDSEC',
-  '0', 'SECTION',
-  '2', 'ENTITIES',
-  '0', 'ENDSEC',
-  '0', 'EOF',
-  '',
-].join('\n');
 
 // Everything that belongs to one open drawing. The rest of the session is shared.
 // What was read from the file and what was drawn since: about 2,700 lines, or some 30 ms for one copy.
@@ -223,7 +181,7 @@ export class CadDocumentSession {
 
   createBlankDocument(fileName = 'drawing-2d.dxf',{acadVersion='AC1015'}={}) {
     if(!['AC1015','AC1018','AC1021','AC1024','AC1027','AC1032'].includes(acadVersion))throw Error('Choose a supported blank DXF version');
-    return this.loadDxf(MINIMAL_BLANK_DXF.replace('AC1015',acadVersion),fileName);
+    return this.loadDxf(blankDrawing(acadVersion),fileName);
   }
 
   loadDxf(input, fileName = 'untitled.dxf') {
@@ -241,13 +199,14 @@ export class CadDocumentSession {
     const abort=new AbortController();this._sourcePreparation=abort;
     // The DWG projection is already immutable for this open and is retained for
     // fallback and save verification. Only the worker's own copy is transferred.
+    const extras=undressDrawing(input);if(extras.source!==input){input=extras.source;stableSource=true;}
     const source=stableSource||typeof input==='string'?input:input instanceof Uint8Array?new Uint8Array(input):input.slice(0);
     const candidate=new DocumentAuthority();
     const sameRequest=()=>ticket===this._loadTicket;
     const isCurrent=()=>sameRequest()&&sourceCurrent()&&this.document===previous&&previous?.revision===revision;
     const self=this;
     let preparedSource=null;
-    function* prepare(){yield* candidate.openSteps({source,options:{fileName,preparedSource}});accept?.(candidate.document);return yield* candidate.localViewSteps();}
+    function* prepare(){yield* candidate.openSteps({source,options:{fileName,preparedSource,extras:{...extras,source}}});accept?.(candidate.document);return yield* candidate.localViewSteps();}
     let prepared;
     try{
       try{preparedSource=await prepareSourceInWorker(source,{signal:abort.signal,onProgress,workerFactory:sourceWorkerFactory});}

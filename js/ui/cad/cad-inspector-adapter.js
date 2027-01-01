@@ -1,7 +1,7 @@
 import {inspectorPoint3} from './inspector-point3.js';
 import {isMeshEntity,meshTopology,meshMetrics} from '../../../geometry/cad/native-mesh.js';
 import { nativeMeasurementUnits } from '../../../formats/dxf/native-units.js';
-import { differsFromMeasurement, dimensionLabel } from '../../../geometry/cad/dimension-measure.js';
+import { differsFromMeasurement, dimensionLabel, dimensionValue } from '../../../geometry/cad/dimension-measure.js';
 import { editableLinearDimension, hasFixedDimensionText, linearDimension } from '../../../geometry/cad/linear-dimension.js';
 /**
  * js/ui/cad/cad-inspector-adapter.js
@@ -253,7 +253,8 @@ export function formatCadInspectorSections(entity, renderPrim = null, cadDoc = n
       const typeLabel = ['Linear', 'Aligned', 'Angular', 'Diameter', 'Radius', 'Angular (3-point)', 'Ordinate'][dimType] || 'Unknown';
       const canEdit = Boolean(editableLinearDimension(entity) && !cadDoc?.readOnly && !cadDoc?.getLayer?.(layer)?.locked);
       const length = linearDimension(entity)?.length ?? geom.actualMeasurement;
-      if (Number.isFinite(length)) geomRows.push({ label: 'Measurement', value: formatNum(length), highlight: true,
+      if ([2, 5].includes(dimType)) { if (entity) geomRows.push({ label: 'Measurement', value: `${formatNum((dimensionValue(entity) || 0) * 180 / Math.PI, 4)}°`, highlight: true }); }
+      else if (Number.isFinite(length)) geomRows.push({ label: 'Measurement', value: formatNum(length), highlight: true,
         editable: canEdit, field: 'measurement', type: 'number', min: 1e-8, rawValue: length });
       geomRows.push({ label: 'Text source', value: !fixedText ? 'Measured' : entity && differsFromMeasurement(entity, cadDoc) ? 'Text override, differs from the measurement' : 'Text override' });
       if (!fixedText && entity) geomRows.push({ label: 'Shown as', value: dimensionLabel(entity, cadDoc) });

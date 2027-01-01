@@ -40,5 +40,7 @@ export function createMemberTools(shell){
   if(mode!==shown){shown=mode;strip?.close();strip=null;if(mode)void load().then(m=>{if(shown===mode&&!strip)strip=m.openPipeStrip({...common(),resolver});}).catch(failed);}else strip?.update(state);};
  const orbitButton=document.getElementById('hifi-btn-orbit'),orbit=orbitButton&&installOrbit({button:orbitButton,renderer:()=>shell.renderer,status,canUse:()=>document.getElementById('hifi-shell')?.dataset.mode!=='draw'});
  const record=document.getElementById('hifi-btn-change-record');if(record)record.onclick=()=>load().then(m=>m.openChangeRecord({model:shell.getRouteEngine().getState().model,name:document.querySelector('#hifi-document>:first-child')?.textContent})).catch(failed);
+ // Sheets and styles belong to the drawing of 2D Draw.
+ for(const [id,open] of [['sheets','openSheets'],['export-pdf','openSheets'],['styles','openStyles']]){const b=document.getElementById('hifi-btn-'+id);if(b)b.onclick=()=>{const cad=shell.drawing();if(!cad?.hasDocument?.())return status('Open or start a drawing first','active');shell.cancelTool();void load().then(m=>m[open]({cad,status})).catch(failed);};}
  return {openProfile:()=>openProfile(),openSteel:role=>openProfile(null,false,role),openSections,room,status,orbit};
 }

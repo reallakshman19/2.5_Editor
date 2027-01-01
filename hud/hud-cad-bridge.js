@@ -39,12 +39,15 @@ const TOOL_DEFAULTS = Object.freeze({
   BREAK: { breakMode: 'Gap (2pt)' },
   DIST: { p1: '', p2: '' },
   AREA: { coordInput: '' },
-  mtext: { mtextText: 'PIPE NOTE', textHeight: 220, coordInput: '' },
-  leader: { leaderText: 'NOTE', textHeight: 220, tipPt: '', landingPt: '' },
+  mtext: { mtextText: 'PIPE NOTE', coordInput: '' },
+  leader: { leaderText: 'NOTE', tipPt: '', landingPt: '' },
   hatch: { hatchPattern: 'ANSI31', angle: 45, scale: 1 },
   dim_linear: { unitSuffix: 'doc' },
   dim_aligned: { unitSuffix: 'doc' },
   dim_radius: { unitSuffix: 'doc' },
+  dim_diameter: { unitSuffix: 'doc' },
+  dim_angular: {},
+  dim_ordinate: { unitSuffix: 'doc' },
   AUTO_BEND: { bendRadius: 150 },
   AUTO_TEE: { splitHeaderOnTee: true, insertTeeSymbol: true },
   OCR_CONVERT: { endpointGapTol: 0.05, collinearAngleTolDeg: 1.5, circleFitTol: 0.08, textMode: 'review', textConfidenceMin: 0.62, textMarginMin:0.05, replaceMode: 'Replace', scope: 'All', shapeFilter: 'ALL' },
@@ -191,7 +194,7 @@ export function createHudCadBridge({
     }
 
     if (family === 'annotate' && controller) {
-      inputs.textHeight = String(tool).toLowerCase().startsWith('dim_') && controller.dimensionTextHeight ? Number(controller.dimensionTextHeight().toPrecision(6)) : controller.textHeight ?? inputs.textHeight ?? 220;
+      inputs.textHeight = String(tool).toLowerCase().startsWith('dim_') && controller.dimensionTextHeight ? Number(controller.dimensionTextHeight().toPrecision(6)) : controller.noteTextHeight ? Number(controller.noteTextHeight().toPrecision(6)) : inputs.textHeight;
       inputs.mtextText = controller.mtextText ?? inputs.mtextText ?? 'PIPE NOTE';
       inputs.leaderText = controller.leaderText ?? inputs.leaderText ?? 'NOTE';
       inputs.hatchPattern = controller.hatchSolid ? 'SOLID' : (controller.hatchPattern || inputs.hatchPattern || 'ANSI31');
@@ -359,7 +362,7 @@ export function createHudCadBridge({
       if (field === 'textHeight') {
         const h = Number(value);
         if (String(controller.activeTool).startsWith('DIM_')) controller.setDimensionTextHeight?.(h);
-        else if (Number.isFinite(h) && h > 0) controller.textHeight = h;
+        else controller.setNoteTextHeight?.(h);
       }
       if (field === 'hatchPattern') {
         controller.hatchSolid = String(value).toUpperCase() === 'SOLID';

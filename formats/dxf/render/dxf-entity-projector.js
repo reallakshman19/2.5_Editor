@@ -1,5 +1,5 @@
-import { linearDimension } from '../../../geometry/cad/linear-dimension.js';
-import { dimensionLabel } from '../../../geometry/cad/dimension-measure.js';
+import { dimensionDrawing, earlierHeight, strokes } from '../../../geometry/cad/dimension-drawing.js';
+import { dimensionStyleOverrides, dimensionEnds, dimensionLabel, kindOf } from '../../../geometry/cad/dimension-measure.js';
 import { statedTextHeight } from '../../../geometry/cad/dimension-size.js';
 import {polylineStroke} from '../../../geometry/cad/native-polyline-stroke.js';
 import {constructionDirection} from '../../../geometry/cad/native-construction-line.js';
@@ -177,9 +177,11 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
           const dy = p1.y - p0.y;
           const len = Math.sqrt(dx * dx + dy * dy);
 
+          // The arrow has the size that the leader states. Leaders without one keep the small arrow of earlier versions.
+          const over = dimensionStyleOverrides(entity), stated = Number(entity.attributes?.arrowSize) || Number(over.get(41)) * (Number(over.get(40)) || 1), size = transform ? Math.hypot(worldVector({ x: 1, y: 0, z: 0 }).x, worldVector({ x: 1, y: 0, z: 0 }).y) || 1 : 1;
           let arrow = null;
           if (len > 1e-6) {
-            const arrowLen = Math.min(len * 0.3, 2.5);
+            const arrowLen = Math.min(len * (stated > 0 ? 0.6 : 0.3), stated > 0 ? stated * size : 2.5);
             const ux = dx / len;
             const uy = dy / len;
             const vx = -uy;
@@ -235,15 +237,14 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
               }
             );
           } else {
-            // Synthesize dimension lines from definition points (p10, p11, p13, p14)
-            const dp = entity.geometry?.defPoints || {};
-            const p10 = dp.p10 ? (transform ? transformPoint(dp.p10, transform, basePoint) : { ...dp.p10 }) : null;
-            const p11 = dp.p11 ? (transform ? transformPoint(dp.p11, transform, basePoint) : { ...dp.p11 }) : null;
-            const p13 = dp.p13 ? (transform ? transformPoint(dp.p13, transform, basePoint) : { ...dp.p13 }) : null;
-            const p14 = dp.p14 ? (transform ? transformPoint(dp.p14, transform, basePoint) : { ...dp.p14 }) : null;
-
-            const frame = linearDimension(entity), dimPoints = [p13, p14, p10, p11].filter(Boolean);
-
+            // Lines, arrows and text from the definition points, laid out in the plane of the entity.
+            const dp = entity.geometry?.defPoints || {}, out = p => transform ? transformPoint(p, transform, basePoint) : { ...p };
+            const defPoints = Object.fromEntries(Object.entries(dp).filter(([, p]) => p).map(([key, p]) => [key, out(p)]));
+            const zero = out({ x: 0, y: 0, z: 0 }), unit = out({ x: 1, y: 0, z: 0 }), size = transform ? Math.hypot(unit.x - zero.x, unit.y - zero.y, (unit.z ?? 0) - (zero.z ?? 0)) || 1 : 1;
+            const drawing = dimensionDrawing(entity, statedTextHeight(entity, document), size, dimensionEnds(document, entity)), label = drawing?.label;
+            const turned = label ? out({ x: label.position.x + Math.cos(label.rotation * Math.PI / 180), y: label.position.y + Math.sin(label.rotation * Math.PI / 180), z: label.position.z ?? 0 }) : null;
+            const at = label ? out(label.position) : defPoints.p11 ?? null, linear = kindOf(entity) <= 1 || kindOf(entity) === 4 && !dp.p15;
+            const segments = drawing ? strokes(drawing).map(pair => pair.map(out)) : [];
             addPrimitive({
               type: 'dimension',
               ...identity,
@@ -252,9 +253,11 @@ export function projectEntity(entity, style, transform, blockContext, ctx) {
               text: dimensionLabel(entity, document),
               dimType: entity.attributes?.dimType || 0,
               textHeight: transform ? null : statedTextHeight(entity, document),
-              ends: frame ? [frame.start, frame.end].map(p => transform ? transformPoint(p, transform, basePoint) : p) : null,
-              defPoints: { p10, p11, p13, p14 },
-              points: dimPoints,
+              defPoints,
+              segments,
+              fills: drawing ? drawing.fills.map(f => f.map(out)) : [],
+              label: at ? { height: drawing ? drawing.height * size : earlierHeight(0), position: at, rotationRad: label ? Math.atan2(turned.y - at.y, turned.x - at.x) : 0, hAlign: label?.hAlign ?? 'LEFT', vAlign: label?.vAlign ?? 'BASELINE' } : null,
+              points: linear || !segments.length ? [defPoints.p13, defPoints.p14, defPoints.p10, defPoints.p11].filter(Boolean) : [...segments.flat(), at],
               blockContext: blockContext || null,
             });
           }

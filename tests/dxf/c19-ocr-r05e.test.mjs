@@ -7,12 +7,14 @@ import {CadLayerManager} from '../../js/ui/cad/cad-layer-manager.js';
 import {DxfDocumentParser} from '../../formats/dxf/parser/dxf-document-parser.js';
 import {DxfDocumentWriter} from '../../formats/dxf/writer/dxf-document-writer.js';
 import {executeCadMacroCommand} from '../../macro/macro-cad-bridge.js';
+import {prepareCadMacro} from '../../macro/macro-cad-bridge-modify.js';
 import {analyzeOcrConversion,DEFAULT_OCR_OPTIONS} from '../../core/geometry/ocr-reconstruct/index.js';
 import {captureOcrRecords} from '../../runtime/cad/ocr-analysis-protocol.js';
 import {OcrAnalysisClient} from '../../runtime/cad/ocr-analysis-client.js';
 import {ConvertOcrToNativeCommand} from '../../core/commands/cad/index.js';
 import {buildCadToolViewSpec,formatToolMacroPreview} from '../../hud/hud-cad-schema.js';
 import {fmtNum} from '../../formats/dxf/writer/entity-writers/writer-utils.js';
+await prepareCadMacro('OCR_CONVERT');
 
 const line=(a,b,layer='0',style={})=>({a,b,layer,style});
 const opts={...DEFAULT_OCR_OPTIONS,textMode:'skip',endpointGapTol:.05,circleFitTol:.08,polygonFitTol:.08};

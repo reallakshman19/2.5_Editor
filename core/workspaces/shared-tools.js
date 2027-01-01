@@ -10,4 +10,4 @@ export const measure=()=>group('Measure','measure',['dist','area']);
 /** 2D Draw is the same drawing tool in every workspace; only the symbols and conversions differ. */
 export const drawing=(insert,convert)=>({names:{},items:['select','-','line','polyline','rectangle','circle','arc',group('Shapes','polygon',['polygon','ellipse','spline']),'-',
  group('Modify','move',['move','copy','rotate','stretch','mirror','offset','trim','extend','break','join','fillet','chamfer','scale','array','explode','matchprop','delete']),'-',
- group('Dimension','dim',['dim-linear','dim-aligned','dim-radius','leader']),'mtext','hatch',insert,measure(),convert]});
+ group('Dimension','dim',['dim-linear','dim-aligned','dim-radius','dim-diameter','dim-angular','dim-ordinate','leader']),'mtext','hatch',insert,measure(),convert]});

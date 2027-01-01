@@ -8,8 +8,11 @@ import {ArrayEntitiesCommand,ChamferCommand,ExtendEntitiesCommand,FilletCommand,
 import {edgeCandidateIds} from '../core/geometry/cad-edge-candidates.js';
 import {followingText} from '../geometry/cad/dimension-measure.js';
 import {formatDimensionLength} from '../core/geometry/cad-unit-format.js';
-import {newTextHeight} from '../geometry/cad/dimension-size.js';
-import {linearDimensionEntity,linearDimensionLayout,radiusDimensionEntity,radiusDimensionLayout} from '../geometry/cad/dimension-layout.js';
+import {newTextHeight,noteTextHeight} from '../geometry/cad/dimension-size.js';
+import {angularDimensionEntity,anglePoints,linearDimensionEntity,linearDimensionLayout,ordinateDimensionEntity,radiusDimensionEntity,radiusDimensionLayout} from '../geometry/cad/dimension-layout.js';
+import {currentStyles} from '../geometry/cad/drawing-setup.js';
+import {dimensionLabel} from '../geometry/cad/dimension-measure.js';
+import {angleSide} from '../js/renderer/cad-dimension-steps.js';
 import {runDraftingAidCommand} from '../js/ui/cad/cad-drafting-aid-commands.js';
 import {collectSimilarEntities} from '../js/ui/cad/cad-selection-helpers.js';
 import {resolveIds} from './macro-cad-bridge-modify.js';
@@ -86,18 +89,37 @@ export function executeEditMacroCommand(cmdName,ctx,{target,values,opts,layerId,
   return run(new ArrayEntitiesCommand(ids,shape),`ARRAY (${mode}) created copies`);
  }
  const typed=Number(opts?.H??opts?.HEIGHT),style=()=>{const s=drawingStyle();return typed>0?{...s,textHeight:typed}:s;};
- const drawingStyle=()=>coordinator?.annotateController?._dimensionStyle?.()||{textHeight:points=>newTextHeight(doc,session.renderModel?.bounds,points),format:value=>formatDimensionLength(value,doc,'doc'),follow:followingText(doc)};
+ const drawingStyle=()=>coordinator?.annotateController?._dimensionStyle?.()||{textHeight:points=>newTextHeight(doc,session.renderModel?.bounds,points),format:value=>formatDimensionLength(value,doc,'doc'),follow:{...followingText(doc),styleName:currentStyles(doc).dim?.name}};
  if(cmdName==='DIM_LINEAR'||cmdName==='DIM_ALIGNED'){
   if(values.length<3)throw new Error(`${cmdName} requires 3 points: p1 p2 placement`);
   const p1=parseCadPoint(values[0],ctx.lastPoint||ORIGIN),p2=parseCadPoint(values[1],p1),p3=parseCadPoint(values[2],p2);
   const layout=linearDimensionLayout(cmdName,p1,p2,p3,style());if(!layout)throw new Error(`${cmdName}: zero-length span`);
   return commitEntity(target,linearDimensionEntity(cmdName,p1,p2,layout,layerId,style().follow),ctx,`CAD ${cmdName} created (${layout.text})`,{lastPoint:p3});
  }
- if(cmdName==='DIM_RADIUS'){
-  if(values.length<2)throw new Error('DIM_RADIUS requires curveId and placement point');
-  const curve=doc.getEntity(values[0]);if(!curve||!['CIRCLE','ARC'].includes(curve.type))throw new Error('DIM_RADIUS requires a CIRCLE or ARC entity ID');
-  const layout=radiusDimensionLayout(curve,parseCadPoint(values[1],curve.geometry.center),style());
-  return commitEntity(target,radiusDimensionEntity(layout,layerId,style().follow),ctx,`CAD DIM_RADIUS created (${layout.text})`,{lastPoint:layout.pOut});
+ if(cmdName==='DIM_RADIUS'||cmdName==='DIM_DIAMETER'){
+  if(values.length<2)throw new Error(`${cmdName} requires curveId and placement point`);
+  const curve=doc.getEntity(values[0]);if(!curve||!['CIRCLE','ARC'].includes(curve.type))throw new Error(`${cmdName} requires a CIRCLE or ARC entity ID`);
+  const layout=radiusDimensionLayout(curve,parseCadPoint(values[1],curve.geometry.center),{...style(),across:cmdName==='DIM_DIAMETER'});
+  return commitEntity(target,radiusDimensionEntity(layout,layerId,style().follow),ctx,`CAD ${cmdName} created (${layout.text})`,{lastPoint:layout.pOut});
+ }
+ if(cmdName==='DIM_ANGULAR'){
+  // Two lines or an arc by name, or a corner and a point on each side; the last point says where the arc goes.
+  const at=parseCadPoint(values.at(-1),ORIGIN),objects=values.slice(0,-1).map(v=>doc.getEntity(v));
+  let q=null;
+  if(objects.length===1&&objects[0]?.type==='ARC')q=angleSide(objects[0],at).arc;
+  else if(objects.length===2&&objects.every(Boolean)){const sides=objects.map(e=>angleSide(e,at));if(sides.some(s=>!s?.geometry))throw new Error('DIM_ANGULAR takes two lines, or one arc');q=anglePoints(sides[0],sides[1],at);if(!q)throw new Error('DIM_ANGULAR: These lines are parallel, so they have no angle');}
+  else if(values.length===4){const corner=parseCadPoint(values[0],ORIGIN);q={corner,p1:parseCadPoint(values[1],corner),p2:parseCadPoint(values[2],corner)};}
+  const e=q&&angularDimensionEntity(q.corner,q.p1,q.p2,at,layerId,style());
+  if(!e)throw new Error('DIM_ANGULAR takes two lines, an arc, or a corner and two points, and then where the arc goes');
+  return commitEntity(target,e,ctx,`CAD DIM_ANGULAR created (${dimensionLabel(e,doc)})`,{lastPoint:at});
+ }
+ if(cmdName==='DIM_ORDINATE'){
+  if(values.length<3)throw new Error('DIM_ORDINATE requires zero point, point to measure and text point');
+  const zero=parseCadPoint(values[0],ORIGIN),point=parseCadPoint(values[1],zero),end=parseCadPoint(values[2],point),axis=['X','Y'].includes(String(opts.AXIS).toUpperCase())?String(opts.AXIS).toUpperCase():null;
+  const e=ordinateDimensionEntity(zero,point,end,layerId,{...style(),axis});if(!e)throw new Error('DIM_ORDINATE: the text point must lie away from the point');
+  return commitEntity(target,e,ctx,`CAD DIM_ORDINATE created (${dimensionLabel(e,doc)})`,{lastPoint:end});
  }
  return null;
 }
+/** The height that a note without H= takes, the same as on screen. */
+export function nextNoteHeight(target,points){return target.coordinator?.annotateController?.noteTextHeight?.(points)??noteTextHeight(target.session.document,target.session.renderModel?.bounds,points);}

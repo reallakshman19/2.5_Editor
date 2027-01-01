@@ -1,5 +1,5 @@
 import { nativeTags } from '../parser/dxf-source-index.js';
-import { encodeDxfText } from './dxf-encoding.js';
+import { encodeDxfText, escapeDxfText } from './dxf-encoding.js';
 import {encodeNativeValue,encodeNativeTagBlock} from './dxf-native-encoding.js';
 
 const point = (name, x) => ['x', 'y', 'z'].map((axis, i) => [name + '.' + axis, x + i * 10]);
@@ -18,7 +18,8 @@ const FIELDS = {
     ['attributes.rectWidth', 41], ['attributes.attachmentPoint', 71], ['attributes.drawingDir', 72],
     ['attributes.rotation', 50], ['attributes.styleName', 7]],
   DIMENSION: [...point('geometry.defPoints.p10',10), ...point('geometry.defPoints.p11',11),
-    ...point('geometry.defPoints.p13',13), ...point('geometry.defPoints.p14',14),
+    ...point('geometry.defPoints.p12',12), ...point('geometry.defPoints.p13',13), ...point('geometry.defPoints.p14',14),
+    ...point('geometry.defPoints.p15',15), ...point('geometry.defPoints.p16',16), ['geometry.leaderLength',40],
     ['attributes.blockName',2], ['attributes.dimType',70], ['attributes.text',1],
     ['geometry.actualMeasurement',42], ['geometry.rotation',50]],
   SPLINE: [['geometry.degree',71], ['attributes.flags',70]],
@@ -138,14 +139,13 @@ export function fieldOverlays(before, after, tags, stream, newline, patches,targ
     if (path === 'geometry.radius' && !(value > 0)) throw new Error('Invalid circle/arc radius');
     if (before.type === 'MTEXT' && path === 'attributes.text') {
       const normalized = String(value).replace(/\r?\n/g, '\\P').replace(/\0/g, '');
-      encodeValue(normalized,stream.encoding);
       const textTags = native.filter(t => t.code === 1 || t.code === 3);
       for (const token of textTags) patches.push({start:token.start,end:token.end,bytes:new Uint8Array()});
       const at = textTags[0]?.start ?? tags.at(-1).end;
       const chars=Array.from(normalized), chunks = []; for (let i=0;i<chars.length;i+=250) chunks.push(chars.slice(i,i+250).join(''));
       if (!chunks.length) chunks.push('');
-      patches.push({start:at,end:at,bytes:encodeNativeTagBlock(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+s+newline).join(''),stream)});
-    } else if(!(insertNormal&&[210,220,230].includes(code))) change(code,value,COMMON_CODES.has(code)?commonScope:native);
+      patches.push({start:at,end:at,bytes:encodeNativeTagBlock(chunks.map((s,i)=>(i===chunks.length-1?1:3)+newline+escapeDxfText(s,stream.encoding)+newline).join(''),stream)});
+    } else if(!(insertNormal&&[210,220,230].includes(code))) change(code,path==='attributes.text'?escapeDxfText(value,stream.encoding):value,COMMON_CODES.has(code)?commonScope:native);
     set(expected, path, value);
   }
   // These modes are derived from the fields above; inconsistent mode-only edits are rejected.

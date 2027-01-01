@@ -127,15 +127,21 @@ export const DimensionWriter = {
     if (entity.attributes?.styleName) pushTag(lines, 3, entity.attributes.styleName);
     if (Number.isFinite(entity.geometry?.actualMeasurement)) pushTag(lines, 42, fmtNum(entity.geometry.actualMeasurement));
 
-    const dp = entity.geometry?.defPoints || {};
-    for (const [key, codeOffset] of [['p10', 0], ['p11', 1], ['p13', 3], ['p14', 4]]) {
-      const pt = dp[key];
+    // Earlier versions of this editor kept the near point of a radius as 13 and the end of its line as 14. DXF wants 15 and 40.
+    let dp = entity.geometry?.defPoints || {}, leaderLength = entity.geometry?.leaderLength;
+    if (((entity.attributes?.dimType ?? 0) & 7) === 4 && !dp.p15 && dp.p13) {
+      if (dp.p14) leaderLength = Math.hypot(dp.p14.x - dp.p13.x, dp.p14.y - dp.p13.y);
+      dp = { p10: dp.p10, p11: dp.p11 ?? dp.p14, p15: dp.p13 };
+    }
+    for (const n of [0, 1, 2, 3, 4, 5, 6]) {
+      const pt = dp['p1' + n];
       if (pt) {
-        pushTag(lines, 10 + codeOffset, fmtNum(pt.x));
-        pushTag(lines, 20 + codeOffset, fmtNum(pt.y));
-        pushTag(lines, 30 + codeOffset, fmtNum(pt.z));
+        pushTag(lines, 10 + n, fmtNum(pt.x));
+        pushTag(lines, 20 + n, fmtNum(pt.y));
+        pushTag(lines, 30 + n, fmtNum(pt.z));
       }
     }
+    if (Number.isFinite(leaderLength)) pushTag(lines, 40, fmtNum(leaderLength));
     if (Number.isFinite(entity.geometry?.rotation)) pushTag(lines, 50, fmtNum(entity.geometry.rotation));
     if (Number.isFinite(entity.geometry?.obliqueAngle)) pushTag(lines, 52, fmtNum(entity.geometry.obliqueAngle));
   },

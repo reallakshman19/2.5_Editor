@@ -18,7 +18,7 @@ export function recordTransition(document,before,changeSet,command,beforeBlocks=
     removedBlocks:beforeBlocks.filter(b=>!document.getBlock(b.name)),
     addedLayers:(document.layerRecords || []).filter(l=>!oldLayers.has(l)),
     layerStates:[...(document.tables?.layers?.values?.() || document.layerRecords || [])].map(l=>[l,{off:Boolean(l.off),frozen:Boolean(l.frozen),locked:Boolean(l.locked),flags:Number(l.flags)||0,colorIndex:l.colorIndex,trueColor:l.trueColor??null}]),
-    runtime:caches(command)};
+    setup:document.setup??null,runtime:caches(command)};
 }
 export function replayTransition(document,plan) {
   for(const layer of plan.addedLayers || [])if(!document.getLayer(layer.name))attachLayerDefinition(document,layer);
@@ -30,5 +30,6 @@ export function replayTransition(document,plan) {
   for(const [entity,image] of plan.images)restoreEntityState(entity,image,plan.localOnly?null:document);
   document.restoreOrderedEntities(plan.added.map(([entity,index])=>({entity,index})));
   if(!plan.localOnly)for(const [entity] of plan.images)document.adoptEntity(entity,entity.definitionId);
+  if(Object.hasOwn(plan,'setup'))document.setup=plan.setup;
   for(const [command,values] of plan.runtime)Object.assign(command,values,{executed:true});
 }

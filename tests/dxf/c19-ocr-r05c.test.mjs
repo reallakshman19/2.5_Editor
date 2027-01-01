@@ -13,6 +13,8 @@ import {DxfDocumentWriter} from '../../formats/dxf/writer/dxf-document-writer.js
 import {DxfDocumentParser} from '../../formats/dxf/parser/dxf-document-parser.js';
 import {ConvertOcrToNativeCommand} from '../../core/commands/cad/index.js';
 import {executeCadMacroCommand} from '../../macro/macro-cad-bridge.js';
+import {prepareCadMacro} from '../../macro/macro-cad-bridge-modify.js';
+await prepareCadMacro('OCR_CONVERT');
 const factory=()=>new Worker(new URL('../fixtures/ocr-analysis-node-worker.mjs',import.meta.url),{type:'module'});
 const opts={...DEFAULT_OCR_OPTIONS,textMode:'skip'};
 const source=fs.readFileSync(new URL('../fixtures/dxf/ocr-inbound-reference-fixture.dxf',import.meta.url));
