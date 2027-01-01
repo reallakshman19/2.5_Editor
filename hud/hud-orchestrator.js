@@ -90,7 +90,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     }finally{if(guideCommit===ticket)guideCommit=null;}
   };
   // It can also say with false that a click was no point.
-  const ownPoint=(ev,state,point,snap)=>{const own=state.pathOwner.pick?.({point,snapped:Boolean(snap?.isObjectSnap),straight:ev.shiftKey,last:state.draftPoints?.at(-1)||null,ev,hit:()=>pickHit(ev)});return own===false?null:own??point;};
+  const ownPoint=(ev,state,point,snap,raw)=>{const own=state.pathOwner.pick?.({point,raw,snapped:Boolean(snap?.isObjectSnap),straight:ev.shiftKey,last:state.draftPoints?.at(-1)||null,ev,hit:()=>pickHit(ev)});return own===false?null:own??point;};
   let pathBusy=false,pathEnds=false;
   const commitPath=async(state,points)=>{
     const engine=shellApi.getRouteEngine?.(),owner=state.pathOwner;if(!engine||pathBusy)return false;
@@ -407,7 +407,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     if (isPipeDraw(state)) return pipeDrawing.click(ev, state, rawPt, basePt);
     const snapResult = snapController.resolveSnap(rawPt, basePt,snapOptions(ev,state));
     const worldPt = snappedForState(rawPt,snapResult,state);
-    if(pathOwner(state)){if(repeats(ev))return;const at=ownPoint(ev,state,worldPt,snapResult);if(at){shellApi.renderer?.clearSnapGlyph?.();await addPathPoint(state,at);}return;}
+    if(pathOwner(state)){if(repeats(ev))return;const at=ownPoint(ev,state,worldPt,snapResult,rawPt);if(at){shellApi.renderer?.clearSnapGlyph?.();await addPathPoint(state,at);}return;}
     if(isPlanarMode(state)&&!worldPt){store.patch({errors:['No intersection with selected construction plane; choose another plane/view or use exact XYZ guide creation.']});return;}
     shellApi.renderer?.clearSnapGlyph?.();
     if (state.mode === 'insert-component') {
@@ -472,7 +472,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     pointer={ev,raw:rawHit};
     if (isPipeDraw(state)) return pipeDrawing.move(ev, state, rawHit, basePt);
     const snapResult = snapController.resolveSnap(rawHit, basePt,snapOptions(ev,state));
-    let hit = snappedForState(rawHit,snapResult,state);if(pathOwner(state))hit=ownPoint(ev,state,hit,snapResult);
+    let hit = snappedForState(rawHit,snapResult,state);if(pathOwner(state))hit=ownPoint(ev,state,hit,snapResult,rawHit);
     if (snapResult?.isObjectSnap) shellApi.renderer?.setSnapGlyph?.(snapResult);
     else shellApi.renderer?.clearSnapGlyph?.();
     snapController.updateSnapbarUI(snapResult);

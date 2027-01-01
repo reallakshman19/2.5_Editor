@@ -33,6 +33,8 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
  const height=hatch?null:number(form,'Height of the letters (mm)',options.heightMm);
  if(hatch)select(form,'Fill',[['INSIDE','A closed shape, by a click inside it'],['POINTS','An outline, corner by corner']],way).addEventListener('change',e=>{way=e.target.value;hud().showPathMode(owner);say();draw();});
  const more=el('button',sized?'Pick faces and levels':'Type the coordinates');more.type='button';more.className='edit-plain';more.onclick=()=>{hud().cancel();openForm();};form.append(more);
+ // A point on the circle that is pointed at is enough; typed coordinates are taken as they are.
+ const round=list=>circle&&list.length===1&&Math.abs(Math.hypot(list[0].x-circle.center.x,list[0].y-circle.center.y)-circle.radius)<=1e-6?circle:null;
  const outline=()=>hatch&&way==='POINTS',text=()=>words?.value.trim()||'';
  function letters(){const n=Number(height.value);if(!height.value.trim()||!(n>0))throw Error('Enter how high the letters are, in mm');options.heightMm=n;return n;}
  const flat=list=>list.map(p=>({x:p.x,y:p.y,z:list[0].z}));
@@ -40,20 +42,23 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
  function shape(list){
   try{
    if(hatch)return createGuideAnnotation(kind,outline()?flat(list):closedGuideAt(engine.getState().model.guides,list[0])?.points||[]);
-   const given=kind==='LEADER'||kind==='MTEXT'?list:circle&&list.length===1?[circle.center,list[0]]:flat(list);
+   const given=kind==='LEADER'||kind==='MTEXT'?list:round(list)?[circle.center,list[0]]:flat(list);
    return createGuideAnnotation(kind,given,{height:letters(),...(worded?{text:text()||'Text'}:{}),...(kind==='DIM_LINEAR'&&list.length===3?{axis:dimensionAxis(...given)}:{})});
   }catch{return null;}
  }
+ /** About the room the words take: they start at the point and stand half above and half below it. */
+ const frame=({x,y,z},words,h)=>{const lines=words.split('\n'),w=.6*h*Math.max(...lines.map(l=>l.length)),up=.65*h*lines.length;return [{x,y,z},{x,y:y+up,z},{x:x+w,y:y+up,z},{x:x+w,y:y-up,z},{x,y:y-up,z},{x,y,z}];};
  function draw(){
   const list=waiting||(finite(at)?[...points,at]:points);if(!list.length){ghost.clear();return;}
   const now=shape(list);
+  if(now&&worded&&(kind==='MTEXT'||list.length>1)){ghost.line([...(kind==='LEADER'?list:[]),...frame(list.at(-1),now.text,now.height)]);return;}
   if(now?.segments.length)ghost.line(sized?[now.definition[0],...(now.segments.at(-1)),now.definition[1]]:hatch?[...now.boundary,now.boundary[0]]:now.segments.flat());
   else if(list.length>1)ghost.line(list);else ghost.clear();
  }
  function say(){
   const count=made?made+' added. ':'';
   if(waiting){hint.textContent='Type the text, then press Enter. Shift and Enter starts a new line.';return;}
-  const now=sized&&points.length&&finite(at)?shape(points.length===1?[points[0],at,at]:[...points,at]):kind==='DIM_RADIUS'&&finite(at)&&(circle||points.length)?shape([...points,at]):null;
+  const now=!finite(at)||worded||hatch?null:sized&&points.length===1&&kind==='DIM_ALIGNED'?{value:Math.hypot(at.x-points[0].x,at.y-points[0].y)}:shape([...points,at]);
   hint.textContent=count+(hatch?outline()?points.length<3?'Click the corners of the area.':'Click the next corner. Enter or a double click closes it.':'Click inside a closed shape.':SAYS[kind][Math.min(points.length,SAYS[kind].length-1)])
    +(now?.value?' '+mm(now.value)+'.':'')+(points.length?'':' Esc finishes.');
  }
@@ -63,7 +68,7 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
   if(hatch){const found=outline()?null:closedGuideAt(model.guides,list[0]);if(!outline()&&!found)throw Error('There is no closed shape here. Choose “corner by corner” to click the outline.');
    done=await send(CommandTypes.GUIDE_CREATE,{id,guideType:kind,points:found?found.points:flat(list),options:{}},isCurrent);}
   else{
-   const heightMm=letters(),given=worded?list:circle&&list.length===1?[circle.center,list[0]]:flat(list),axis=kind==='DIM_LINEAR'?dimensionAxis(...given):null;
+   const heightMm=letters(),given=worded?list:round(list)?[circle.center,list[0]]:flat(list),axis=kind==='DIM_LINEAR'?dimensionAxis(...given):null;
    // Between two ends of parts the dimension belongs to them, and follows when they move.
    const ref=sized&&engine.getRuntimeSettings?.()?.vesselAndDimensionAuthoring!==0?dimensionReference(model,list,given[2],axis):null;
    if(ref){follows=true;done=await send(CommandTypes.GUIDE_ASSOCIATE,{id:uid('dimension'),association:{version:1,mode:'LINEAR',plane:'XY',unit:'mm',labelOffsetMm:0,heightMm,...ref}},isCurrent);}
@@ -74,13 +79,13 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
   status(NAME[kind]+' added'+(follows?', it follows the parts':'')+' · Ctrl+Z undoes it','ok');return true;
  }
  const owner={
-  tool:TOOL[kind],anyLevel:true,straight:outline(),level:()=>0,
+  tool:TOOL[kind],anyLevel:true,get straight(){return outline();},level:()=>0,
   cursor:list=>waiting?null:{prompt:hatch?outline()?list.length?'Next corner':'First corner':'A point inside the shape':ASKS[kind][Math.min(list.length,ASKS[kind].length-1)]},
-  points:list=>hatch?outline()?list.length+1:1:kind==='DIM_RADIUS'&&circle&&list.length===1?1:ASKS[kind].length,
+  points:list=>hatch?outline()?list.length+1:1:round(list)?1:ASKS[kind].length,
   next:()=>[],
   ...(hatch?{finish:list=>outline()&&list.length>2?list:null}:{}),
-  pick({point,snapped,straight,last,hit}){
-   if(!point)return null;
+  pick({point,raw,snapped,straight,last,hit}){
+   if(!point)return null;if(hatch&&!outline())return raw||point;
    if(kind==='DIM_RADIUS'&&!last){
     const part=hit()?.comp,guide=part&&resolveEngineeringEditOwner(engine.getState().model,part)?.guide;circle=null;
     if(['CIRCLE','ARC'].includes(guide?.conic?.kind)&&Math.abs(guide.conic.normal?.z??1)>.999999){circle=guide.conic;return radiusPoint(circle,point);}
@@ -97,7 +102,7 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
  if(words)words.addEventListener('keydown',async e=>{
   if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;e.preventDefault();
   if(!text()){problem.textContent='Type the text first';return;}
-  if(!waiting){say();canvas.focus?.();return;}
+  if(!waiting){words.blur();return;}
   try{if(await add(waiting))void hud().finishPath();}catch(error){problem.textContent=error.message;}
  });
  form.addEventListener('input',()=>{problem.textContent='';draw();});
