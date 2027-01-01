@@ -26,13 +26,15 @@ async function insert(e,assembly,id='A',y=0){
 const boltRows=inv=>[...inv.occurrences()].filter(r=>r.type==='BOLT');
 
 test('DEF-005 plans carry one bolt set per joint from the flange source record',()=>{
- // Class 150 NPS 4: eight 5/8 in bolts (ASME B16.5).
+ // Class 150 NPS 4: eight 5/8 in studs of 3-1/2 in, 90 mm (ASME B16.5).
  const p=planFlangedValveAssembly(valve,wn,gasket,3.2);
  assert.equal(p.compatibleSelection,true,p.warnings.join('; '));assert.equal(p.boltSets.length,2);
- assert.deepEqual(p.boltSets.map(b=>[b.gasketRole,b.quantity,b.diameterMm,b.sizeUnc,b.lengthMm]),[['INLET_GASKET',8,16,'5/8',null],['OUTLET_GASKET',8,16,'5/8',null]]);
+ assert.deepEqual(p.boltSets.map(b=>[b.gasketRole,b.quantity,b.diameterMm,b.sizeUnc,b.lengthMm]),[['INLET_GASKET',8,16,'5/8',90],['OUTLET_GASKET',8,16,'5/8',90]]);
  const pair=planCatalogueJoint({kind:'FLANGE_PAIR',flange:wn,gasket,installedGasketMm:3.2});assert.equal(pair.boltSets.length,1);
  const layout=flangedAssemblyLayout({valve,flange:wn,gasket,installedGasketMm:3.2,assemblyId:'A',stationMm:5000,a:pt(0),b:pt(10000)});
- assert.equal(layout.boltSets.length,2);assert.equal(layout.parts.length,5);assert.match(layout.warnings.join('; '),/Bolt length is not in the catalogue source/);
+ assert.equal(layout.boltSets.length,2);assert.equal(layout.parts.length,5);assert.doesNotMatch(layout.warnings.join('; '),/Bolt length/);
+ // A flange that an earlier version placed has no stud length. The list says so.
+ assert.match(flangedAssemblyLayout({valve,flange:{...wn,flangeStudLengthMm:undefined},gasket,installedGasketMm:3.2,assemblyId:'A',stationMm:5000,a:pt(0),b:pt(10000)}).warnings.join('; '),/Bolt length is not in the catalogue source/);
  assert.equal(planCatalogueJoint({kind:'FLANGE_PAIR',flange:{...wn,rating:'300'},gasket,installedGasketMm:3.2}).boltSets.length,0);
 });
 test('DEF-005 MTO and PCF list the same bolt sets, and they follow the assembly through undo and reopening',async()=>{
@@ -44,12 +46,12 @@ test('DEF-005 MTO and PCF list the same bolt sets, and they follow the assembly 
   const rows=boltRows(inv);assert.equal(rows.length,3);assert.equal(new Set(rows.map(r=>r.occurrenceId)).size,3);
   assert.equal([...inv.occurrences()].filter(r=>r.type==='GASKET').length,3);
   const group=inv.result().physicalRows.filter(r=>r.type==='BOLT');
-  assert.equal(group.length,1);assert.deepEqual([group[0].count,group[0].boltsPerSet,group[0].boltDiaMm,group[0].boltSizeUnc,group[0].boltLengthMm,group[0].size],[3,8,16,'5/8',null,'100']);
+  assert.equal(group.length,1);assert.deepEqual([group[0].count,group[0].boltsPerSet,group[0].boltDiaMm,group[0].boltSizeUnc,group[0].boltLengthMm,group[0].size],[3,8,16,'5/8',90,'100']);
   assert.match(inventoryCsv(inv.result()),/"Bolts per set","Bolt diameter \(mm\)","Bolt size \(UNC\)","Bolt length \(mm\)"/);
   const pcf=serializeEngineeringPcf({model:e.getState().model});
   const blocks=pcf.text.split(/\n(?=\S)/).filter(b=>/^BOLT\s*(\n|$)/.test(b));
   assert.equal(blocks.length,3);
-  for(const b of blocks){assert.match(b,/BOLT-DIA\s+16\b/);assert.match(b,/BOLT-QUANTITY\s+8\b/);assert.match(b,/CO-ORDS/);assert.doesNotMatch(b,/BOLT-LENGTH/);}
+  for(const b of blocks){assert.match(b,/BOLT-DIA\s+16\b/);assert.match(b,/BOLT-QUANTITY\s+8\b/);assert.match(b,/CO-ORDS/);assert.match(b,/BOLT-LENGTH\s+90\b/);}
   assert.match(pcf.text,/UNITS-BOLT-DIA\s+MM/);
   const reopened=parseProject(serializeProject(createProject(e.getState()))).project,again=new EngineeringInventory();
   for(const r of reopened.model.routes)again.updateRoute(r);assert.deepEqual(boltRows(again),rows);

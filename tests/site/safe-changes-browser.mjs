@@ -2,6 +2,7 @@
  * Safe changes on the built site. The model is the finished line L-101 with the frame of the designer jobs.
  *  - The class preview names every joint that would no longer agree.
  *  - A change of size, and a change of columns, run through the browser's worker and give the model of the engine tests.
+ *  - A class is filled from a company's class list, the pressure limits and the materials of the parts, and saved.
  *   node tests/site/safe-changes-browser.mjs --site reports/site [--shots folder]
  */
 import assert from 'node:assert/strict';
@@ -46,5 +47,20 @@ try{
  await page.evaluate(p=>window.__viewerShell.getRouteEngine().executeAsync({id:'steel-test',type:'EDIT_STEEL_MEMBERS',payload:p,meta:{source:'test'}}),columns);
  const after=await model(page);assert.deepEqual(after.routes,plain(engine.getRoutes()));assert.deepEqual(partsAgree({...engine.getState().model,...after}).map(f=>f.kind),Array(5).fill('SUPPORT'));done('new columns through the browser: every beam end is cut again');
  for(let i=0;i<2;i++)await page.evaluate(()=>window.__viewerShell.getRouteEngine().undoAsync());assert.ok(isDeepStrictEqual((await model(page)).routes,first));done('two undo steps give the start');
+
+ // A class from a list of classes, the limits of its flanges and the materials of its parts.
+ await page.evaluate(()=>{const s=window.__viewerShell,r=s.getRouteEngine().getRoutes().find(r=>r.id==='L-101');s.setSharedSelection([],null);s.setSharedSelection(['route:'+r.id+':seg:'+r.segments[0].id]);});
+ const list=page.getByLabel('Piping class list file').last();await list.waitFor({state:'attached'});await list.evaluate(e=>{for(let d=e.parentElement;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true;});await list.waitFor();
+ const rows=[['2','80'],['6','40'],['8','40']].map(([Size,SCH])=>({'Piping Class':'TEST-1',Size,SCH,Material_Name:'ASTM A106-B',Rating:'150',Corrosion:'3 mm'}));
+ await list.setInputFiles({name:'classes.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(rows))});
+ const said=text=>page.waitForFunction(t=>[...document.querySelectorAll('details p[aria-live]')].some(p=>p.textContent.includes(t)),text);
+ await said('1 class read');await page.locator('[data-action=fill-class-list]').last().click();await said('For DN 150 the list allows SCH 40 in ASTM A106-B');
+ await page.locator('[data-action=fill-b16-5]').last().click();await said('Choose the flange material first');
+ await page.getByLabel('Flange material group').last().selectOption('1.1');await page.locator('[data-action=fill-b16-5]').last().click();await said('Limits of class 150 filled from -29 to');
+ await page.locator('input[data-part=FLANGE]').last().fill('ASTM A105');if(shots){await list.scrollIntoViewIfNeeded();await page.screenshot({path:shots+'/class-sources.png'});}
+ await page.getByRole('button',{name:'Save specification defaults'}).last().click();
+ await page.waitForFunction(()=>window.__viewerShell.getRouteEngine().getState().model.specifications?.some(s=>s.id==='TEST-1'));
+ const saved=await page.evaluate(()=>window.__viewerShell.getRouteEngine().getState().model.specifications.find(s=>s.id==='TEST-1').values);
+ assert.deepEqual([saved.rating,saved.material,saved.partMaterials,saved.qualification.sections.map(s=>s.size)],['150','ASTM A106-B',{FLANGE:'ASTM A105'},['DN 50','DN 150','DN 200']]);assert.ok(saved.qualification.service.length>40);assert.match(saved.qualification.source.document,/classes\.json \+ ASME B16\.5/);done('a class filled from a list, the flange limits and the part materials is saved with its sources');
  assert.deepEqual(errors,[]);
 }finally{await browser.close();site.close();}

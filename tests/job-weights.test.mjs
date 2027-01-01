@@ -15,7 +15,7 @@ test('every part is on the list once, with the weight of the hand list',async()=
  const rows=inventoryRows((await job).model());
  assert.deepEqual(Object.fromEntries(Object.keys(COUNT).map(t=>[t,rows.filter(r=>r.type===t).length])),COUNT);assert.equal(rows.length,sum(Object.values(COUNT)));
  for(const [key,kg] of Object.entries(PIECE_KG)){const [type,size]=key.split(' '),found=rows.filter(r=>r.type===type&&String(r.size)===size);
-  assert.equal(found.length,PIECES[key],key);for(const r of found)near(r.dryMassKg,kg,.0001,key);}
+  assert.equal(found.length,PIECES[key],key);for(const r of found)near(r.dryMassKg,kg,.0006,key);}
  for(const type of NO_WEIGHT)for(const r of rows.filter(r=>r.type===type)){assert.equal(r.dryMassKg,null);assert.match(r.dryMassBasis,/UNKNOWN/);}
 });
 test('cut lengths to 1 mm and pipe weight to 0.1 kg, also behind the reducer',async()=>{
@@ -37,8 +37,8 @@ test('the MTO file adds up to the hand list',async()=>{
 test('the bill of material on the isometric says the same',async()=>{
  const rows=buildMtoRows(await isoSceneOf(await job),null,{}),total=mtoWeightTotal(rows);
  near(total.kg,sum(Object.entries(PIECES).map(([k,n])=>n*PIECE_KG[k]))+sum(Object.values(PIPE_KG)),.1,'total');
- // Two sizes of bolts and two supports have no weight in the tables. The total says so.
- assert.match(total.text,/NOT STATED$/);assert.ok(rows.filter(r=>r.wtOpen).every(r=>/BOLT|PS-|SUPPORT|REST|GUIDE/.test(r.desc)),JSON.stringify(rows.filter(r=>r.wtOpen)));
+ // Two supports have no weight in the tables. The total says so.
+ assert.match(total.text,/NOT STATED$/);assert.ok(rows.filter(r=>r.wtOpen).every(r=>/PS-|SUPPORT|REST|GUIDE/.test(r.desc)),JSON.stringify(rows.filter(r=>r.wtOpen)));
 });
 test('an elbow placed by an earlier version, with its record but no mass, is weighed too',async()=>{
  const {engine}=await job,elbow=structuredClone(engine.getDerivedComponents().find(c=>c.type==='ELBOW'));

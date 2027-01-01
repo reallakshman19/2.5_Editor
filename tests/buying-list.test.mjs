@@ -25,10 +25,10 @@ test('ten columns, one row for each thing to buy, a total for each line',async()
   const [c,...rest]=find(line,text,size);assert.ok(c,key);assert.equal(rest.length,0,key);assert.equal(c[6],PIECES[key],key);near(c[8],PIECE_KG[key],.0011,key);near(c[9],PIECES[key]*PIECE_KG[key],.006,key);
   assert.equal(c[4],/FLANGE|VALVE|GASKET/.test(key)?'CL150':'SCH 40');
  }
- assert.deepEqual(find('L-101','Stud bolt 3/4 in')[0].slice(6),[16,'pcs','not stated','not stated'],'two sets of eight');
+ assert.deepEqual(find('L-101','Stud bolt 3/4 in, 110 mm long, with 2 nuts')[0].slice(6),[16,'pcs',.392,6.27],'two sets of eight');
  const totals=rows.filter(x=>x.total).map(x=>x.cells);assert.deepEqual(totals.map(c=>c[1]),['L-101','L-102','']);
  for(const t of totals.slice(0,2))near(t[9],sum(items.filter(c=>c[1]===t[1]).map(c=>kg(c[9]))),.03,'total '+t[1]);
- near(totals[2][9],sum(Object.entries(PIECES).map(([k,n])=>n*PIECE_KG[k]))+sum(Object.values(PIPE_KG)),.1,'total');assert.match(totals[2][2],/without the 4 items whose weight is not stated/);
+ near(totals[2][9],sum(Object.entries(PIECES).map(([k,n])=>n*PIECE_KG[k]))+sum(Object.values(PIPE_KG)),.1,'total');assert.match(totals[2][2],/without the 2 items whose weight is not stated/);
 });
 test('the file and the first sheet of the workbook carry the list; the full data stays beside it',async()=>{
  const r=await report,csv=buyingCsv(r.buying),[head]=csv.replace('\ufeff','').split('\r\n');assert.equal(head,BUYING_COLUMNS.join(','));assert.match(csv,/\r\n1,L-101,Pipe,NPS 8 \(DN 200\),SCH 40,/);

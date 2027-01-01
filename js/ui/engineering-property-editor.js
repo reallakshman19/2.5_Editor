@@ -1,7 +1,6 @@
 import {appendDerivedSolidEditor} from './derived-solid-editor.js';
 import {appendSupportAssemblyEditor} from './support-assembly-editor.js';
 import {applicableProperties,propertySchemaWarning} from '../../core/engineering/property-schema.js';
-import {appendSpecificationEditor} from './engineering-specification-editor.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {fittingAnalysisFields} from '../../core/engineering/fitting-analysis-properties.js';
 import {standard,valveFields,gasketFields,flangeFields,plateFields} from './engineering-property-fields.js';
@@ -71,5 +70,7 @@ export function appendEngineeringPropertyEditor(container,component,engine,{onCh
   }
   apply.addEventListener('click',()=>submit(false));inherit.addEventListener('click',()=>submit(true));
   root.append(field('Scope',scope),field('Property',key),custom,field('Value type',type),field('Value',value),sections,enumValue,suggest,apply,inherit,status);
-  container.append(root);populate();if(component.type==='REDUCER'&&id)appendReducerResizeAction(container,engine,routeId,id,{onChange,isCurrent,onStatus,catalogueResolver});appendSupportAssemblyEditor(container,component,engine,{onChange,isCurrent});appendSpecificationEditor(container,engine,routeId,{onChange,isCurrent,catalogueResolver});
+  container.append(root);populate();if(component.type==='REDUCER'&&id)appendReducerResizeAction(container,engine,routeId,id,{onChange,isCurrent,onStatus,catalogueResolver});appendSupportAssemblyEditor(container,component,engine,{onChange,isCurrent});
+  // The editor of piping classes is loaded with the other editing tools, and only for a part that is still picked.
+  const classes=el('div');container.append(classes);import('../edit/index.js').then(m=>{if(isCurrent())m.appendSpecificationEditor(classes,engine,routeId,{onChange,isCurrent,catalogueResolver});},e=>onStatus(e.message));
 }

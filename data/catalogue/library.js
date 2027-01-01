@@ -2,6 +2,7 @@ import {canonicalNps} from './nominal.js';
 import {registerPipeSectionRows} from '../../core/engineering/pipe-section.js';
 import {createPipeEndAuthority,enrichReducerPipeEnds} from './pipe-end-authority.js';
 import {PCD_REVISION,familyForComponent} from './source-pin.js';
+import {registerCatalogueCorrections} from '../../core/engineering/catalogue-doubts.js';
 import {projectCatalogueRow,createNominalMap} from './project-row.js';
 import {createMasterDbResolver} from '../masterdb-resolver.js';
 import {createResolverResult} from '../masterdb-contract.js';
@@ -9,7 +10,7 @@ const base=new URL('./snapshot/',import.meta.url);
 export function createCatalogueLibrary({read=async name=>{const response=await fetch(new URL(name,base));if(!response.ok)throw Error('Catalogue snapshot unavailable ('+response.status+'): '+name+'. Prepare the pinned browser runtime with npm run prepare:runtime or use the prepared deployment');return response.json();}}={}){
  let manifestPromise,pipeEndLookup,layoutPromise;
  const packs=new Map(),pending=new Map(),mapped=new Map(),byId=new Map(),conflicts=new Set();
- const manifest=()=>manifestPromise??=read('manifest.json').then(m=>{if(m.revision!==PCD_REVISION||!Array.isArray(m.families))throw Error('Catalogue version mismatch');return m;}).catch(e=>{manifestPromise=null;throw e;});
+ const manifest=()=>manifestPromise??=read('manifest.json').then(async m=>{if(m.revision!==PCD_REVISION||!Array.isArray(m.families))throw Error('Catalogue version mismatch');if(m.corrections)await read(m.corrections.file).then(registerCatalogueCorrections,()=>{});return m;}).catch(e=>{manifestPromise=null;throw e;});
  async function rawFamily(family){
   if(packs.has(family))return packs.get(family);
   if(pending.has(family))return pending.get(family);
