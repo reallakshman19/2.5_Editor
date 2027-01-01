@@ -24,7 +24,9 @@ export function attachCommands({shell,edit,members,startDrawing}){
   tool(id,c,m){if(elsewhere(id,c,m))return false;startDrawing();return shell.launchTool(id);},
   place(arg,c,m){if(elsewhere('valve',c,m))return false;const [kind,type]=arg.split('/');if(type)keepOptions('place.'+kind.toLowerCase(),{type});shell.getHudApi().showInsertMode(kind);return true;},
   steel:role=>{void members.openSteel(role);return true;},
-  button(id,c){const b=el(id);if(!isShown(b))return say(c.name+' is not part of this workspace');b.click();return true;},
+  button(id,c){const b=el(id);if(!isShown(b))return say(c.name+' is not part of this workspace');
+   // Typed, Details shows the values. Only its own button closes them again.
+   if(c.id==='details'&&b.getAttribute('aria-expanded')==='true')return true;b.click();return true;},
   bar:kind=>bar()?.change(kind)??false,
   pick(kind){const at=mode()==='edit'?edit():shell.selectionBar();at?.widen(kind);return Boolean(at);},
   word:word=>shell.drawing().commandBar?.submit(word),

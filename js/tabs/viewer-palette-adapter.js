@@ -1,4 +1,5 @@
 import {hudTools} from '../ui/hud-tools.js';
+import {command} from '../commands/list.js';
 import {engineeringModifyIntent} from '../ui/shared-palette-intents.js';
 const BAR=new Set(['MOVE','COPY','ROTATE','STRETCH']);
 export function createViewerModifyAdapter({cad,hud,model,selected,open,openBar,deleteSelected,status}){
@@ -8,7 +9,7 @@ export function createViewerModifyAdapter({cad,hud,model,selected,open,openBar,d
   const intent=engineeringModifyIntent(tool,model(),selected());
   const shared=()=>{
    if(intent.kind==='shared')return open(selected(),intent.operation)!==false;
-   status('Selected source does not support '+tool+'; choose an applicable geometry owner','active');return false;
+   const name=(command(tool.toLowerCase())||{name:tool}).name;status(name+' works on a guide line. Pick one first, then start '+name+' again','active');return false;
   };
   // A guide that is picked is measured as a whole; otherwise two points, or the corners of an outline.
   const measured=component=>tool==='DIST'?component?.path?.kind==='LINE':Boolean(component);
@@ -16,7 +17,7 @@ export function createViewerModifyAdapter({cad,hud,model,selected,open,openBar,d
   // What the selection bar does with a drag it also does from here, with the same typed values.
   if(openBar&&BAR.has(tool)&&['shared','unsupported-source'].includes(intent.kind)){hud()?.cancel?.();return openBar(tool.toLowerCase(),shared);}
   if(intent.kind==='shared'||intent.kind==='unsupported-source'){hud()?.cancel?.();return shared();}
-  if(intent.kind==='unimplemented'){hud()?.cancel?.();status(tool+' is not yet implemented for engineering geometry; native DXF command remains available','active');return false;}
+  if(intent.kind==='unimplemented'){hud()?.cancel?.();status((command(tool.toLowerCase())||{name:tool}).name+' works in 2D Draw, not in the model','active');return false;}
   return hud()?.activateModifyTool?.(tool)!==false;
  };
 }

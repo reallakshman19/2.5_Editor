@@ -62,9 +62,9 @@ test('where no tee fits the pipes stay whole, and the message says why',async()=
  ])assert.equal((await press(runs,options)).said,none(why));
  const small={size:'NPS1',schedule:'3000'};assert.equal((await press([['H',H,small],['B',[P(2500,0),P(2500,20)],small]],{defaults:{teeEndType:'SOCKET_WELD'}})).said,none('a pipe there is 20 mm long, and the tee takes 22.5 mm of it'));
  // Nothing to join: a message, and no error. A tee somewhere else would be a surprise.
- assert.match((await press([['X',[P(0,9000),P(5000,9000)]],['H',H],['B',B]],{select:['X']})).said,/^idle: AUTO TEE: no branch without a tee meets this run\./);
- assert.equal((await press([['H',H]],{select:['H']})).said,'idle: AUTO TEE: no branch without a tee meets this run. A branch ends on a run that goes straight on.');
- for(const runs of [[],[['H',[P(0,0),P(2500,0)]],['B',B]]])assert.match((await press(runs)).said,/^idle: AUTO TEE: Open\/create a 2D drawing, or let the end of one pipe run lie on another run$/);
+ assert.match((await press([['X',[P(0,9000),P(5000,9000)]],['H',H],['B',B]],{select:['X']})).said,/^idle: Auto tee: no branch without a tee meets this run\./);
+ assert.equal((await press([['H',H]],{select:['H']})).said,'idle: Auto tee: no branch without a tee meets this run. A branch ends on a run that goes straight on.');
+ for(const runs of [[],[['H',[P(0,0),P(2500,0)]],['B',B]]])assert.match((await press(runs)).said,/^idle: Auto tee: no pipe ends on another pipe here\. Draw the branch up to the pipe first$/);
 });
 test('it takes the place at the selected pipe, the others follow one by one, and a place where none fits does not stop it',async()=>{
  const run=[P(0,0),P(2000,0),P(5000,0)],A=[P(1000,0),P(1000,2000)],C=[P(4000,0),P(4000,2000)],skew=[P(500,0),P(900,400)],at=r=>r.made?.geometry.cp.x;

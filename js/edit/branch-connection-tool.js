@@ -5,7 +5,9 @@ import {branchPointerRegion, isBranchPlanView, portSnapPixels} from '../renderer
 import {openStrip} from './strip.js';
 
 const mm = value => Number(value.toFixed(3));
-const portLabel = port => [port.line, port.fitting || 'Pipe terminal', port.dn ? 'DN ' + port.dn : 'DN unresolved', 'EL ' + mm(port.point.z) + ' mm'].join(' · ');
+// A line without a number has only an id, which says nothing to people.
+const lineText = port => /[0-9a-f]{8}-[0-9a-f]{4}/i.test(port.line || '') ? 'Line without a number' : port.line;
+const portLabel = port => [lineText(port), port.fitting ? port.fitting[0] + port.fitting.slice(1).toLowerCase() : 'Pipe end', port.dn ? 'DN ' + port.dn : 'size not known', 'level ' + mm(port.point.z) + ' mm'].join(' · ');
 
 export function openBranchConnectionTool({host, hud, renderer, getEngine, query, status, openTee}) {
   const engine = getEngine();
@@ -38,7 +40,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
     }
     renderer.invalidatePresentation();
   }
-  function reset(message = 'Point to an authored tee or outlet face in plan.') {
+  function reset(message = 'Point at the open branch of a tee, or at an outlet.') {
     generation++;
     busy = null;
     outlets = []; terminals = []; outlet = null; choice = ''; plan = null; intent = null; drawing = stale = false;
@@ -74,7 +76,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
       {key: 'branchLength', label: 'Branch length (mm)', value: branchLength, number: true, keep: true, input: value => { branchLength = value; }},
       {key: 'lineNumber', label: 'New line number', value: lineNumber, keep: true, input: value => { lineNumber = value; }},
     ]);
-    strip.say(portLabel(outlet) + '. Enter the length along the outlet axis.');
+    strip.say(portLabel(outlet) + '. Type how long the branch is.');
     strip.ways([{label: 'Preview new branch', run: () => void preview({
       outlet: outlet.ref, newPipe: {lengthMm: Number(branchLength.replace(',', '.')), lineNumber}, toleranceMm: tolerance(),
     })}, {label: 'Pick another', run: other}]);
@@ -123,7 +125,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
       const receipt = await engine.applyBranchConnection(ready, {isCurrent: () => !closed && plan === ready});
       if (closed || plan !== ready) return;
       if (!receipt) return;
-      status('Branch connected · revision ' + receipt.revision, 'ok');
+      status('Branch connected · Ctrl+Z undoes it', 'ok');
       reset('Branch connected. Point to the next outlet.');
     } catch (error) {
       if (!closed && plan === ready) {
@@ -148,7 +150,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
     if (closed || ticket !== generation || source !== model()) return;
     busy = null;
     if (!result || result.total > result.hits.length) {
-      reset(result ? 'Multiple pipe ends at this face. Review the exact ends in the Inspector.' : 'Port index is unavailable. Use Connected network in the Inspector.');
+      reset(result ? 'Multiple pipe ends at this face. Review the exact ends in the Inspector.' : 'The open ends could not be read. Start the tool again.');
       return;
     }
     const rejected = new Set();
@@ -172,7 +174,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
     const region = branchPointerRegion(event, renderer, host), ticket = ++generation, source = model();
     if (!region) {
       mark(null);
-      if (click) strip.say('Use an orthographic plan view to snap to an outlet.', 'ask');
+      if (click) strip.say('Outlets are picked in the plan. Choose View, then Plan.', 'ask');
       return;
     }
     if (click) busy = 'pick';
@@ -184,7 +186,7 @@ export function openBranchConnectionTool({host, hud, renderer, getEngine, query,
       .map(hit => resolvePhysicalPort(source, hit.ref)).filter(Boolean);
     mark(points[0]);
     if (points[0]) strip.say(portLabel(points[0]) + (points[0].warning ? ' · ' + points[0].warning : ''));
-    else strip.say(result ? 'Point to an authored tee or outlet face in plan.' : 'Port index is unavailable. Use Connected network in the Inspector.');
+    else strip.say(result ? 'Point at the open branch of a tee, or at an outlet.' : 'The open ends could not be read. Start the tool again.');
     if (!click) return;
     if (result?.total > result?.hits.length) {
       strip.say('Too many outlet faces here. Zoom in before selecting.', 'ask');

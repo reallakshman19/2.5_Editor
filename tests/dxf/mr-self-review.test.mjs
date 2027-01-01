@@ -23,7 +23,7 @@ test('SR-06 actual selected distinct endpoint grips group only exact XYZ; no rou
 
 import {createRouteEngine} from '../../editor/route-engine.js';
 import {autoBendRouteOp,autoTeeRouteOp} from '../../js/tabs/viewer-route-ops.js';
-for(const [name,op] of [['BEND',autoBendRouteOp],['TEE',autoTeeRouteOp]])test('MR-R07 '+name+' on actual empty route model reports actionable state without mutation',async()=>{const e=createRouteEngine();try{const before=e.getState().model,notices=[];assert.equal(await op({routeEngine:e,setViewerStatus:(message,kind)=>notices.push({message,kind})}),null);assert.equal(e.getState().model,before);assert.equal(notices.length,1);assert.equal(notices[0].kind,'idle');assert.match(notices[0].message,new RegExp('AUTO '+name));}finally{e.dispose();}});
+for(const [name,op] of [['BEND',autoBendRouteOp],['TEE',autoTeeRouteOp]])test('MR-R07 '+name+' on actual empty route model reports actionable state without mutation',async()=>{const e=createRouteEngine();try{const before=e.getState().model,notices=[];assert.equal(await op({routeEngine:e,setViewerStatus:(message,kind)=>notices.push({message,kind})}),null);assert.equal(e.getState().model,before);assert.equal(notices.length,1);assert.equal(notices[0].kind,'idle');assert.match(notices[0].message,new RegExp('^Auto '+name.toLowerCase()));}finally{e.dispose();}});
 
 import {readFileSync} from 'node:fs';
 import {resolveEngineeringEditOwner} from '../../editor/engineering-edit-owner.js';

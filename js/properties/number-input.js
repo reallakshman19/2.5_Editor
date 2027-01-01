@@ -8,7 +8,7 @@ export function calculate(text,{unit=''}={}){
  function atom(){
   space();if(eat('-'))return -atom();if(eat('+'))return atom();
   if(eat('(')){const v=sum();if(!eat(')'))fail('A bracket is not closed');return v;}
-  const m=/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i.exec(source.slice(at));if(!m)fail(at<source.length?'“'+source.slice(at)+'” is not a number':'Something is missing at the end');
+  const m=/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i.exec(source.slice(at));if(!m)fail(at<source.length?'“'+source+'” is not a number':'Something is missing at the end');
   at+=m[0].length;let v=Number(m[0]);space();
   const u=/^(?:mm|cm|m|in|ft|"|')(?![a-z])/i.exec(source.slice(at))?.[0].toLowerCase();
   if(u){if(unit!=='mm')fail('This value has no length unit');at+=u.length;v*=LENGTH[u];}
@@ -16,7 +16,7 @@ export function calculate(text,{unit=''}={}){
  }
  function product(){let v=atom();for(;;){if(eat('*'))v*=atom();else if(eat('/')){const d=atom();if(!d)fail('Nothing can be divided by 0');v/=d;}else return v;}}
  function sum(){let v=product();for(;;){if(eat('+'))v+=product();else if(eat('-'))v-=product();else return v;}}
- try{if(!source)fail('Enter a number');const v=sum();space();if(at<source.length)fail('“'+source.slice(at)+'” is not a number');if(!Number.isFinite(v))fail('Enter a number');return {value:Math.round(v*1e9)/1e9};}
+ try{if(!source)fail('Enter a number');const v=sum();space();if(at<source.length)fail('“'+source+'” is not a number');if(!Number.isFinite(v))fail('Enter a number');return {value:Math.round(v*1e9)/1e9};}
  catch(e){return {value:NaN,error:e.message};}
 }
 /**

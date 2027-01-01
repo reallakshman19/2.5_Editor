@@ -16,7 +16,7 @@ export function createToolRail(host){
  const buttons=new Map([...elementId].map(([id,el])=>[id,document.getElementById(el)]).filter(([,el])=>el));let shown=null,groups=[];const tips=new Map([...buttons].map(([id,b])=>[id,b.title.replace(/\s*\([^)]*\)$/,'')]));
  const label=(b,[image,name])=>{b.innerHTML=icon(image,20)+'<span></span>';b.lastChild.textContent=name;};
  // The tip ends with the short name that starts the same tool from the keyboard.
- const place=(id,names,mode)=>{const b=buttons.get(id),short=shortName(commandOf('tool:'+id,mode)||commandOf('button:'+b.id,mode));label(b,names[id]||NAMES[id]);b.setAttribute('aria-label',(names[id]||NAMES[id])[1]);if(id!=='select')b.title=(names[id]?.[1]||tips.get(id)||NAMES[id][1])+(short?' ('+short+')':'');return b;};
+ const place=(id,names,mode)=>{const b=buttons.get(id),c=commandOf('tool:'+id,mode)||commandOf('button:'+b.id,mode),short=shortName(c);b.dataset.name=names[id]?.[1]||c?.name||NAMES[id][1];label(b,names[id]||NAMES[id]);b.setAttribute('aria-label',(names[id]||NAMES[id])[1]);if(id!=='select')b.title=(c?b.dataset.name+(c.hint?': '+c.hint.replace(/^[A-Z](?=[a-z ])/,x=>x.toLowerCase()):''):names[id]?.[1]||tips.get(id)||NAMES[id][1])+(short?' ('+short+')':'');return b;};
  function show(tools,mode){
   if(tools===shown)return;shown=tools;const {items,names}=tools;host.querySelectorAll('[popover]').forEach(p=>p.matches(':popover-open')&&p.hidePopover());host.replaceChildren();groups=[];
   for(const item of items){

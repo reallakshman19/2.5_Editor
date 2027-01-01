@@ -1,6 +1,6 @@
 // Styles of the panels that are loaded after the page, so that the first page stays small.
 const CSS=`
-.change-panel{position:absolute;z-index:63;left:50%;bottom:14px;transform:translateX(-50%);width:min(780px,calc(100% - 24px));max-height:min(62%,560px);display:flex;flex-direction:column;box-sizing:border-box;background:var(--bg-1);color:var(--text-primary);border:1px solid var(--steel-light);border-radius:12px;box-shadow:0 14px 40px #0008;font-size:13px;pointer-events:auto}
+.change-panel{position:absolute;z-index:63;left:calc(50% - var(--side,0px) / 2);bottom:14px;transform:translateX(-50%);width:min(780px,calc(100% - 24px - var(--side,0px)));max-height:min(62%,560px);display:flex;flex-direction:column;box-sizing:border-box;background:var(--bg-1);color:var(--text-primary);border:1px solid var(--steel-light);border-radius:12px;box-shadow:0 14px 40px #0008;font-size:13px;pointer-events:auto}
 .change-panel.is-top{top:52px;bottom:auto}.change-panel.is-moved{transform:none;bottom:auto}
 .change-panel header{display:flex;align-items:center;gap:10px;padding:10px 8px 8px 14px;cursor:move}.change-panel h2{margin:0;font-size:14px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .change-panel header button{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:18px;cursor:pointer}.change-panel header button:hover{background:var(--bg-3)}

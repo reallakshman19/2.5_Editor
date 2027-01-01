@@ -11,6 +11,7 @@ import {createCommand,CommandTypes} from '../../editor/command-types.js';
 import {partIndex} from './pick-scope.js';
 import {createModelGhost} from './model-ghost.js';
 import {movable} from './tool-panel.js';
+import {sideOf} from './selection-bar-view.js';
 import {editStyle} from './edit-style.js';
 import {scenePoint} from '../../core/engineering/scene-axes.js';
 import {onKey} from '../commands/keys.js';
@@ -61,6 +62,7 @@ export function openChangePanel({host,renderer,engine,resolver,components,ids,se
  }
  /** At the side of the view where it hides less of the picked parts. */
  function settle(){
+  const side=sideOf(host),box=host.getBoundingClientRect();root.style.setProperty('--side',(side?.width&&side.left>box.left+420?Math.max(0,box.right-side.left):0)+'px');
   const r=renderer._renderer.domElement.getBoundingClientRect(),v=renderer._camera&&renderer.getThree().Vector3,ys=[];if(!v)return;
   for(const c of components())if(chosen.has(c.id))for(const p of [c.geometry?.ep1,c.geometry?.ep2,c.geometry?.origin])if(p&&Number.isFinite(p.x)){const q=scenePoint(p),n=new v(q.x,q.y,q.z).project(renderer._camera);if(Math.abs(n.x)<1&&Math.abs(n.y)<1)ys.push((1-n.y)/2*r.height);}
   if(!ys.length)return;ys.sort((a,b)=>a-b);const tall=Math.min(r.height*.62,460),hidden=(from,to)=>ys.filter(y=>y>=from&&y<=to).length;root.classList.toggle('is-top',hidden(52,52+tall)<hidden(r.height-14-tall,r.height));
@@ -102,8 +104,8 @@ export function openChangePanel({host,renderer,engine,resolver,components,ids,se
    else{last.textContent=r.effect||'';if(r.detail)last.append(el('small',r.detail));}
    tr.append(last);tr.onpointerenter=()=>shown(r.parts);tr.onpointerleave=()=>shown(null);body.append(tr);
   }
-  const impact=plan.impact,summary=impact&&el('p',[impact.matched+' matched',impact.changed+' proposed changes',impact.unchanged+' unchanged',
-   impact.waiting+' blocked or awaiting a choice',impact.dependentRoutes.length+' additional dependent routes'].join(' · '),'edit-why');
+  const impact=plan.impact,summary=impact&&el('p',[impact.changed+' of '+plural(impact.matched,'part')+' will change',impact.waiting?plural(impact.waiting,'choice')+' to make':'',
+   impact.dependentRoutes.length?plural(impact.dependentRoutes.length,'other line')+' will move along':''].filter(Boolean).join(' · '),'edit-why');
   list.replaceChildren(...(summary?[summary]:[]),table);
   const estimated=plan.after.reduce((n,r)=>n+2*r.segments.length+(r.engineering?.length||0),plan.components.length);
   const drawn=estimated<=GHOST_PARTS?routeModelToComponents(plan.after,[]):[];

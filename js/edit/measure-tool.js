@@ -10,7 +10,7 @@ export function openMeasureTool({kind,host,hud,renderer,getEngine,status}){
  const area=kind==='AREA',name=area?'Area':'Distance',{root,hint,problem}=toolPanel(host,name,{close:()=>hud().cancel()}),ghost=createModelGhost(renderer);let result='';
  const show=text=>{result=text;status(name+' '+text,'ok');};
  const owner={
-  tool:area?'area':'dist',level:()=>0,points:list=>area?list.length+1:2,next:()=>[],
+  tool:area?'area':'dist',cursor:list=>({prompt:area?list.length?'Next corner':'First corner':list.length?'Second point':'First point'}),level:()=>0,points:list=>area?list.length+1:2,next:()=>[],
   update(state){
    const points=state.draftPoints||[],at=state.currentPreviewPoint;problem.textContent=(state.errors||[]).join(' ');
    if(points.length&&finite(at))ghost.line(area&&points.length>1?[...points,at,points[0]]:[...points,at]);else if(points.length>1)ghost.line(points);else ghost.clear();

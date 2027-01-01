@@ -141,7 +141,7 @@ export function openPlaceTool({kind,host,hud,renderer,getEngine,status,resolver,
   else if(ev.key==='Tab'&&target?.list?.length>1){take();turn++;target=find(pointer);show();}
  };
  const owner={
-  tool:kind==='REDUCER'||kind==='ELBOW'?'profile-none':kind.toLowerCase(),points:()=>1,next:()=>[],level:()=>free()?Number(last.level)||0:0,
+  tool:kind.toLowerCase(),cursor:()=>free()?{prompt:'Place of the '+name.toLowerCase()}:null,points:()=>1,next:()=>[],level:()=>free()?Number(last.level)||0:0,
   pick(p){
    if(pointer&&Math.hypot(pointer.clientX-p.ev.clientX,pointer.clientY-p.ev.clientY)>6)turn=0;pointer={clientX:p.ev.clientX,clientY:p.ev.clientY};if(!finder&&kind!=='ELBOW')return p.point;
    if(free()){const q=drawnPoint(renderer,p,Number(last.level)||0);failure='';const c=choices(null);if(q&&c.fitting){const f=freeFitting(c.fitting,q,last.along,'preview').payload;ghost.line(f.ep1?[f.ep1,f.ep2]:[q,{...q,z:q.z+1}]);}return q||p.point;}

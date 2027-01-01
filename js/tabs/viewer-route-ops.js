@@ -75,7 +75,7 @@ export async function autoBendRouteOp(ctx, meta = {}) {
   if (cad?.hasDocument?.()) return cad.activateModifyTool('AUTO_BEND', meta);
   if (!routeEngine) throw new Error('Route engine not initialized');
   const candidate = resolveAutoBendCandidate(routeEngine, selectedComponent);
-  if (!candidate) {setViewerStatus?.('AUTO BEND: Open/create a 2D drawing or select a route bend candidate first','idle');return null;}
+  if (!candidate) {setViewerStatus?.('Auto bend: no corner without an elbow here. Draw a pipe with a corner first, or pick one','idle');return null;}
   const route = routeEngine.getRoutes?.().find((item) => item.id === candidate.routeId) || routeEngine.getActiveRoute?.() || null;
   const query = elbowQuery(route, candidate, routeEngine.getProjectDefaults?.());
   const corner = meta.source === 'corner';
@@ -107,7 +107,7 @@ export async function autoTeeRouteOp(ctx, meta = {}) {
   if (selectedComponent?.type === 'STEEL-MEMBER') { setViewerStatus?.('Auto Tee joins pipes. Steel members meet without a tee.','active'); return null; }
   const attrs = selectedComponent?.attributes || {}, picked = selectedComponent?.metadata?.routeId || attrs.ROUTE_ID;
   const routes = routeEngine.getRoutes?.() || [], place = findTeeJoint(routes, { ...getSelectedRouteRef(selectedComponent, routeEngine), anywhere: !picked });
-  if (!place) { setViewerStatus?.('AUTO TEE: ' + (picked ? 'no branch without a tee meets this run. A branch ends on a run that goes straight on.' : 'Open/create a 2D drawing, or let the end of one pipe run lie on another run'), 'idle'); return null; }
+  if (!place) { setViewerStatus?.('Auto tee: ' + (picked ? 'no branch without a tee meets this run. A branch ends on a run that goes straight on.' : 'no pipe ends on another pipe here. Draw the branch up to the pipe first'), 'idle'); return null; }
   const { problem, ...candidate } = place, none = (why) => { setViewerStatus('No tee yet: ' + why, 'active'); return null; };
   if (problem) return none(problem);
   const query = teeQuery(routes.find((item) => item.id === candidate.routeId), candidate, routeEngine.getProjectDefaults?.()), equal = query.subtype === 'EQUAL';
