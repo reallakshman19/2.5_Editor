@@ -19,7 +19,7 @@ export function exportName(c){
 }
 
 // ---- Names on the screen: "L-101 pipe 3", "HV-07", "L-101 elbow 2". Internal IDs are never shown. ----
-const VALVES={GATE:'Gate valve',BALL:'Ball valve',GLOBE:'Globe valve',CONTROL:'Control valve',SWING_CHECK:'Swing check valve',WAFER_CHECK:'Wafer check valve',PRESSURE_SAFETY:'Safety valve',BUTTERFLY_LUG:'Lug butterfly valve',BUTTERFLY_WAFER:'Wafer butterfly valve'};
+const VALVES={GATE:'Gate valve',BALL:'Ball valve',GLOBE:'Globe valve',CONTROL:'Control valve',SWING_CHECK:'Swing check valve',WAFER_CHECK:'Wafer check valve',PRESSURE_SAFETY:'Safety valve',BUTTERFLY_LUG:'Lug butterfly valve',BUTTERFLY_WAFER:'Wafer butterfly valve',BALL_FULL_BORE:'Full bore ball valve',BALL_REDUCED_BORE:'Reduced bore ball valve',BALL_SHORT_PATTERN:'Short pattern ball valve',BUTTERFLY_TRIPLE_OFFSET:'Triple offset butterfly valve',ESDV:'ESDV',XCV:'XCV'};
 const FLANGES={WN:'Weld neck flange',SO:'Slip-on flange',SW:'Socket weld flange',BLIND:'Blind flange'};
 const internal=id=>/[0-9a-f]{8}-[0-9a-f]{4}|^(route|seg|segment|node|engineering|attachment|inline|steel)[-:]|\d{10,}|.{33,}/i.test(id);
 /** What people call this kind of part. */

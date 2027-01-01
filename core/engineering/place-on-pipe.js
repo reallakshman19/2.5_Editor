@@ -16,7 +16,7 @@ const clean=v=>String(v??'').trim().toUpperCase(),present=v=>v!==null&&v!==undef
 const rate=v=>clean(v).replace(/^CL(ASS)?\s*/,'').replace(/#$/,''),sch=v=>clean(v).replace(/^SCH(EDULE)?[\s.]*/,''),positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 export const PLACE_KINDS={VALVE:'Valve',FLANGE:'Flange',TEE:'Tee',REDUCER:'Reducer',SUPPORT:'Support',ELBOW:'Elbow'};
 export const FIRST_OPTIONS={how:'BREAK',size:'',schedule:'',rating:'',type:'',ends:'',joint:'',gasketMm:null,branch:'',side:'MOUSE',flat:'BOTTOM',shoe:'SHOE',along:'X',level:0};
-const VALVE_ORDER=['GATE','BALL','GLOBE','SWING_CHECK','WAFER_CHECK','BUTTERFLY_WAFER','BUTTERFLY_LUG','CONTROL'];
+const VALVE_ORDER=['GATE','BALL','BALL_FULL_BORE','BALL_REDUCED_BORE','BALL_SHORT_PATTERN','GLOBE','SWING_CHECK','WAFER_CHECK','BUTTERFLY_WAFER','BUTTERFLY_LUG','BUTTERFLY_TRIPLE_OFFSET','CONTROL'];
 const ENDS={'FLANGED|RF':'Flanged RF','FLANGED|RTJ':'Flanged RTJ','BW|NA':'Butt weld','WAFER|NA':'Wafer','LUG|RF':'Lug RF'};
 const GASKETS={SPIRAL_WOUND:'spiral wound gasket',FLAT_RING:'flat gasket',RTJ:'ring joint gasket'};
 const SUPPORTS=[['REST','Rest'],['REST+GUIDE','Rest and guide'],['REST+LINESTOP','Rest and line stop'],['GUIDE','Guide'],['LINESTOP','Line stop'],['ANCHOR','Anchor'],['SPRING','Spring']];

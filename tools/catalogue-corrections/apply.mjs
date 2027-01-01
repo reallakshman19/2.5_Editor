@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {npsToDn} from '../../core/engineering/nominal-size.js';
 const text=name=>readFile(new URL(name,import.meta.url),'utf8').then(v=>v.replace(/\r\n/g,'\n'));
-const [table,rules]=[await text('./published.json'),await text('./apply.mjs')],published=JSON.parse(table);
-/** Changes with the table and the rules, so a snapshot that was written with others is written again. */
-export const CORRECTIONS_VERSION=createHash('sha256').update(table).update(rules).digest('hex').slice(0,16);
+const [table,...rules]=await Promise.all(['./published.json','./apply.mjs','../catalogue-additions/valve-weights.csv','../catalogue-additions/valves.mjs'].map(text)),published=JSON.parse(table);
+/** Changes with the tables and the rules, the added valves too, so a snapshot that was written with others is written again. */
+export const CORRECTIONS_VERSION=createHash('sha256').update([table,...rules].join('\0')).digest('hex').slice(0,16);
 const KG_PER_LB=.45359237,MM_PER_IN=25.4,STEEL=7850e-9;
 const round=(v,d=3)=>Number(v.toFixed(d)),inches=s=>String(s).split('+').reduce((n,p)=>{const [a,b]=p.split('/');return n+(b?a/b:Number(a));},0);
 const value=(row,key,group='dimensions')=>{const v=row[group]?.[key]??row[key],n=v&&typeof v==='object'?v.value:v;return typeof n==='number'&&Number.isFinite(n)?n:null;};
