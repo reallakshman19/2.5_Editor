@@ -7,7 +7,7 @@ import {openStrip} from './strip.js';
 const mm = value => Number(value.toFixed(3));
 // A line without a number has only an id, which says nothing to people.
 const lineText = port => /[0-9a-f]{8}-[0-9a-f]{4}/i.test(port.line || '') ? 'Line without a number' : port.line;
-const portLabel = port => [lineText(port), port.fitting ? port.fitting[0] + port.fitting.slice(1).toLowerCase() : 'Pipe end', port.dn ? 'DN ' + port.dn : 'size not known', 'level ' + mm(port.point.z) + ' mm'].join(' · ');
+const portLabel = port => [lineText(port), port.fitting ? port.fitting[0] + port.fitting.slice(1).toLowerCase() : 'Pipe end', port.dn ? 'DN ' + port.dn : 'size not known', 'EL ' + mm(port.point.z) + ' mm'].join(' · ');
 
 export function openBranchConnectionTool({host, hud, renderer, getEngine, query, status, openTee}) {
   const engine = getEngine();
