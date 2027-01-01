@@ -36,7 +36,7 @@ export function openProductionTeeTool({host,hud,renderer,getEngine,query,resolve
       applying=true;
       try{return await engine.applyBranchConnection(plan,options);}finally{applying=false;}
     },
-    onApplied:receipt=>status('Tee and branch applied · revision '+receipt.revision,'ok')});
+    onApplied:receipt=>status('Tee and branch applied · Ctrl+Z undoes it','ok')});
 
   async function pick(event,phase){
     if(phase!=='click'||closed||picking||!form.canPick())return;

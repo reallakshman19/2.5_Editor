@@ -76,3 +76,9 @@
 .shape-openings details{margin:0 0 6px;padding:6px 8px;border:1px solid var(--steel);border-radius:7px}
 .shape-openings summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer}.shape-openings summary span{color:var(--text-secondary)}.shape-openings details[open]>summary{margin-bottom:8px}
 .edit-to-model>header{cursor:move;touch-action:none}
+/* The forms of guide lines: a name and its value on each line. */
+.shared-engineering-edit-panel section[aria-label$="construction guide"]{display:grid;gap:6px}
+.shared-engineering-edit-panel section[aria-label$="construction guide"] :is(h3,p){margin:0}
+.shared-engineering-edit-panel section[aria-label$="construction guide"] label{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:10px;color:var(--text-secondary);font-size:13px}
+.shared-engineering-edit-panel section[aria-label$="construction guide"] :is(input,select){width:100%;height:30px;padding:0 8px;border:1px solid var(--steel);border-radius:6px;background:var(--bg-0);color:var(--text-primary);font:inherit}
+.shared-engineering-edit-panel section[aria-label$="construction guide"] button{justify-self:start}

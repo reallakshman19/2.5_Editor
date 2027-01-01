@@ -34,6 +34,10 @@ export function createDeferredAttachmentEditor(loadEditor,createElement=tag=>doc
   return dispose;
  };
 }
+// The forms of guide lines and of typed notes work the same way.
+export const openGuideMoveEditor=createDeferredAttachmentEditor(()=>import('./engineering-guide-move-editor.js').then(m=>m.openGuideMoveEditor));
+const annotation=createDeferredAttachmentEditor(()=>import('./engineering-annotation-editor.js').then(m=>(host,_,engine,options)=>m.openEngineeringAnnotation(host,engine,options)));
+export const openEngineeringAnnotation=(host,engine,options)=>annotation(host,{},engine,options);
 export const appendEngineeringAttachmentEditor=createDeferredAttachmentEditor(
  ()=>import('./engineering-attachment-editor.js').then(m=>m.appendEngineeringAttachmentEditor)
 );

@@ -5,6 +5,8 @@ const TOOLS=[['move','move','Move'],['rotate','rotate','Rotate'],['copy','copy',
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,Math.max(lo,hi)));
 const quiet=node=>{node.dataset.geometryControls='true';for(const e of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel'])node.addEventListener(e,ev=>ev.stopPropagation());};
 
+/** The side panel, where it is open and lies over the drawing. */
+export const sideOf=host=>host.closest('#hifi-viewer-workspace')?.querySelector('#hifi-inspector-shell:not(.collapsed)')?.getBoundingClientRect();
 export function buildBar(host,{open,remove,run}){
  const bar=el('div','edit-bar'),mark=el('div','edit-snap'),dots=[el('div','edit-end'),el('div','edit-end')],buttons=new Map();
  bar.setAttribute('role','toolbar');bar.hidden=mark.hidden=true;for(const d of dots)d.hidden=true;quiet(bar);host.append(bar,mark,...dots);
@@ -50,13 +52,13 @@ export function buildBar(host,{open,remove,run}){
   place(area,ends,clicked){
    if(!area||bar.hidden)return;const h=host.getBoundingClientRect(),c=area.canvas;bar.classList.toggle('is-compact',c.width<620);
    // Beside an open side panel the names give way first, then the bar.
-   const side=host.closest('#hifi-viewer-workspace')?.querySelector('#hifi-inspector-shell:not(.collapsed)')?.getBoundingClientRect(),room=(side?.width&&side.left>c.left+200?Math.min(side.left,c.right):c.right)-c.left-EDGE*3;if(bar.offsetWidth>room)bar.classList.add('is-compact');
+   const side=sideOf(host),room=(side?.width&&side.left>c.left+200?Math.min(side.left,c.right):c.right)-c.left-EDGE*3;if(bar.offsetWidth>room)bar.classList.add('is-compact');
    const w=bar.offsetWidth,t=bar.offsetHeight,off=area.right<c.left||area.left>c.right||area.bottom<c.top||area.top>c.bottom;bar.style.visibility=off?'hidden':'';
    const mid=(Math.max(area.left,c.left)+Math.min(area.right,c.right))/2,up=Math.min(area.top,(area.anchor?.y??area.top)-84)-GAP-t,down=Math.max(area.bottom,(area.anchor?.y??area.bottom)+20)+GAP;
    let y=up>=c.top+44?up:down+t<=c.bottom-EDGE?down:c.top+44;const x=clamp(mid-w/2,c.left+EDGE,c.right-w-EDGE);
    if(clicked&&clicked.x>x-GAP&&clicked.x<x+w+GAP&&clicked.y>y-GAP&&clicked.y<y+t+GAP){const over=clicked.y-GAP*2-t;y=over>=c.top+44?over:clicked.y+GAP*2;}
    const spot=free({x,y},w,t,c,area.keep);bar.style.left=spot.x-h.left+'px';bar.style.top=spot.y-h.top+'px';
-   dots.forEach((d,i)=>{const p=ends[i];d.hidden=!p;if(p){d.style.left=p.x-h.left+'px';d.style.top=p.y-h.top+'px';}});
+   dots.forEach((d,i)=>{const p=ends[i];d.hidden=!p||Boolean(side?.width)&&p.x>side.left-6&&p.y>side.top;if(p){d.style.left=p.x-h.left+'px';d.style.top=p.y-h.top+'px';}});
   },
   mark(p,kind){mark.hidden=!p;if(p){const h=host.getBoundingClientRect();mark.style.left=p.x-h.left+'px';mark.style.top=p.y-h.top+'px';mark.dataset.kind=kind||'';}},
   destroy(){bar.remove();mark.remove();for(const d of dots)d.remove();},
@@ -89,7 +91,7 @@ export function buildBox(host,{changed,apply,cancel}){
   root.hidden=false;show(mode,note);
  }
  function show(mode,note){if(root.hidden)return;if(mode.kind==='scale')fields.factor.value=tidy(mode.factor);else if(mode.kind==='rotate'){fields.angle.value=tidy(mode.angle);choice.value=mode.axis;}else if(fields.along)fields.along.value=tidy(mode.along);else for(const k of ['x','y','z'])fields[k].value=tidy(mode.delta[k]);extra.textContent=note||'';extra.hidden=!note;}
- function at(x,y,c){const h=host.getBoundingClientRect(),w=root.offsetWidth,t=root.offsetHeight;root.style.left=clamp(x,c.left+EDGE,c.right-w-EDGE)-h.left+'px';root.style.top=clamp(y,c.top+EDGE,c.bottom-t-EDGE)-h.top+'px';}
+ function at(x,y,c){const h=host.getBoundingClientRect(),side=sideOf(host);if(side?.width&&side.left>c.left+300)c={left:c.left,top:c.top,bottom:c.bottom,right:Math.min(c.right,side.left)};const w=root.offsetWidth,t=root.offsetHeight;root.style.left=clamp(x,c.left+EDGE,c.right-w-EDGE)-h.left+'px';root.style.top=clamp(y,c.top+EDGE,c.bottom-t-EDGE)-h.top+'px';}
  return {open,show,problem,contains:n=>root.contains(n),close(){if(root.hidden)return;const had=root.contains(document.activeElement);root.hidden=true;if(had)document.activeElement.blur();row.replaceChildren();},
   place(p,c){if(!root.hidden&&p&&c)at(p.x+26,p.y+30,c);},follow(p,c){at(p.x+22,p.y+24,c);},
   focus(){(fields.angle||fields.factor||fields.along||fields.x)?.focus();},

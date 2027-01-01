@@ -29,7 +29,7 @@ export function openObjectTool({host,hud,renderer,getEngine,status,readFile}){
  // A file can also be dropped on the form.
  root.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();});root.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();void add([...e.dataTransfer.files]);});
  const owner={
-  tool:'object',points:()=>1,next:()=>[],level:()=>Number(level.value)||0,
+  tool:'object',cursor:()=>({prompt:'Place of the object'}),points:()=>1,next:()=>[],level:()=>Number(level.value)||0,
   pick:p=>drawnPoint(renderer,p,Number(level.value)||0),
   update(state){preview=state.currentPreviewPoint;if(state.errors?.length)problem.textContent=state.errors.join(' ');say();draw();},
   async commit([p],isCurrent){

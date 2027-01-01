@@ -145,7 +145,6 @@
   background: var(--bg-2); border: 1px solid var(--steel); border-radius: 4px;
 }
 #hifi-stage-top-left .shared-engineering-edit-panel [hidden] { display:none!important; }
-#hifi-stage-top-left .hud-overlay[data-hud-mode="external-edit"] [data-drag] {cursor:default;}
 
 .associative-dimension-editor {display:grid;gap:8px;color:var(--text-primary);}
 .associative-dimension-editor :is(h3,p) {margin:0;}

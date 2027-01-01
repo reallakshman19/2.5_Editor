@@ -68,7 +68,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   const guidePlaneFields=()=>({guidePlane:shellApi.renderer?.constructionPlaneForView?.()||'XY',guidePlaneOffset:'0'});
   const pickForState=(ev,state,z)=>{if(!isPlanarMode(state))return pickPlane(ev,z);const ndc=cadPointerNdc(ev,shellApi.renderer,container),offset=String(state.guidePlaneOffset??'').trim();return ndc&&offset?shellApi.renderer?.pickConstructionPlane?.(ndc.x,ndc.y,state.guidePlane,Number(offset)):null;};
   const snappedForState=(raw,snap,state)=>isPlanarMode(state)?(pointOnConstructionPlane(snap?.point,state.guidePlane,Number(state.guidePlaneOffset))?snap.point:raw):(snap?.point||raw);
-  const snapOptions=(ev,state)=>({ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
+  const snapOptions=(ev,state)=>({straight:isPipeDraw(state)||state.mode==='planar-guide'&&(state.pathOwner?Boolean(state.pathOwner.straight):/LINE$/.test(state.guideType||'')),ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
   const pickHit = (ev) => {
     const ndc=cadPointerNdc(ev,shellApi.renderer,container);
     return ndc?shellApi.renderer?.pick?.(ndc.x,ndc.y,{pixelTolerance:snapController.tolerancePx,includeGlbReference:false}):null;
@@ -113,7 +113,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   const activateLine = () => {
     pipeSnaps.retire();
     autoCollapseBm1();
-    const nextDraft = buildInitialLineDraft(shellApi, store.getState().draft || {});
+    const nextDraft = {...buildInitialLineDraft(shellApi, store.getState().draft || {}), previewPoint: null};
     const awaitingAnchorClick = !nextDraft.anchorPoint;
     store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, awaitingAnchorClick, lockedAxis: null, errors: [], notice: null, pipeSpecWarnings:[], pipeConnection: null });
     emitHudTrace('LINE_MODE_OPEN', { axis: nextDraft.axis, routeId: nextDraft.routeId || null, awaitingAnchorClick });
@@ -144,7 +144,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     store.patch({ visible: true, mode: 'arc-draw', guideType:'ARC',...guidePlaneFields(),draft:null,draftPoints: [],currentPreviewPoint:null, errors: [] });
     emitHudTrace('ARC_MODE_OPEN');
   };
-  const activatePlanarGuide=(type,owner=null)=>{autoCollapseBm1();store.patch({visible:true,mode:'planar-guide',guideType:type,pathOwner:owner,...guidePlaneFields(),guideSides:'',draft:null,draftPoints:[],currentPreviewPoint:null,errors:[]});};
+  const activatePlanarGuide=(type,owner=null)=>{autoCollapseBm1();store.patch({visible:true,mode:'planar-guide',guideType:type,pathOwner:owner,...guidePlaneFields(),guideSides:type==='POLYGON'?'6':'',draft:null,draftPoints:[],currentPreviewPoint:null,errors:[]});};
   let catalogueEpoch=0;
   const activateInsert = (component,record=null) => {
     const ticket=++catalogueEpoch;
@@ -200,8 +200,10 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
       const advance = result => {
         const latest=store.getState().draft||state.draft||{};
         const nextDraft = buildInitialLineDraft(shellApi, { ...latest, routeId: result.routeId, anchorPoint: result.anchorPoint, lengthMm: latest.lengthMm, ...(result.clearCommand ? {commandText: ''} : {}) });
-        nextDraft.previewPoint = result.previewPoint;
-        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, errors: result.warnings||[],pipeSpecWarnings:result.catalogueWarnings??store.getState().pipeSpecWarnings??[] });
+        // Where the next point goes is the mouse's to say: no line of an invented length is shown.
+        nextDraft.previewPoint = null;
+        store.patch({ visible: true, mode: 'line-draw', draft: nextDraft, lastLengthMm: result.lastLengthMm, currentPreviewPoint: null, errors: result.warnings||[],pipeSpecWarnings:result.catalogueWarnings??store.getState().pipeSpecWarnings??[] });
+        pointAgain();
         emitHudTrace(traceName, { routeId: result.routeId, axis: nextDraft.axis, lengthMm: result.lastLengthMm }, true);
       };
       const start = pipeSnaps.startAt(input.draft.anchorPoint);
@@ -221,7 +223,7 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
             const lastLengthMm = line?.parsed.lengthMm || state.lastLengthMm;
             advance({routeId: route.id, anchorPoint, lastLengthMm, warnings:receipt.warnings,catalogueWarnings:line?.catalogueWarnings, clearCommand:true,
               previewPoint:computePreviewPoint(anchorPoint, line?.axis || state.draft.axis, lastLengthMm || state.draft.lengthMm, line?.sign || state.draft.sign)});
-            shellApi.setViewerStatus?.('Pipe connected · revision ' + receipt.revision, 'ok');
+            shellApi.setViewerStatus?.('Pipe connected · Ctrl+Z undoes it', 'ok');
           },
         });
         return;
@@ -360,17 +362,20 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   });
 
   const placement=createPlacementPreview({store,shellApi,isCadActive:()=>_isCadActive?.()});
-  let priorMode=store.getState().mode,priorPalette=null,priorOwner=null;
+  let priorMode=store.getState().mode,priorPalette=null,priorOwner=null,priorBase=null;
   const unsubscribeRender = store.subscribe((state) => {
     const leavingExternal=priorMode==='external-edit'&&state.mode!=='external-edit';
     if(state.mode!==priorMode){if(priorMode==='line-draw'||priorMode==='polyline-draw')pipeSnaps.retire();lineGeneration++;priorMode=state.mode;}
     const owner=pathOwner(state);if(owner!==priorOwner){priorOwner?.closed();priorOwner=owner;}owner?.update?.(state);
+    // Compared by its values: a draft is often copied with the same last point, and pointing again would copy it again, without an end.
+    const last=state.draft?.anchorPoint||state.draftPoints?.at(-1)||null,base=last&&state.mode+' '+[last.x,last.y,last.z].join();
+    if(base!==priorBase){priorBase=base;if(base||!state.pathOwner)queueMicrotask(pointAgain);}
     if(leavingExternal)shellApi?.closeExternalEdit?.();
     if(!_isCadActive?.()){
       const active=engineeringHudIntent(state);
       if(active!==priorPalette){priorPalette=active;shellApi?.setActiveToolUi?.(active);}
     }else priorPalette=null;
-    overlay.render(state);placement.update();hudTools.state?.(state);
+    overlay.render(state);placement.update();hudTools.state?.(state);hudTools.cursor?.();
   });
   overlay.render(store.getState());
   const offKeyboard = installHudKeyboard(overlay.root, {
@@ -455,6 +460,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     else if (pathOwner(state)) void finishPath();
   };
   let pointer=null; // the last movement; the preview is drawn a frame later
+  /** After a point, the line to the next one starts under the mouse at once, not when the mouse moves again. */
+  const pointAgain = () => { const state = store.getState(); if (pointer && container.isConnected !== false && (isPipeDraw(state) || isPlanarMode(state) || ['planar-guide', 'spline-draw'].includes(state.mode)) && !state.pathOwner?.pointer && (!state.pathOwner || state.draftPoints?.length)) onPointerMove(pointer.ev); };
   const onPointerMove = (ev) => {
     const state = store.getState();
     if (!state.visible || state.mode === 'cad-tool' || _isCadActive?.()) return;
@@ -486,8 +493,8 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
     if (state.mode === 'line-draw' && state.draft) {
       const anchorPoint = getActiveRouteAnchor(shellApi);
       const draft = { ...(state.draft || {}), routeId: routeEngine.getActiveRoute?.()?.id || state.draft.routeId || null, anchorPoint };
-      draft.previewPoint = computePreviewPoint(anchorPoint, draft.axis, draft.lengthMm, draft.sign);
-      store.patch({ draft });
+      draft.previewPoint = null;
+      store.patch({ draft, currentPreviewPoint: null });
     }
     if (state.mode === 'insert-component' && state.insertContext && !state.insertContext.segmentId) store.patch({ insertContext: { ...(state.insertContext || {}), point: getActiveRouteAnchor(shellApi) } });
     placement.update();

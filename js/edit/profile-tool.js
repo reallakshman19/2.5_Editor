@@ -42,7 +42,11 @@ export function openProfileTool({host,hud,renderer,getEngine,selected,status,sec
  };
  let points=[],preview=null;
  const owner={
-  tool:trays?'tray':'profile',points:()=>upright()?1:2,level:()=>Number(level.value)||0,next:done=>upright()?[]:[done.at(-1)],
+  tool:trays?'tray':'profile',straight:true,
+  cursor:list=>({prompt:upright()?'Foot of the upright':list.length?'End':'Start'}),
+  /** Without a section there is nothing to draw: the click leads to the choice. */
+  pick({ev}){if(ev.type!=='click'||sections.section.value)return undefined;status(trays?'Choose a size first':'Choose a section first','active');sections.section.focus();return false;},
+  points:()=>upright()?1:2,level:()=>Number(level.value)||0,next:done=>upright()?[]:[done.at(-1)],
   update(state){points=state.draftPoints||[];preview=state.currentPreviewPoint;problem.textContent=(state.errors||[]).join(' ');say(points,preview);if(points.length&&finite(preview))ghost.line([points.at(-1),preview]);else ghost.clear();},
   async commit(list,isCurrent){
    const engine=getEngine(),routes=engine.getRoutes(),mark=prefix.value.trim(),[start,end]=memberEnds(kind.value,list,upright()?readNumber(height):0);

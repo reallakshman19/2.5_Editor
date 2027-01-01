@@ -117,7 +117,7 @@ export function createPropertyGrid(host,{status=()=>{},view='model'}={}){
    place(v.rows,lines);order.push(v.root);
   }
   for(const [id,x] of views)if(!wanted.has(id)){x.root.remove();views.delete(id);}
-  place(body,order);if(!list.length)body.replaceChildren(el('p','prop-empty',find.value.trim()?'No property fits “'+find.value.trim()+'”':'Nothing to show'));
+  place(body,order);if(!list.length)body.replaceChildren(el('p','prop-empty',find.value.trim()?'No property fits “'+find.value.trim()+'”':shown.length>1?'These parts have no value in common. Choose one kind above to see its values.':'No values for this part'));
  }
  /** Moves only what stands elsewhere, because a field that is moved loses the focus. */
  function place(parent,wanted){if(sameSet([...parent.children],wanted))return;for(const n of [...parent.children])if(!wanted.includes(n))n.remove();wanted.forEach((n,i)=>{if(parent.children[i]!==n)parent.insertBefore(n,parent.children[i]||null);});}

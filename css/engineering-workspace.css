@@ -290,3 +290,6 @@ dialog.equipment-3d-dialog[open] {
   .indexed-project-metrics {grid-template-columns:1fr 1fr;}
   .indexed-project-metrics :is(dt,dd) {grid-row:auto;}
 }
+/* The tables of Check and of the buying list wrap instead of hiding their last columns. */
+.engineering-dialog--diagnostics .engineering-table-viewport table, .engineering-table-viewport table.engineering-buying-list { width: 100%; }
+.engineering-dialog--diagnostics .engineering-table-viewport td, .engineering-table-viewport .engineering-buying-list td { white-space: normal; }
