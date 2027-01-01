@@ -80,3 +80,12 @@ test('the isometric stars a weight that is not confirmed, and only that',async()
  const model={...job.model(),components:job.model().components.map(old)},all=buildMtoRows(await isoSceneOf({model:()=>model,engine:{getDerivedComponents:()=>job.engine.getDerivedComponents().map(old)}}),null,{});
  assert.equal(all.find(r=>/ELBOW/.test(r.desc)).wt,'5.0 *');assert.match(mtoWeightTotal(all).text,/\(\* NOT CONFIRMED\)$/);
 });
+test('the corrections are read beside the first family and never hold it up or stop it',async()=>{
+ const {createCatalogueLibrary}=await import('../data/catalogue/library.js'),{PCD_REVISION}=await import('../data/catalogue/source-pin.js');
+ const asked=[],files={'manifest.json':{revision:PCD_REVISION,families:[{family:'PIPE',file:'pipe.json',rowCount:0}],corrections:{file:'corrections.json'}},'pipe.json':{revision:PCD_REVISION,family:'PIPE',rows:[]}};
+ let refuse;const held=new Promise((_,no)=>{refuse=no;});
+ const library=createCatalogueLibrary({read:async name=>{asked.push(name);return name==='corrections.json'?held:files[name];}}),rows=library.loadFamily('PIPE');
+ await new Promise(done=>setTimeout(done,5));
+ assert.deepEqual(asked,['manifest.json','pipe.json','corrections.json'],'the family is asked for before the corrections have come');
+ refuse(Error('not there'));assert.deepEqual(await rows,[]);
+});

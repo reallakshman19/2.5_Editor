@@ -142,7 +142,7 @@ async function corners(){
  await page.evaluate(()=>{const e=window.__viewerShell.getRouteEngine();return e.executeAsync({type:'AUTO_BEND',payload:{routeId:'L-9',nodeId:'N1',resolved:{}}});});await until(count,v=>assert.equal(v,'3 pipes, 1 parts'),'the elbow without dimensions');await drawn([on(R),on(R+half*.8)],[sharp],'an elbow without dimensions');await undo();
  // Place elbow takes the long radius elbow of the catalogue, and the picture stays the same. Its centre to end is 305 mm.
  await click(on(R));await until(chosen,v=>assert.equal(v,first),'the corner again');await bar.getByRole('button',{name:'Place elbow',exact:true}).click();
- const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/fitting.json').then(r=>r.ok));
+ const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/manifest.json').then(r=>r.ok));
  if(stocked){
   await until(status,v=>assert.equal(v,'Placed a 90° elbow (LR, BW) for NPS 8 (DN 200), schedule 40'),'the message');assert.equal(await count(),'3 pipes, 1 parts');await drawn([on(R),on(R+half*.8)],[sharp],'an elbow from the catalogue');
   assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getState().model.components.map(c=>[c.type,c.geometry.ep1.x,c.geometry.ep2.y])),[['ELBOW',2195,305]]);await undo();
@@ -166,7 +166,7 @@ async function tees(){
  const run=(id,a,b)=>({id,spec:{pipeline:id,size:'NPS8',schedule:'40',odMm:OD,wallThicknessMm:8.18},nodes:[a,b].map(([x,y],i)=>({id:'N'+i,x,y,z:0})),segments:[{id:'S0',from:'N0',to:'N1',kind:'PIPE'}]});
  const e=await start(),{page}=e;await openProject(page,{name:'Tee.solidplan',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createProject({model:{routes:[run('H',[0,0],[5000,0]),run('B',[2500,0],[2500,2000])],components:[],guides:[]},selection:{ids:[]}},'Tee')))},2);
  const {click,look,chosen,lets,drawn}=canvas(page),status=()=>page.locator('#hifi-status-text').innerText(),count=()=>page.evaluate(()=>{const {routes,components}=window.__viewerShell.getRouteEngine().getState().model;return routes.map(r=>r.segments.length).join('+')+' pipes, '+components.length+' parts';}),undo=async()=>{await page.keyboard.press('Control+z');await until(count,v=>assert.equal(v,'1+1 pipes, 0 parts'),'undo');};
- await look('hifi-btn-mode-3d','plan');const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/fitting.json').then(r=>r.ok)),want=stocked?'Placed an equal tee (BW) for NPS 8 (DN 200), schedule 40':/^No tee yet: the catalogue is not available/,after=stocked?'2+1 pipes, 1 parts':'1+1 pipes, 0 parts';
+ await look('hifi-btn-mode-3d','plan');const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/manifest.json').then(r=>r.ok)),want=stocked?'Placed an equal tee (BW) for NPS 8 (DN 200), schedule 40':/^No tee yet: the catalogue is not available/,after=stocked?'2+1 pipes, 1 parts':'1+1 pipes, 0 parts';
  // The branch, the run, or nothing at all may be selected.
  for(const p of [[2500,1500,0],[500,0,0],null]){
   if(p){await click(p);await until(chosen,v=>assert.match(v,/^PIPE /),'a click on a pipe');}else if(await chosen())await lets();
