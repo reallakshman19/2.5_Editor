@@ -9,6 +9,15 @@ import { CadSnapService, CadSnapMode } from '../../core/geometry/cad-snaps.js';
 import { applyDraftingConstraints, constrainPointOrtho } from '../../core/geometry/cad-constraints.js';
 import {modelSnapTolerance,resolveEngineeringSnap} from './engineering-hud-snap.js';
 
+/** A point that is nearly in line with the last one, and no further off than the snap reaches, is put in line with it. Null when it is not. */
+export function nearAxis(from, to, reach) {
+  const keys = ['x', 'y', 'z'], off = Object.fromEntries(keys.map(k => [k, (to[k] || 0) - (from[k] || 0)]));
+  const main = keys.reduce((a, b) => Math.abs(off[b]) > Math.abs(off[a]) ? b : a), rest = keys.filter(k => k !== main);
+  const side = Math.hypot(...rest.map(k => off[k]));
+  if (!(side > 0) || side > reach || side > Math.abs(off[main]) * 0.05) return null;
+  return { ...to, ...Object.fromEntries(rest.map(k => [k, from[k] || 0])) };
+}
+
 export class CadSnapController {
   constructor({ shellApi = null, renderer = null, tolerancePx = 14 } = {}) {
     this.shellApi = shellApi;
@@ -347,7 +356,8 @@ export class CadSnapController {
     }
 
     if (!this.gridEnabled) {
-      this.lastCandidate = { point: rawHit, mode: 'OFF', isObjectSnap: false };
+      const straight = options.straight && basePoint && nearAxis(basePoint, rawHit, options.tolerance ?? this.calculateWorldTolerance(this.renderer?._camera, options.ndc?.rect?.height || this.renderer?._container?.clientHeight || 800, rawHit));
+      this.lastCandidate = { point: straight || rawHit, mode: straight ? 'AXIS' : 'OFF', isObjectSnap: false };
       return this.lastCandidate;
     }
 

@@ -61,6 +61,7 @@ export function openShapeTool({kind,host,hud,renderer,getEngine,selected,status}
  const outline=()=>kind!=='WALL'&&was.by==='POINTS';
  const owner={
   tool:{WALL:'wall',SLAB:'slab',EXTRUSION:'extrude',OPENING:'opening'}[kind],
+  cursor:list=>kind==='OPENING'?null:kind==='WALL'?{prompt:list.length?'End of the wall':'Start of the wall'}:outline()?{prompt:list.length?'Next corner':'First corner'}:{prompt:list.length?'Opposite corner':'First corner',kind:list.length?'size':'point'},
   points:list=>kind==='OPENING'?1:outline()?list?.length>3&&same(list[0],list.at(-1))?list.length:Infinity:2,level:()=>was.level||0,
   next:done=>{if(kind!=='WALL')return [];start??=done[0];const end=done.at(-1);if(same(end,start)){start=null;return [];}return [end];},
   finish:kind==='OPENING'||kind==='WALL'?undefined:list=>{if(!outline())return null;const r=list.filter((p,i)=>!i||!same(p,list[i-1]));if(r.length>1&&same(r[0],r.at(-1)))r.pop();return r.length>2?r:null;},

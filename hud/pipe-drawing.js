@@ -15,7 +15,7 @@ export function createPipeDrawing({
       linkExisting: !anchor ? (outlet, terminal) => void pipeSnaps.preview({current,
         build: () => ({routeId:terminal.ref.routeId, commands:[]}),
         ends:[{at:'end', ref:outlet.ref, source:terminal.ref}],
-        applied: receipt => shellApi.setViewerStatus?.('Pipe connected · revision ' + receipt.revision, 'ok'),
+        applied: receipt => shellApi.setViewerStatus?.('Pipe connected · Ctrl+Z undoes it', 'ok'),
       }) : null,
     };
   };
@@ -30,13 +30,16 @@ export function createPipeDrawing({
     return Boolean(p) && Math.hypot(p.x-port.point.x, p.y-port.point.y, p.z-port.point.z) > 1e-6;
   };
 
+  /** Two decimals, unless the point is an exact one. What is in line with the last point stays exactly in line. */
+  const tidy = (point, anchor, exact) => !point || exact ? point : Object.fromEntries(['x', 'y', 'z'].map(k => [k, anchor && Math.abs(point[k] - anchor[k]) < 1e-9 ? anchor[k] : Math.round(point[k] * 100) / 100]));
+
   function drawPipePoint(event, state, raw, anchor, port, precise) {
     // The second click of a double click is no new point.
     if (event.detail > 1 && anchor && !port) return;
     if (offAxis(state, anchor, port)) port = null;
     if (state.lockedAxis && anchor) precise = null;
     const snap = port ? {mode: 'END', point: port.point} : precise ? {mode: 'AXIS', point: precise} : snapController.resolveSnap(raw, anchor, snapOptions(event, state));
-    const point = onAxis(state, anchor, snap?.point || raw);
+    const point = tidy(onAxis(state, anchor, snap?.point || raw), anchor, Boolean(port || precise || snap?.isObjectSnap));
     if (!point) return;
     if (state.lockedAxis && anchor && Math.hypot(point.x-anchor.x, point.y-anchor.y, point.z-anchor.z) <= 1) {
       store.patch({errors:['Locked to ' + state.lockedAxis + ', which this view shows end-on or without a length here. Type the length.']});
@@ -46,7 +49,7 @@ export function createPipeDrawing({
     else shellApi.renderer?.clearSnapGlyph?.();
     if (state.mode === 'polyline-draw') {
       const starting = !state.draftPoints?.length;
-      const draft = addPolylineAbsolutePoint(state.draft || {}, point, {exact: Boolean(port || precise)});
+      const draft = addPolylineAbsolutePoint(state.draft || {}, point, {exact: true});
       patchDraft(draft);
       if (!draft.errors?.length) store.patch({lockedAxis:null});
       trace('POLYLINE_POINT_ADDED', {points:draft.points?.length || 0, segments:draft.segments?.length || 0}, !(draft.errors || []).length);
@@ -68,8 +71,7 @@ export function createPipeDrawing({
     const linkOnly = active && distance <= limit + 1e-6 ? 'end' :
       first && Math.hypot(first.x-point.x,first.y-point.y,first.z-point.z) <= limit + 1e-6 ? 'start' : null;
     if (distance > 1 || linkOnly) {
-      const coordinate = value => port || precise ? value : Math.round(value * 100) / 100;
-      const commandText = [point.x, point.y, point.z].map(coordinate).join(',');
+      const commandText = [point.x, point.y, point.z].join(',');
       store.patch({draft:{...state.draft, commandText, anchorPoint:anchor}});
       void commitLine('LINE_COMMIT', false, port, linkOnly);
     }
@@ -93,7 +95,7 @@ export function createPipeDrawing({
       if (ends.length) return await pipeSnaps.preview({ends,current,
         build: valid => planQualifiedPolyline(payload,values,shellApi,valid),
         canceled: () => {if (restore && current()) patchDraft(restore);},
-        applied: receipt => {finish();shellApi.setViewerStatus?.('Pipe run connected · revision ' + receipt.revision, 'ok');},
+        applied: receipt => {finish();shellApi.setViewerStatus?.('Pipe run connected · Ctrl+Z undoes it', 'ok');},
       });
       if(engine?.executePrepared){if(!await commitPreparedPolyline(engine,payload,current,values,shellApi))return;}
       else engine.createPolyline(payload.points,{routeId:payload.routeId||undefined,pipelineRef:payload.pipelineRef||undefined},{source:'hud-polyline'});
@@ -107,7 +109,7 @@ export function createPipeDrawing({
       const dx = hit.x - anchor.x, dy = hit.y - anchor.y, dz = hit.z - anchor.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist > 1) {
-        const previewPt = exact ? hit : { x: Math.round(hit.x * 100) / 100, y: Math.round(hit.y * 100) / 100, z: Math.round(hit.z * 100) / 100 };
+        const previewPt = tidy(hit, anchor, exact);
         const draft = {
           ...(state.draft || {}),
           previewPoint: previewPt,
@@ -120,11 +122,14 @@ export function createPipeDrawing({
         return;
       }
     }
+    // On the last point itself there is no line yet; before the first point the mouse gives the values at the cursor.
+    if (hit) store.patch({ ...(anchor ? {draft:{...state.draft, previewPoint:null}} : {}), currentPreviewPoint: anchor ? null : tidy(hit, null, exact) });
+    state = store.getState();
     const rect = container.getBoundingClientRect(), axis = String(state.draft?.axis || 'X').toUpperCase();
     let sign = state.draft?.sign < 0 ? -1 : 1;
     if (axis === 'X') sign = ev.clientX >= rect.left + rect.width / 2 ? 1 : -1;
     if (axis === 'Y' || axis === 'Z') sign = ev.clientY <= rect.top + rect.height / 2 ? 1 : -1;
-    if (sign !== state.draft?.sign) { const draft = updateLineDraftField(state.draft || {}, 'sign', sign); store.patch({ draft, errors: draft.errors || [] }); }
+    if (sign !== state.draft?.sign) { const draft = updateLineDraftField(state.draft || {}, 'sign', sign); store.patch({ draft: {...draft, previewPoint:null}, errors: draft.errors || [] }); }
   }
 
   let pipeClick=Promise.resolve();
@@ -158,7 +163,8 @@ export function createPipeDrawing({
       else shellApi.renderer?.clearSnapGlyph?.();
       snapController.updateSnapbarUI(snap);
       if (state.mode === 'polyline-draw') {
-        if (hit) patchDraft(setPolylinePreviewPoint(state.draft || {}, hit));
+        if (hit && !anchor) store.patch({currentPreviewPoint:tidy(hit, null, Boolean(port || precise))});
+        else if (hit) patchDraft(setPolylinePreviewPoint(state.draft || {}, hit));
       } else moveLinePreview(event, state, hit, Boolean(port || precise));
     });
   }

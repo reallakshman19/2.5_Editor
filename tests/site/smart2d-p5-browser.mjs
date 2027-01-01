@@ -167,7 +167,7 @@ async function runTee(knownGood){
  await statusText(/[1-9]\d* changed pages · Tee ready at revision 0/).waitFor();
  assert.equal(await metric('Pipe spans').textContent(),count.toLocaleString('en-US'));
  phase='tee commit';await tool.getByRole('button',{name:'Apply tee and branch'}).click();await waitRevision(1);
- await statusText(/Tee and branch applied · revision 1/).waitFor();
+ await statusText(/Tee and branch applied/).waitFor();
  assert.equal(await metric('Pipe spans').textContent(),(count+2).toLocaleString('en-US'));
  receipt.editPeak=await metric('Peak page work').textContent();assert.ok(parseFloat(receipt.editPeak)<=workingMiB);
 

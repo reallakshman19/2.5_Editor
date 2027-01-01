@@ -1,3 +1,4 @@
+import {onKey,inField} from '../commands/keys.js';
 // Ownership only. Existing controllers retain their own state and disposal.
 export function createWorkspaceOverlayRegistry(){
  const entries=new Map();
@@ -19,9 +20,13 @@ export function createWorkspaceOverlayRegistry(){
   for(const r of [...entries.values()].reverse())if(r.owner===owner&&r.isOpen()&&r.contains?.(target))return retire(r,'escape');
   return false;
  }
- return {register,closeOwner,closeFocused,size:()=>entries.size};
+ /** The window that was opened last, also when the focus is on the drawing beside it. */
+ function closeLast(owner){for(const r of [...entries.values()].reverse())if(r.owner===owner&&r.key?.tagName==='DIALOG'&&r.isOpen())return retire(r,'escape');return false;}
+ return {register,closeOwner,closeFocused,closeLast,size:()=>entries.size};
 }
 export const workspaceOverlays=createWorkspaceOverlayRegistry();
+// Esc closes the window on top. Tools, menus and fields had the key before.
+onKey(e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!inField(e.target)&&!document.querySelector('dialog:modal,:popover-open')&&workspaceOverlays.closeLast(activeWorkspace()))e.preventDefault();},{late:true});
 export function activeWorkspace(){return document.getElementById('hifi-panel-three-edit')?.classList.contains('active')?'threeEdit':document.getElementById('hifi-panel-viewer')?.classList.contains('active')?'viewer':'debug';}
 export function ownWorkspaceDialog(dialog,close=()=>dialog.close(),owner=activeWorkspace()){
  const release=workspaceOverlays.register(owner,dialog,{close,isOpen:()=>dialog.isConnected&&dialog.open,contains:target=>dialog.contains(target)});

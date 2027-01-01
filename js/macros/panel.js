@@ -10,11 +10,11 @@ import {cadPointerNdc} from '../renderer/cad-entity-pick.js';
 import {onKey} from '../commands/keys.js';
 import {tidyKey} from '../ui/macro-host.js';
 const CSS=`
-.macro-bar{position:absolute;z-index:64;left:50%;top:52px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 8px 6px 12px;border:1px solid var(--steel-light);border-radius:9px;background:var(--bg-1);color:var(--text-primary);box-shadow:var(--shadow);font-size:13px}
+.macro-bar{position:absolute;z-index:64;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 8px 6px 12px;border:1px solid var(--steel-light);border-radius:9px;background:var(--bg-1);color:var(--text-primary);box-shadow:var(--shadow);font-size:13px}
 .macro-bar i{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none}.macro-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .macro-bar input{width:120px}.macro-bar :is(button,input),.macro-form :is(button,input,select){height:30px;box-sizing:border-box;padding:2px 10px;border:1px solid var(--steel);border-radius:6px;background:var(--bg-0);color:var(--text-primary);font:inherit}
 .macro-bar button,.macro-form button{cursor:pointer;white-space:nowrap}.macro-form button.is-main,.macro-bar button.is-main{border-color:var(--amber);font-weight:600}
-.macro-form{width:min(600px,calc(100vw - 32px));max-height:min(86vh,760px);box-sizing:border-box;padding:16px 18px;border:1px solid var(--steel-light);border-radius:12px;background:var(--bg-1);color:var(--text-primary);box-shadow:var(--shadow);font-size:13px;overflow:auto}.macro-form::backdrop{background:rgba(0,0,0,.45)}
+.macro-form{margin:auto;width:min(600px,calc(100vw - 32px));max-height:min(86vh,760px);box-sizing:border-box;padding:16px 18px;border:1px solid var(--steel-light);border-radius:12px;background:var(--bg-1);color:var(--text-primary);box-shadow:var(--shadow);font-size:13px;overflow:auto}.macro-form::backdrop{background:rgba(0,0,0,.45)}
 .macro-form h2{margin:0 0 12px;font-size:15px}.macro-form p{margin:0 0 10px;color:var(--text-secondary);line-height:1.45}.macro-form .is-problem{color:var(--red-err)}
 .macro-form label.macro-line{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:8px}.macro-form label.macro-tick{display:flex;align-items:center;gap:8px;margin-bottom:8px}.macro-form input[type=checkbox]{width:16px;height:16px;padding:0;flex:none}
 .macro-form textarea{width:100%;box-sizing:border-box;min-height:120px;padding:8px;border:1px solid var(--steel);border-radius:6px;background:var(--bg-0);color:var(--text-primary);font:12px/1.5 ui-monospace,monospace;resize:vertical}
@@ -83,7 +83,7 @@ export function createMacroTools({shell,terminal,mode,host,changed=()=>{},reserv
     off.push(onKey(e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(null);}}));
    }else{
     const hud=shell.getHudApi();let got=null;off.push(()=>{if(hud.getState().pathOwner===owner)hud.cancel();});
-    const owner={tool:'macro-point',points:()=>1,level:()=>0,next:()=>[],update(){},async commit(list){got=list[0];setTimeout(()=>finish({x:got.x,y:got.y,z:got.z||0}),0);return true;},closed(){if(!got)finish(null);}};hud.showPathMode(owner);
+    const owner={tool:'macro-point',cursor:()=>({prompt:'Point for the macro'}),points:()=>1,level:()=>0,next:()=>[],update(){},async commit(list){got=list[0];setTimeout(()=>finish({x:got.x,y:got.y,z:got.z||0}),0);return true;},closed(){if(!got)finish(null);}};hud.showPathMode(owner);
    }
    openBar(el('span','Click “'+name+'” in the view'),typed,button('Cancel',cancel));
   });

@@ -1,13 +1,11 @@
 import {isRoomPart} from '../../core/engineering/shape-solid.js';
-import {openEngineeringAnnotation} from './engineering-annotation-editor.js';
 import {openAssociativeDimension} from './associative-dimension-editor.js';
 import {ASSOCIATIVE_DIMENSION} from '../../core/engineering/associative-dimension.js';
 import {openGuideCreateEditor} from './engineering-guide-create-editor.js';
-import {openGuideMoveEditor} from './engineering-guide-move-editor.js';
 import {captureGeometrySource} from '../../editor/catalogue-source-custody.js';
 import {createIndependentEngineeringEditor} from './three-edit-engineering-editor.js';
 import {openThreeEditScopeEditor} from './three-edit-scope-editor.js';
-import {appendEngineeringAttachmentEditor} from './engineering-attachment-lazy.js';
+import {appendEngineeringAttachmentEditor,openEngineeringAnnotation,openGuideMoveEditor} from './engineering-attachment-lazy.js';
 import {openThreeEditCatalogueInsertion} from './three-edit-catalogue-insert.js';
 import {openTopoFix} from './three-edit-topofix.js';
 import {openThreeEditReplacement} from './three-edit-replacement-preview.js';
@@ -33,7 +31,7 @@ export function createSharedEngineeringEditController({stage,renderer,getEngine,
   if(operation==='move')operation=component.type==='SUPPORT'?'attachment':'connected';
   if(['endpoint','connected','branch','rotate','reroute'].includes(operation)){dispose=endpoint.open(component,operation,initialIntent);return;}
   box=document.createElement('div');box.className='designer-context-menu shared-engineering-edit-panel';box.dataset.geometryControls='true';box.setAttribute('aria-label','Shared geometry edit');if(!dock)Object.assign(box.style,{top:'12px',left:'12px',maxHeight:'calc(100% - 24px)',overflow:'auto'});formHost.append(box);
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Close geometry edit';cancel.onclick=close;box.append(cancel);
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Close';cancel.setAttribute('aria-label','Close geometry edit');cancel.onclick=close;box.append(cancel);
   const host=document.createElement('div');box.append(host);
   const onPreview=(before,prepared,routeId)=>endpoint.previewNetwork(before,prepared,routeId),onClear=()=>endpoint.clearNetworkPreview();
   try{

@@ -103,7 +103,7 @@ export function actionsBarHtml(actions = [], ac = '#3b82f6') {
   const html = actions.map((a) => {
     let bg, bdr, clr;
     if (a.primary) { bg = ac; bdr = ac; clr = '#0d1117'; }
-    else if (a.danger) { bg = 'rgba(239,68,68,0.15)'; bdr = 'rgba(239,68,68,0.5)'; clr = '#ef4444'; }
+    else if (a.danger) { bg = 'rgba(239,68,68,0.15)'; bdr = 'rgba(239,68,68,0.5)'; clr = 'var(--text-primary)'; }
     else { bg = 'var(--bg-3)'; bdr = 'var(--steel)'; clr = 'var(--text-secondary)'; }
     return `<button type="button" class="hud-action-btn${a.primary ? ' is-primary' : ''}" data-action="${escHtml(a.action)}" style="background:${bg};border-color:${bdr};color:${clr}">${escHtml(a.label)}</button>`;
   }).join('');
@@ -113,7 +113,7 @@ export function actionsBarHtml(actions = [], ac = '#3b82f6') {
 export function headerBarHtml(icon, title, ac, badge = '') {
   return `<div class="hud-header" data-drag style="border-bottom:1px solid ${ac}30;background:${ac}14;" data-hud-slot="header">
     <span class="hud-header-icon" style="color:${ac}">${hudIconSvg(icon)}</span>
-    <span class="hud-header-title" style="color:${ac}">${escHtml(title)}</span>
+    <span class="hud-header-title">${escHtml(title)}</span>
     <span class="hud-badge"${badge ? '' : ' hidden'}>${escHtml(badge)}</span>
     <span class="hud-drag-handle" title="Drag HUD">::</span>
     <button type="button" data-action="hide" class="hud-hide" title="Close">×</button>

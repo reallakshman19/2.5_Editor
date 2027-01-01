@@ -2767,6 +2767,29 @@ body {
   font-size: 10px;
   font-family: var(--font-code);
 }
+.hud-say { margin: 0; padding: 7px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text-primary); border-bottom: 1px solid var(--steel); }
+/* The box of a tool in Smart 2D Model: letters that can be read. */
+#hifi-shell[data-mode="model"] .hud-header-icon { font-size: 14px; }
+#hifi-shell[data-mode="model"] .hud-header-title { font-family: var(--font-ui); font-size: 12.5px; letter-spacing: 0; }
+#hifi-shell[data-mode="model"] .hud-drag-handle { font-family: var(--font-ui); font-size: 12px; color: var(--text-secondary); }
+#hifi-shell[data-mode="model"] .hud-hide { width: 24px; height: 24px; min-width: 24px; color: var(--text-secondary); font-size: 14px; }
+#hifi-shell[data-mode="model"] .hud-field-label { font-family: var(--font-ui); font-size: 11px; color: var(--text-secondary); letter-spacing: 0; }
+#hifi-shell[data-mode="model"] .hud-field-input { font-family: var(--font-ui); font-size: 12px; }
+#hifi-shell[data-mode="model"] .hud-field-badge { font-family: var(--font-ui); font-size: 12px; }
+#hifi-shell[data-mode="model"] .hud-seg-btn { height: 28px; font-family: var(--font-ui); font-size: 12px; }
+#hifi-shell[data-mode="model"] .hud-info-strip { row-gap: 3px; padding: 6px 8px; }
+#hifi-shell[data-mode="model"] .hud-info-key { font-family: var(--font-ui); font-size: 11px; color: var(--text-secondary); }
+#hifi-shell[data-mode="model"] .hud-info-val { font-family: var(--font-ui); font-size: 11.5px; overflow-wrap: anywhere; white-space: normal; }
+#hifi-shell[data-mode="model"] .hud-warn-row { font-family: var(--font-ui); font-size: 11.5px; }
+#hifi-shell[data-mode="model"] .hud-action-btn { height: 30px; font-family: var(--font-ui); font-size: 12px; }
+#hifi-shell[data-mode="model"] .hud-badge { font-family: var(--font-ui); font-size: 11.5px; }
+#hifi-shell[data-mode="model"] .hud-chip-btn { height: 26px; font-family: var(--font-ui); font-size: 12px; }
+#hifi-shell[data-mode="model"] .hud-segment-table { font-family: var(--font-ui); font-size: 11.5px; }
+#hifi-shell[data-mode="model"] .hud-segment-head { color: var(--text-secondary); font-size: 11px; }
+#hifi-shell[data-mode="model"] .hud-segment-empty { font-family: var(--font-ui); font-size: 11.5px; color: var(--text-secondary); }
+#hifi-shell[data-mode="model"] .hud-macro-code { font-family: var(--font-ui); font-size: 11.5px; }
+#hifi-shell[data-mode="model"] .hud-mini-btn { height: 24px; font-family: var(--font-ui); font-size: 11.5px; }
+#hifi-shell[data-mode="model"] .hud-errors { font-size: 12px; font-family: var(--font-ui); }
 
 [data-theme="light"] .hud-macro-preview { background: var(--bg-2); }
 [data-theme="light"] .hud-macro-code { color: #0369a1; }

@@ -179,7 +179,7 @@ export function attachDiagnosticsPanel(button, engine, scheduler, getSolidSnapsh
         rows.append(row);
       }
       more.hidden = offset + page.rows.length >= page.listed;
-      (clearance ? v.clearanceOmitted : v.topologyOmitted).textContent = page.omitted ? page.omitted + ' more are not listed. Correct these first, then check again' : '';
+      (clearance ? v.clearanceOmitted : v.topologyOmitted).textContent = page.omitted ? page.omitted + ' more are not in this table, for example values that are not given. Correct these first, then check again' : '';
     } catch (error) {
       if (current(session) && v === view && basisCurrent(session) && session.phase !== 'cancelled') v.status.textContent = error.message;
     }

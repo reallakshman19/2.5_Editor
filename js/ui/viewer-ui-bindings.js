@@ -99,9 +99,8 @@ function updatePanelChrome(state) {
 
 function updateCanvasOverlays(state) {
   const label = visualProfileLabel(state.visualProfile);
-  const toolLabel = state.activeTool
-    ? String(state.activeTool).replace(/-/g, ' ')
-    : 'Select';
+  // The name on the button of the tool, so that the label and the button say the same.
+  const toolLabel = [...queryAll('[data-hifi-tool].active')].map(b=>b.dataset?.name).find(Boolean) || String(state.activeTool||'').replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
 
   const activeToolPill = byId(VIEWER_UI_IDS.activeToolPill);
   const viewBadge = byId(VIEWER_UI_IDS.viewBadge);
