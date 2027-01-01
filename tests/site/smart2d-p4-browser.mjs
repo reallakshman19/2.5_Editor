@@ -165,10 +165,15 @@ async function datum(page,index,label){
  await ref.selectOption(await item.getAttribute('value'));
  await editor(page).getByRole('button',{name:'Set reference '+index,exact:true}).click();
 }
+/** The tool places dimensions by clicks; exact faces and levels are in its form. */
+async function openDimensionForm(page){
+ await click(page,'hifi-tool-dim-linear');
+ const more=page.getByRole('button',{name:'Pick faces and levels'});await more.or(editor(page)).first().waitFor();if(await more.count())await more.click();
+}
 async function dimensions(page,nozzle,saddle,mate){
  await click(page,'hifi-btn-piping');
  await select(page,nozzle.id);
- await click(page,'hifi-tool-dim-linear');
+ await openDimensionForm(page);
  let tool=editor(page);await tool.waitFor();
  await tool.getByRole('button',{name:'Use selected part for A',exact:true}).click();
  await datum(page,'A','Nozzle weld face');
@@ -179,7 +184,7 @@ async function dimensions(page,nozzle,saddle,mate){
  await tool.getByText(/1600 mm.*ready to apply/).waitFor();
  await tool.getByRole('button',{name:'Apply associative dimension',exact:true}).click();
  await tool.waitFor({state:'detached'});
- await select(page,saddle.id);await click(page,'hifi-tool-dim-linear');
+ await select(page,saddle.id);await openDimensionForm(page);
  tool=editor(page);await tool.getByRole('combobox',{name:'Dimension measurement'}).selectOption('ELEVATION');
  await tool.getByRole('button',{name:'Use project origin for A',exact:true}).click();
  await tool.getByRole('button',{name:'Use selected part for B',exact:true}).click();
@@ -249,7 +254,7 @@ async function exportDxf(page,folder){
 }
 
 async function fittingDimension(page,fitting,expected){
- await select(page,fitting);await click(page,'hifi-tool-dim-linear');
+ await select(page,fitting);await openDimensionForm(page);
  const tool=editor(page);
  for(const [letter,role] of [['A','runIn'],['B','runOut']]){
   await tool.getByRole('button',{name:'Use selected part for '+letter,exact:true}).click();

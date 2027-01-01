@@ -1,5 +1,6 @@
 // What the Smart 2D Model commands of macro-smart-2d.js do. Every one goes through the same planning and the same engine
 // command as its tool on the screen. Catalogue values come from the catalogue; what is missing is an error, never a guess.
+import {dimensionAxis} from '../core/engineering/note-geometry.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {uid} from '../editor/route-engine-utils.js';
 import {parseDraftCommandOrThrow} from '../editor/draft-command-parser.js';
@@ -232,7 +233,7 @@ function guide(s,{values},type,count,options){const p=points(values,s.ctx);if(p.
 function note(s,{opts,values},kind,count){
  const texts=['MTEXT','LEADER'].includes(kind),split=texts?values.findIndex(v=>!isPoint(v)):-1,p=points(split<0?values:values.slice(0,split),s.ctx),text=split<0?opts.TEXT:values.slice(split).join(' ');
  if(!p.length||count&&p.length!==count)throw Error(kind+' needs '+(count||1)+' points');if(texts&&!text)throw Error(kind+' needs its text, for example "Slope 1:100"');
- return createGuide(s,kind,p,{...(kind==='HATCH'?{}:{height:num(opts.HEIGHT??opts.H,'HEIGHT, the height of the text in mm,',{positive:true})}),...(texts?{text}:{})});
+ return createGuide(s,kind,p,{...(kind==='HATCH'?{}:{height:num(opts.HEIGHT??opts.H,'HEIGHT, the height of the text in mm,',{positive:true})}),...(texts?{text}:{}),...(kind==='DIM_LINEAR'&&(opts.AXIS?.toUpperCase()||dimensionAxis(...p))==='Y'?{axis:'Y'}:{})});
 }
 /** With the catalogue at hand, the elbow or tee of the screen. A node or lengths in the line mean the older command, which takes them as given. */
 async function auto(s,{opts,values},before,run,kind){

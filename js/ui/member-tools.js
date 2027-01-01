@@ -34,6 +34,7 @@ export function createMemberTools(shell){
  }));
  hudTools.place=kind=>start(m=>m.openPlaceTool({kind,...common(),resolver,elbow,open:hudTools.place,openTee}))();
  hudTools.connectBranch=start(m=>m.openBranchConnectionTool({...common(),query:shell.queryRoutePorts,openTee}));
+ hudTools.note=(kind,openForm)=>start(m=>m.openNoteTool({kind,...common(),openForm}))();
  hudTools.measure=kind=>start(m=>m.openMeasureTool({kind,...common()}))();
  let strip=null,shown='';
  hudTools.state=state=>{const mode=state.visible&&['line-draw','polyline-draw'].includes(state.mode)?state.mode:'';

@@ -10,6 +10,8 @@ export async function verifyWorkspaceCommandLifecycle(page){
  const read=()=>page.evaluate(()=>window.__viewerShell.getRouteEngine().getState().model);
  const hud=page.locator('.hud-overlay'),form=page.getByLabel('Engineering annotation',{exact:true});
  const editor=page.getByLabel('Shared geometry edit',{exact:true}),cancel=hud.locator('[data-action="cancel"]');
+ // Notes are placed by clicks; the form with coordinates is one press further.
+ const openForm=async id=>{await click(id);const more=page.locator('.edit-profile').getByRole('button',{name:/^(Type the coordinates|Pick faces and levels)$/});await more.or(editor).first().waitFor();if(await more.count())await more.click();await editor.waitFor();};
  for(const [width,height] of [[1440,900],[1100,800]]){
   await page.setViewportSize({width,height});await click('hifi-btn-piping');
   for(const mode of ['piping','toggle-stick']){
@@ -21,7 +23,7 @@ export async function verifyWorkspaceCommandLifecycle(page){
    const head=hud.locator('[data-drag]');await head.waitFor();const hb=await head.boundingBox();
    await page.mouse.move(hb.x+20,hb.y+10);await page.mouse.down();await page.mouse.move(hb.x+85,hb.y+85,{steps:5});await page.mouse.up();
    for(const [id,key] of [['hifi-tool-dim-linear','DIM_LINEAR'],['hifi-tool-dim-aligned','DIM_ALIGNED'],['hifi-tool-dim-radius','DIM_RADIUS'],['hifi-tool-mtext','MTEXT'],['hifi-tool-leader','LEADER'],['hifi-tool-hatch','HATCH']]){
-    await click(id);await form.waitFor();assert.deepEqual(await active(),[id]);assert.equal(await icon(),key);const source=await read();
+    await openForm(id);await form.waitFor();assert.deepEqual(await active(),[id]);assert.equal(await icon(),key);const source=await read();
     assert.equal(await hud.evaluate(e=>e.parentElement.id),'hifi-stage-top-left');
     assert.equal(await editor.evaluate(e=>e.parentElement.id),'hifi-stage-top-left');
     assert.equal(overlap(await hud.boundingBox(),await editor.boundingBox()),0);
@@ -30,8 +32,8 @@ export async function verifyWorkspaceCommandLifecycle(page){
     await reachable(points);await points.focus();await page.keyboard.press('Escape');await form.waitFor({state:'detached'});await idle();assert.deepEqual(await read(),source);
     rows.push({width,height,mode,id,icon:key,cancelled:true,sourceUnchanged:true,nonOverlap:true});
    }
-   let source=await read();await click('hifi-tool-mtext');await page.getByRole('button',{name:'Close geometry edit',exact:true}).click();await idle();assert.equal(await editor.count(),0);assert.deepEqual(await read(),source);
-   await click('hifi-tool-dim-linear');await reachable(cancel);await cancel.click();await idle();assert.equal(await editor.count(),0);assert.deepEqual(await read(),source);
+   let source=await read();await openForm('hifi-tool-mtext');await page.getByRole('button',{name:'Close geometry edit',exact:true}).click();await idle();assert.equal(await editor.count(),0);assert.deepEqual(await read(),source);
+   await openForm('hifi-tool-dim-linear');await reachable(cancel);await cancel.click();await idle();assert.equal(await editor.count(),0);assert.deepEqual(await read(),source);
    rows.push({width,height,mode,closeButton:true,hudCancel:true,sourceUnchanged:true});
   }
  }

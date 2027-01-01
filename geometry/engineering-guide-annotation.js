@@ -23,13 +23,13 @@ export function createGuideAnnotation(kind,points,options={}){
   value=len(sub(b,a));segments=[[a,b]];labelPoint=mid(a,b);text='R'+String(Number(value.toFixed(6)))+' mm';
  }else{
   if(definition.length!==3||definition.some(p=>p.z!==a.z)||!(len(sub(b,a))>0))throw Error('Dimension needs two distinct XY points and a dimension-line location');
-  const d=sub(b,a),u=kind==='DIM_LINEAR'?({x:1,y:0,z:0}):mul(d,1/len(d)),n={x:-u.y,y:u.x,z:0},off=dot(sub(c,a),n),p=add(a,mul(n,off)),q=add(b,mul(n,off-dot(d,n)));
-  value=kind==='DIM_LINEAR'?Math.abs(d.x):len(d);if(!(value>0))throw Error('Dimension has zero measured length');segments=[[a,p],[b,q],[p,q]].filter(([x,y])=>len(sub(x,y))>1e-6);labelPoint=mid(p,q);text=String(Number(value.toFixed(6)))+' mm';
+  const d=sub(b,a),axis=kind==='DIM_LINEAR'&&options.axis==='Y'?'Y':null,u=axis?({x:0,y:1,z:0}):kind==='DIM_LINEAR'?({x:1,y:0,z:0}):mul(d,1/len(d)),n={x:-u.y,y:u.x,z:0},off=dot(sub(c,a),n),p=add(a,mul(n,off)),q=add(b,mul(n,off-dot(d,n)));
+  value=axis?Math.abs(d.y):kind==='DIM_LINEAR'?Math.abs(d.x):len(d);if(!(value>0))throw Error('Dimension has zero measured length');segments=[[a,p],[b,q],[p,q]].filter(([x,y])=>len(sub(x,y))>1e-6);labelPoint=mid(p,q);text=String(Number(value.toFixed(6)))+' mm';if(axis)return {kind,definition,axis,height,text,labelPoint,value,segments};
  }return {kind,definition,...(kind==='HATCH'?{boundary,value}:{height,text,labelPoint,...(value!==null?{value}:{})}),segments};
 }
 export function annotationPoints(a){return a.segments.length?a.segments.flat():[a.labelPoint];}
 export function transformGuideAnnotation(a,map,scale=1){
  if(a.kind==='DIM_SNAPSHOT')return {...a,definition:a.definition.map(map),segments:a.segments.map(s=>s.map(map)),
   labelPoint:map(a.labelPoint),height:a.height*scale};
- return createGuideAnnotation(a.kind,a.definition.map(map),{height:a.height*scale,text:a.text});
+ return createGuideAnnotation(a.kind,a.definition.map(map),{height:a.height*scale,text:a.text,axis:a.axis});
 }

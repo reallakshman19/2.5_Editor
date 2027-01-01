@@ -67,8 +67,9 @@ export function createHudOrchestrator({ container, shellApi, isCadActive = null,
   const isPlanarMode=s=>['circle-draw','arc-draw','planar-guide'].includes(s.mode)&&!['LINE','POLYLINE'].includes(s.guideType);
   const guidePlaneFields=()=>({guidePlane:shellApi.renderer?.constructionPlaneForView?.()||'XY',guidePlaneOffset:'0'});
   const pickForState=(ev,state,z)=>{if(!isPlanarMode(state))return pickPlane(ev,z);const ndc=cadPointerNdc(ev,shellApi.renderer,container),offset=String(state.guidePlaneOffset??'').trim();return ndc&&offset?shellApi.renderer?.pickConstructionPlane?.(ndc.x,ndc.y,state.guidePlane,Number(offset)):null;};
-  const snappedForState=(raw,snap,state)=>isPlanarMode(state)?(pointOnConstructionPlane(snap?.point,state.guidePlane,Number(state.guidePlaneOffset))?snap.point:raw):(snap?.point||raw);
-  const snapOptions=(ev,state)=>({straight:isPipeDraw(state)||state.mode==='planar-guide'&&(state.pathOwner?Boolean(state.pathOwner.straight):/LINE$/.test(state.guideType||'')),ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
+  // A note may sit on a part at any level; a shape stays in its plane.
+  const snappedForState=(raw,snap,state)=>isPlanarMode(state)&&!state.pathOwner?.anyLevel?(pointOnConstructionPlane(snap?.point,state.guidePlane,Number(state.guidePlaneOffset))?snap.point:raw):(snap?.point||raw);
+  const snapOptions=(ev,state)=>({round:isPipeDraw(state)||Boolean(state.pathOwner?.straight),straight:isPipeDraw(state)||state.mode==='planar-guide'&&(state.pathOwner?Boolean(state.pathOwner.straight):/LINE$/.test(state.guideType||'')),ndc:cadPointerNdc(ev,shellApi.renderer,container),bore:state.draft?.size??state.insertContext?.size,acceptPoint:isPlanarMode(state)&&!state.pathOwner?.anyLevel?p=>pointOnConstructionPlane(p,state.guidePlane,Number(state.guidePlaneOffset)):undefined});
   const pickHit = (ev) => {
     const ndc=cadPointerNdc(ev,shellApi.renderer,container);
     return ndc?shellApi.renderer?.pick?.(ndc.x,ndc.y,{pixelTolerance:snapController.tolerancePx,includeGlbReference:false}):null;

@@ -5,6 +5,7 @@
  * active route nodes, DXF entities, and UI snapbar telemetry.
  */
 
+import {niceStep,roundAlong,roundPoint} from './easy-length.js';
 import { CadSnapService, CadSnapMode } from '../../core/geometry/cad-snaps.js';
 import { applyDraftingConstraints, constrainPointOrtho } from '../../core/geometry/cad-constraints.js';
 import {modelSnapTolerance,resolveEngineeringSnap} from './engineering-hud-snap.js';
@@ -289,6 +290,7 @@ export class CadSnapController {
     const effectivePolar = options.polar !== undefined ? Boolean(options.polar) : this.polarEnabled;
     const polarInc = options.polarIncrementDeg ?? this.polarIncrementDeg;
 
+    const easy = (point, along = false) => options.round && point ? (along && basePoint ? roundAlong : roundPoint)(basePoint, point, this.easyStep(rawHit, options)) : point;
     const activeModes = options.activeModes ?? this.activeModes;
     let objSnap = null;
     if (this.snapEnabled && activeModes.length) {
@@ -322,7 +324,7 @@ export class CadSnapController {
       const ortho = constrainPointOrtho(sourcePt, basePoint);
       const alreadyAligned = objSnap && Math.hypot(ortho.point.x - objSnap.point.x, ortho.point.y - objSnap.point.y, ortho.point.z - objSnap.point.z) < 1e-6;
       this.lastCandidate = alreadyAligned ? objSnap : {
-        point: ortho.point,
+        point: objSnap ? ortho.point : easy(ortho.point),
         mode: 'ORTHO',
         angleDeg: ortho.angleDeg,
         isObjectSnap: false,
@@ -345,7 +347,7 @@ export class CadSnapController {
       });
       if (constrained.isConstrained) {
         this.lastCandidate = {
-          point: constrained.point,
+          point: easy(constrained.point, true),
           mode: constrained.mode,
           angleDeg: constrained.angleDeg,
           isObjectSnap: false,
@@ -357,7 +359,7 @@ export class CadSnapController {
 
     if (!this.gridEnabled) {
       const straight = options.straight && basePoint && nearAxis(basePoint, rawHit, options.tolerance ?? this.calculateWorldTolerance(this.renderer?._camera, options.ndc?.rect?.height || this.renderer?._container?.clientHeight || 800, rawHit));
-      this.lastCandidate = { point: straight || rawHit, mode: straight ? 'AXIS' : 'OFF', isObjectSnap: false };
+      this.lastCandidate = { point: easy(straight || rawHit), mode: straight ? 'AXIS' : 'OFF', isObjectSnap: false };
       return this.lastCandidate;
     }
 
@@ -375,6 +377,12 @@ export class CadSnapController {
       isObjectSnap: false,
     };
     return this.lastCandidate;
+  }
+
+  /** Three pixels, as a round number of mm. */
+  easyStep(point, options = {}) {
+    const height = options.ndc?.rect?.height || this.renderer?._container?.clientHeight || 800;
+    return niceStep(3 * this.calculateWorldTolerance(this.renderer?._camera, height, point) / this.tolerancePx);
   }
 
   updateSnapbarUI(candidate) {

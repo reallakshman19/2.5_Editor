@@ -30,6 +30,7 @@ import { RouteSpatialClient } from '../../runtime/engineering/spatial-client.js'
 import { createCommand,CommandTypes } from '../../editor/command-types.js';
 import { createHudOrchestrator } from '../../hud/hud-orchestrator.js';
 import { createHudCadBridge } from '../../hud/hud-cad-bridge.js';
+import { hudTools } from '../ui/hud-tools.js';
 import { createMasterDbStore } from '../../data/masterdb-store.js';
 import {createDesignerCatalogue} from '../ui/designer-catalogue.js'; import {canStageCatalogueInsertion} from '../ui/three-edit-catalogue-insert.js';
 import {renderDesignerProperties,propertyDetails} from '../ui/designer-properties.js';import {steelConversionHost} from '../ui/cad/steel-conversion-panel.js';import {belongsElsewhere} from '../../core/workspaces/index.js';import {asCornerPoint} from '../../core/engineering/visual-route-corner.js';
@@ -287,7 +288,7 @@ function buildViewerUiBindingsConfig(settings) {
     },
     onShowHudBlockMode: () => {if(ensureCadWorkspace())return _cad.activateBlockInsertTool();setViewerStatus('Open or create a native DXF drawing first','idle');return false;},
     onActivateModifyTool:createViewerModifyAdapter({cad:_cad,hud:()=>_hudApi,model:()=>_routeEngine?.getState().model,selected:getSelectedComponent,open:openCommonGeometryEdit,openBar:(kind,otherwise)=>_selectionBar?_selectionBar.openOr(kind,otherwise):otherwise(),deleteSelected:deleteSelectedRouteComponent,status:setViewerStatus}),
-    onActivateAnnotateTool: (tool) => ensureCadWorkspace()?_cad.activateAnnotateTool(tool):_sharedEdit?.open(getSelectedComponent(),'annotation-create',{kind:String(tool).toUpperCase()}),
+    onActivateAnnotateTool: (tool) => {if(ensureCadWorkspace())return _cad.activateAnnotateTool(tool);const kind=String(tool).toUpperCase(),picked=getSelectedComponent(),form=()=>{_sharedEdit?.open(picked,'annotation-create',{kind});_hudApi?.showExternalEdit?.(tool.replace('_','-'));};return hudTools.note?hudTools.note(kind,form):form();},
     onToggleSnap: (enabled) => _cad.setSnapEnabled(enabled),
     onToggleGridSnap: () => _cad.toggleGridSnap(),
     onCancelCadOpen: sourceOpen.cancelCadOpen,

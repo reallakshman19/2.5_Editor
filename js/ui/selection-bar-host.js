@@ -1,14 +1,20 @@
 // Loads the selection bar when something is selected for the first time, and connects it to the
 // 2D / Smart 2D canvas. 3D Edit makes its own connection in three-edit-tab.js.
+import {onKey} from '../commands/keys.js';
 import {isRoomPart} from '../../core/engineering/shape-solid.js';
 import {sharedGeometryActions} from './shared-engineering-edit-controller.js';
+const WAITS={change:'Click the part to change.',match:'Click the part that gets the values.',swap:'Click the valve or elbow to swap.'};
 export function lazySelectionBar(options){
  let bar=null,loading=null,gone=false,clicked=null;
  const load=()=>loading??=import('../edit/index.js').then(m=>{if(!gone)bar=m.createSelectionBar({...options,clicked});return bar;}).catch(e=>{loading=null;options.status('The selection bar could not be loaded: '+e.message,'error');return null;});
- const refresh=()=>{if(bar)bar.refresh();else if(options.source()&&!options.busy())void load().then(b=>b?.refresh());};
+ // A command that needs a part and has none waits for the next one that is picked.
+ let waiting=null,offKey=null;const picked=()=>options.source()?.ids.join('\n')||'',leave=ev=>{if(ev.key==='Escape'&&waiting){rest();options.status('Nothing changed','idle');}},rest=()=>{waiting=null;offKey?.();offKey=null;};
+ const wait=(kind,say)=>{rest();waiting={kind,had:picked()};offKey=onKey(leave);options.status(say+' Esc cancels','active');return true;};
+ const resume=()=>{if(!waiting)return;const now=picked();if(options.busy())return rest();if(!now)waiting.had='';else if(now!==waiting.had){const {kind}=waiting;rest();api.change(kind);}};
+ const refresh=()=>{resume();if(bar)bar.refresh();else if(options.source()&&!options.busy())void load().then(b=>b?.refresh());};
  // Until the bar is there, a click or key that selects something is noticed here.
  const first=e=>{if(e.type==='pointerup')clicked={x:e.clientX,y:e.clientY};if(bar)for(const n of ['pointerup','keyup'])window.removeEventListener(n,first,true);else requestAnimationFrame(refresh);};for(const e of ['pointerup','keyup'])window.addEventListener(e,first,true);
- return {refresh,
+ const api={refresh,
   open(kind,draft=null){void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>draft?b.resume(draft):b.open(kind)));});},
   /** Move, Copy, Rotate or Stretch from a button or a typed word: in the bar when it can do that with what is picked, else what otherwise() does. */
   openOr(kind,otherwise){void load().then(b=>{if(!b)return otherwise();b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.can(kind)?b.open(kind):otherwise()));});return true;},
@@ -23,13 +29,14 @@ export function lazySelectionBar(options){
   },
   /** Change, Match or Swap for what is picked, as a typed command. */
   change(kind){
-   const s=options.source();if(!s)return options.status('Pick a part first','active')??false;if(s.native)return options.status('This works on pipes and steel, not on a flat drawing','active')??false;
-   void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.change(kind)));});return true;
+   const s=options.source();if(!s)return wait(kind,WAITS[kind]);if(s.native)return options.status('This works on pipes and steel, not on a flat drawing','active')??false;
+   void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>{b.change(kind);if(kind==='swap'&&!b.isOpen())wait(kind,'That can’t be swapped. Click a valve or an elbow.');}));});return true;
   },
   /** Opens the list of what follows from a new size, class or section. False when another tool is open. */
   changeTo(want){const s=options.source();if(!s||s.native||options.busy()||bar?.isOpen())return false;void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.changeTo(want)));});return true;},
-  close(){bar?.close();},isOpen:()=>Boolean(bar?.isOpen()),captureDraft:()=>bar?.captureDraft()??null,
-  destroy(){gone=true;for(const e of ['pointerup','keyup'])window.removeEventListener(e,first,true);bar?.destroy();bar=null;}};
+  close(){rest();bar?.close();},isOpen:()=>Boolean(bar?.isOpen()),captureDraft:()=>bar?.captureDraft()??null,
+  destroy(){gone=true;rest();for(const e of ['pointerup','keyup'])window.removeEventListener(e,first,true);bar?.destroy();bar=null;}};
+ return api;
 }
 /**
  * Picking with a rectangle, loaded when the pointer first comes over the view. whole() picks everything that belongs to a part.
