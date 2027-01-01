@@ -244,7 +244,7 @@ async function synthetic() {
     await choose.waitFor();
     assert.match(await choose.innerText(),/EL 600 mm/);
     assert.match(await choose.innerText(),/EL 1200 mm/);
-    await choose.selectOption({label:'H-600 · TEE · DN 80 · EL 600 mm'});
+    await choose.selectOption({label:'H-600 · Tee · DN 80 · EL 600 mm'});
     await button(page,'Use outlet').click();
     await button(page,'Apply branch connection').waitFor();
     assert.equal((await readState(page)).links.length,0);
@@ -264,7 +264,7 @@ async function synthetic() {
     await openBranchTool(page);
     const second=await hoverOutlet(page,{...fixture.point,z:1200},'H-');
     await page.mouse.click(second.x,second.y);
-    await choose.selectOption({label:'H-1200 · TEE · DN 80 · EL 1200 mm'});
+    await choose.selectOption({label:'H-1200 · Tee · DN 80 · EL 1200 mm'});
     await button(page,'Use outlet').click();
     await tag(page).getByRole('textbox',{name:'Branch length (mm)'}).fill('900');
     await tag(page).getByRole('textbox',{name:'New line number'}).fill('B-NEW');

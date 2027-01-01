@@ -300,7 +300,7 @@ async function classAndBatch(page,result,peer){
  const edit=page.getByRole('dialog',{name:'Change picked parts'}),schedule=edit.getByRole('combobox',{name:'Schedule',exact:true});
  await schedule.selectOption(branch.schedule==='80'?'40':'80');
  const apply=edit.getByRole('button',{name:'Apply',exact:true});
- await edit.getByText(/blocked or awaiting a choice/).waitFor();
+ await edit.getByText(/can’t change yet/).waitFor();
  await edit.getByText(/outside the approved list/).first().waitFor();
  assert.equal(await apply.isDisabled(),true);
  const blockedAt=await revision(page);

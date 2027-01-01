@@ -104,7 +104,7 @@ export function openChangePanel({host,renderer,engine,resolver,components,ids,se
    else{last.textContent=r.effect||'';if(r.detail)last.append(el('small',r.detail));}
    tr.append(last);tr.onpointerenter=()=>shown(r.parts);tr.onpointerleave=()=>shown(null);body.append(tr);
   }
-  const impact=plan.impact,summary=impact&&el('p',[impact.changed+' of '+plural(impact.matched,'part')+' will change',impact.waiting?plural(impact.waiting,'choice')+' to make':'',
+  const impact=plan.impact,summary=impact&&el('p',[impact.changed+' of '+plural(impact.matched,'part')+' will change',impact.waiting?plural(impact.waiting,'part')+' can’t change yet':'',
    impact.dependentRoutes.length?plural(impact.dependentRoutes.length,'other line')+' will move along':''].filter(Boolean).join(' · '),'edit-why');
   list.replaceChildren(...(summary?[summary]:[]),table);
   const estimated=plan.after.reduce((n,r)=>n+2*r.segments.length+(r.engineering?.length||0),plan.components.length);
