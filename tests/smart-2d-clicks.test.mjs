@@ -46,3 +46,15 @@ test('the buying list marks an elbow that is not placed yet, and keeps it',()=>{
  const engine=createRouteEngine({});engine.execute({type:'ROUTE_POLYLINE_CREATE',payload:{routeId:'R1',points:[p(0,0),p(2500,0),p(2500,2000)],spec}});
  const row=buyingList(engine.getDerivedComponents()).rows.find(r=>/^Elbow/.test(r.cells[2]));assert.equal(row.cells[2],'Elbow 90°, not placed yet');assert.equal(row.cells[6],1);assert.equal(row.cells[8],'not stated');
 });
+
+test('a dimension between two ends of a pipe shows its value on screen, also after the pipe moved',async()=>{
+ const {RouteGroupReconciler}=await import('../js/renderer/route-group-reconciler.js'),{createRouteEngine}=await import('../editor/route-engine.js'),p=(x,y)=>({x,y,z:0});
+ const e=createRouteEngine({}),seen=new RouteGroupReconciler();seen.reset({});
+ e.execute({type:'ROUTE_POLYLINE_CREATE',payload:{routeId:'R1',points:[p(0,0),p(6000,0)],spec:{size:'150',odMm:168.3}}});
+ const refs=e.getState().model.routes[0].nodes.map(n=>({kind:'ROUTE_NODE',routeId:'R1',ownerId:n.id}));
+ e.execute({type:'GUIDE_ASSOCIATE',payload:{id:'D1',association:{version:1,mode:'LINEAR',plane:'XY',unit:'mm',labelOffsetMm:0,heightMm:100,offsetMm:800,refs}}});
+ const shown=list=>list.find(c=>c.geometry?.annotation)?.geometry.annotation.text;
+ assert.equal(shown(seen.diff(e.getState().model).added),'6000 mm');
+ const model=structuredClone(e.getState().model);model.routes[0].nodes[1].x=7000;
+ assert.equal(shown(seen.diff({...e.getState().model,routes:model.routes}).updated),'7000 mm');
+});
