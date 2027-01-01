@@ -7,6 +7,7 @@ import {closedGuideAt,dimensionAxis,dimensionReference,radiusPoint,roundGuide} f
 import {resolveEngineeringEditOwner} from '../../editor/engineering-edit-owner.js';
 import {modelSnapTolerance} from '../renderer/engineering-hud-snap.js';
 import {el,number,row,select} from '../ui/steel-fields.js';
+import {inField,onKey} from '../commands/keys.js';
 import {keepOptions,lastOptions} from '../ui/last-options.js';
 import {createModelGhost} from './model-ghost.js';
 import {niceStep} from './drag-snap.js';
@@ -97,8 +98,12 @@ export function openNoteTool({kind,host,hud,renderer,getEngine,status,openForm})
    if(worded&&!text()){waiting=list;say();draw();words.focus();return false;}
    return add(list,isCurrent);
   },
-  closed(){ghost.clear();root.remove();keepOptions('note');},
+  closed(){offKeys();ghost.clear();root.remove();keepOptions('note');},
  };
+ const offKeys=onKey(ev=>{
+  if(ev.key!=='Enter'||!outline()||points.length<3||ev.target?.tagName!=='SELECT'&&inField(ev.target)||ev.target?.tagName==='BUTTON')return;
+  ev.preventDefault();ev.stopImmediatePropagation();void hud().finishPath();
+ });
  if(words)words.addEventListener('keydown',async e=>{
   if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;e.preventDefault();
   if(!text()){problem.textContent='Type the text first';return;}
