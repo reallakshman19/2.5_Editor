@@ -151,7 +151,7 @@ export function deleteSelectedRouteComponentOp({ cad, routeEngine, selectedCompo
   const owner=openScope&&resolveEngineeringEditOwner(model,selectedComponent);
   if(owner){
     const command=ownerDeletion(owner);
-    if(!command)return openScope(selectedComponent,'delete');
+    if(!command)try{return openScope(selectedComponent,'delete');}catch(error){setViewerStatus(error.message,'error');return true;}
     // One press, as for several parts: what goes is what the form would take, and one Undo brings it back.
     const current=()=>isCurrent(routeEngine)&&routeEngine.getState().model===model&&!cad?.hasDocument?.()&&getSelection()[0]===selectedComponent.id;
     const name=owner.route?partName(owner.route,owner.segment?.id||owner.attachment?.id):owner.guide?'Guide line':selectedComponent.label||'Part',supports=command.removeHostedSupports?' with its supports':'';
