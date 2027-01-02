@@ -144,7 +144,7 @@ async function corners(){
  await click(on(R));await until(chosen,v=>assert.equal(v,first),'the corner again');await bar.getByRole('button',{name:'Place elbow',exact:true}).click();
  const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/manifest.json').then(r=>r.ok));
  if(stocked){
-  await until(status,v=>assert.equal(v,'Placed a 90° elbow (LR, BW) for NPS 8 (DN 200), schedule 40'),'the message');assert.equal(await count(),'3 pipes, 1 parts');await drawn([on(R),on(R+half*.8)],[sharp],'an elbow from the catalogue');
+  await until(status,v=>assert.equal(v,'Placed a 90° elbow (LR, BW) for DN 200 (NPS 8), schedule 40'),'the message');assert.equal(await count(),'3 pipes, 1 parts');await drawn([on(R),on(R+half*.8)],[sharp],'an elbow from the catalogue');
   assert.deepEqual(await page.evaluate(()=>window.__viewerShell.getRouteEngine().getState().model.components.map(c=>[c.type,c.geometry.ep1.x,c.geometry.ep2.y])),[['ELBOW',2195,305]]);await undo();
  }else{await until(status,v=>assert.match(v,/^No elbow yet: the catalogue is not available/),'the message');assert.equal(await count(),'3 pipes, 0 parts');}
  // Files for review hold the bends, and lists and PCF still have a corner without an elbow.
@@ -166,7 +166,7 @@ async function tees(){
  const run=(id,a,b)=>({id,spec:{pipeline:id,size:'NPS8',schedule:'40',odMm:OD,wallThicknessMm:8.18},nodes:[a,b].map(([x,y],i)=>({id:'N'+i,x,y,z:0})),segments:[{id:'S0',from:'N0',to:'N1',kind:'PIPE'}]});
  const e=await start(),{page}=e;await openProject(page,{name:'Tee.solidplan',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(createProject({model:{routes:[run('H',[0,0],[5000,0]),run('B',[2500,0],[2500,2000])],components:[],guides:[]},selection:{ids:[]}},'Tee')))},2);
  const {click,look,chosen,lets,drawn}=canvas(page),status=()=>page.locator('#hifi-status-text').innerText(),count=()=>page.evaluate(()=>{const {routes,components}=window.__viewerShell.getRouteEngine().getState().model;return routes.map(r=>r.segments.length).join('+')+' pipes, '+components.length+' parts';}),undo=async()=>{await page.keyboard.press('Control+z');await until(count,v=>assert.equal(v,'1+1 pipes, 0 parts'),'undo');};
- await look('hifi-btn-mode-3d','plan');const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/manifest.json').then(r=>r.ok)),want=stocked?'Placed an equal tee (BW) for NPS 8 (DN 200), schedule 40':/^No tee yet: the catalogue is not available/,after=stocked?'2+1 pipes, 1 parts':'1+1 pipes, 0 parts';
+ await look('hifi-btn-mode-3d','plan');const stocked=await page.evaluate(()=>fetch('data/catalogue/snapshot/manifest.json').then(r=>r.ok)),want=stocked?'Placed an equal tee (BW) for DN 200 (NPS 8), schedule 40':/^No tee yet: the catalogue is not available/,after=stocked?'2+1 pipes, 1 parts':'1+1 pipes, 0 parts';
  // The branch, the run, or nothing at all may be selected.
  for(const p of [[2500,1500,0],[500,0,0],null]){
   if(p){await click(p);await until(chosen,v=>assert.match(v,/^PIPE /),'a click on a pipe');}else if(await chosen())await lets();
@@ -199,12 +199,15 @@ async function lines(){
  const {drawn,click,look,chosen,lets}=canvas(page),lit=()=>page.evaluate(()=>{const {selected,entries}=window.__viewerShell.renderer._pipeBatches;return [...selected].map(id=>entries.get(id).comp.type).sort().join();});
  await look('hifi-btn-mode-draft2d','plan');await drawn([on(R+half),on(R-half),[1000,half,0]],[on(R+half*.5),sharp],'Draft 2D shows a bend');
  // Each pipe says what it is. The number is given to all selected lines at once, in the panel of one of them.
- const labels=()=>page.evaluate(()=>[...document.querySelectorAll('.line-label')].map(l=>l.innerText).sort().join(', ')),says=async(first,second=first)=>until(labels,v=>assert.equal(v,[first,second].map(l=>(l?l+' · ':'')+'NPS 8'+schedule).sort().join(', ')),'the labels');await says('CW-001');
+ const labels=()=>page.evaluate(()=>[...document.querySelectorAll('.line-label')].map(l=>l.innerText).sort().join(', ')),says=async(first,second=first,size='DN 200')=>until(labels,v=>assert.equal(v,[first,second].map(l=>(l?l+' · ':'')+size+schedule).sort().join(', ')),'the labels');await says('CW-001');
  const number=async(value,group)=>{await inspector(page);const grid=page.locator('.prop-grid');await grid.getByText(group,{exact:true}).waitFor();const field=grid.getByLabel('Line number',{exact:true});await field.fill(value);await field.press('Enter');},pick=n=>page.evaluate(n=>{const v=window.__viewerShell,ids=v.getRouteEngine().getRoutes().slice(0,n).flatMap(r=>r.segments.map(s=>'route:'+r.id+':seg:'+s.id));v.setSharedSelection(ids,ids[0]);},n);
  await pick(2);await number('CW-002','Lines (2)');await says('CW-002');
  // The first Esc leaves the field and keeps the selection, the next one lets the parts go.
  await page.keyboard.press('Escape');assert.equal((await chosen()).split(',').length,2);await lets();await pick(1);await number('','Line CW-002');await says('','CW-002');await page.keyboard.press('Control+z');await says('CW-002');await shot(page,'lines-named');await lets();await inspector(page,false);
- const text=(await download(page,'hifi-btn-export-dxf')).bytes.toString().split('\n'),texts=text.flatMap((v,k)=>v==='TEXT'&&text[k-1]==='0'?[text.slice(k,k+30)]:[]).map(t=>[t[t.findIndex((v,k)=>k%2===1&&v==='1')+1],t[t.findIndex((v,k)=>k%2===1&&v==='8')+1]].join(' on '));assert.deepEqual(texts,Array(2).fill('CW-002 NPS 8'+schedule+' on CW-002'));
+ const written=async()=>{const text=(await download(page,'hifi-btn-export-dxf')).bytes.toString().split('\n');return text.flatMap((v,k)=>v==='TEXT'&&text[k-1]==='0'?[text.slice(k,k+30)]:[]).map(t=>[t[t.findIndex((v,k)=>k%2===1&&v==='1')+1],t[t.findIndex((v,k)=>k%2===1&&v==='8')+1]].join(' on '));};assert.deepEqual(await written(),Array(2).fill('CW-002 DN 200'+schedule+' on CW-002'));
+ // Who works in inches switches the labels, and the file follows. The choice stays for the next start.
+ const inches=async on=>{await page.click('#hifi-menu-display-button');const box=page.locator('#hifi-menu-display').getByRole('checkbox',{name:'Pipe sizes in inches (NPS)'});assert.equal(await box.isChecked(),!on);await box.setChecked(on);await page.click('#hifi-menu-display-button');await page.locator('#hifi-menu-display').waitFor({state:'hidden'});};
+ await inches(true);await says('CW-002','CW-002','NPS 8');assert.deepEqual(await written(),Array(2).fill('CW-002 NPS 8'+schedule+' on CW-002'));assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('engineering.runtime.settings.v1')).pipeSizeInches),1);await shot(page,'lines-inches');await inches(false);await says('CW-002');
  // A click on the bend means one of the two pipes, and both light up.
  await click(on(R));await until(chosen,v=>assert.match(v,/^PIPE [^,]+$/),'a click on the bend');assert.equal(await lit(),'ELBOW,PIPE');await shot(page,'lines-draft');await lets();assert.equal(await lit(),'');
  await look('hifi-btn-toggle-stick','plan');await drawn([on(R),[1000,0,0]],[[2500,0,0]],'the line diagram shows a bend');await look('hifi-btn-mode-3d','plan');await drawn([on(R),on(R+half*.8),[1000,0,0]],[sharp],'Solid 3D shows a bend');

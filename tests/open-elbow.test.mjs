@@ -74,12 +74,12 @@ test('Place elbow takes the one elbow of the catalogue that fits, and says what 
   return {engine,said:said.join(),elbow:engine.getState().model.components.find(c=>c.type==='ELBOW'),pipes:engine.getDerivedComponents().filter(c=>c.type==='PIPE').map(({geometry:{ep1:a,ep2:b}})=>Math.round(Math.hypot(b.x-a.x,b.y-a.y)))};
  }
  // However the size is written, and although nobody has named a type: the views show a long radius bend, and this is it.
- for(const size of ['NPS8','NPS 8','8"','DN 200','200']){const {said,elbow,pipes}=await place({size,schedule:'40'});assert.equal(said,'ok: Placed a 90° elbow (LR, BW) for NPS 8 (DN 200), schedule 40');assert.equal(elbow.geometry.ep1.x,2195);assert.deepEqual(pipes,[2195,1695],size);}
+ for(const size of ['NPS8','NPS 8','8"','DN 200','200']){const {said,elbow,pipes}=await place({size,schedule:'40'});assert.equal(said,'ok: Placed a 90° elbow (LR, BW) for DN 200 (NPS 8), schedule 40');assert.equal(elbow.geometry.ep1.x,2195);assert.deepEqual(pipes,[2195,1695],size);}
  assert.deepEqual((await place({size:'NPS2+1/2',schedule:'40',odMm:73})).pipes,[2405,1905]);assert.match((await place({size:'NPS8',schedule:'40'},{to:P(4000,1500)})).said,/^ok: Placed a 45° elbow/);
  // The project can name another type, and the piping class of the run comes before the project.
  const sr={size:'NPS8',schedule:'40'},rules=[{component:'ELBOW',size:'NPS8',fields:{subtype:'SR'}}];
  assert.deepEqual((await place(sr,{defaults:{elbowSubtype:'SR'}})).pipes,[2297,1797]);assert.deepEqual((await place({...sr,catalogueRules:rules},{defaults:{elbowSubtype:'LR'}})).pipes,[2297,1797]);
- assert.equal((await place(sr,{defaults:{elbowEndType:'THREADED'}})).said,'active: No elbow yet: the catalogue has no single 90° elbow (LR, THREADED) for NPS 8 (DN 200), schedule 40');
+ assert.equal((await place(sr,{defaults:{elbowEndType:'THREADED'}})).said,'active: No elbow yet: the catalogue has no single 90° elbow (LR, THREADED) for DN 200 (NPS 8), schedule 40');
  // Without a match the corner stays as it is.
  const needs=what=>`it needs a ${what}, see Advanced engineering properties of a pipe in Smart 2D Model`;
  for(const [given,reason,options] of [[{size:'NPS8'},needs('schedule')],[{schedule:'40'},needs('pipe size')],[sr,'the catalogue is not available (offline)',{masterDbResolver:away}]]){

@@ -22,7 +22,7 @@ test('the plan walks the run through the tee and stops at the next reducer',()=>
  const p=reducerDownstreamResizePlan(route(),'R1');
  assert.equal(p.ok,true);assert.equal(p.size,'150');
  assert.deepEqual(p.segmentIds,['s2','s3','s4'],'not upstream, not the branch, not past R2');
- assert.match(p.label,/NPS 6 \(3 of 3 spans\)/);
+ assert.match(p.label,/DN 150 \(3 of 3 spans\)/);
  assert.equal(reducerDownstreamResizePlan(route(),'T1').ok,false);
 });
 

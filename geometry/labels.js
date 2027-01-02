@@ -140,7 +140,7 @@ export function createSupportLabel(text, pos) {
   return obj;
 }
 
-/** WT-01 E-18: a line label ("WT01-A · NPS 8") on a route span; pos is already lifted above the pipe. */
+/** WT-01 E-18: a line label ("WT01-A · DN 200") on a route span; pos is already lifted above the pipe. */
 export function createLineLabel(text, pos) {
   const label = createSupportLabel(text, pos);
   label.element.className = 'line-label';

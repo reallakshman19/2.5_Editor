@@ -2,7 +2,7 @@ import {lastOptions,keepOptions} from './last-options.js';
 import {isButtWeld} from '../../core/engineering/valve-end.js';
 import {REDUCER_LOCAL_CENTRE} from '../../core/engineering/reducer-fit-mode.js';
 import {ownWorkspaceDialog} from './workspace-overlay-lifecycle.js';
-import {nominalSizeReading,nominalSizeLabel} from '../../core/engineering/nominal-size.js';
+import {nominalSizeReading,nominalSizeLabel,sizeUnit} from '../../core/engineering/nominal-size.js';
 import {captureCatalogueSource} from '../../editor/catalogue-source-custody.js';
 import {renderTerminalPreview,physicalTerminalPreview} from './designer-terminal-preview.js';
 import {appendCataloguePipeAuthoring} from './catalogue-pipe-authoring.js';
@@ -29,7 +29,8 @@ const insertable=new Set(['ELBOW','TEE','VALVE','FLANGE','REDUCER','SUPPORT']);
 // WT-01 E-20: olet rows name the outlet size and its schedule or class.
 // The pinned rows write fractions as 0+1/2 or 1+1/2.
 const npsText=v=>String(v).replace(/^0\s*\+\s*/,'').replace(/\s*\+\s*/,'-');
-const label=r=>r.component==='OLET'?[r.component,r.subtype,'outlet '+[r.nominalNps?'NPS '+npsText(r.nominalNps):'',r.size?'(DN '+r.size+')':''].filter(Boolean).join(' '),r.oletScheduleOrRating||r.schedule||r.rating,r.materialGrade].filter(Boolean).join(' · '):[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+npsText(r.nominalNps):'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.smallSchedule?'Small-end SCH '+r.smallSchedule:'',(r.component==='VALVE'&&isButtWeld(r.endType)?'Facing: N/A':r.facing),r.endType,r.materialGrade].filter(Boolean).join(' · ');
+const outlet=r=>{const both=[r.size?'DN '+r.size:'',r.nominalNps?'NPS '+npsText(r.nominalNps):''].filter(Boolean);if(sizeUnit()==='NPS')both.reverse();return both[0]+(both[1]?' ('+both[1]+')':'');};
+const label=r=>r.component==='OLET'?[r.component,r.subtype,'outlet '+outlet(r),r.oletScheduleOrRating||r.schedule||r.rating,r.materialGrade].filter(Boolean).join(' · '):[r.component,r.subtype,r.size?'DN '+r.size:'',r.nominalNps?'NPS '+npsText(r.nominalNps):'',r.branchSize?'× DN '+r.branchSize:'',r.angle!=null?r.angle+'°':'',r.rating?'CL '+r.rating:'',r.schedule?'SCH '+r.schedule:'',r.smallSchedule?'Small-end SCH '+r.smallSchedule:'',(r.component==='VALVE'&&isButtWeld(r.endType)?'Facing: N/A':r.facing),r.endType,r.materialGrade].filter(Boolean).join(' · ');
 export function createDesignerCatalogue({library,getSelected,getSourceContext,onInsert,onApplyPipe,onCreatePipe,getCatalogueClasses,onAssembly,onBranchOutlet,onPreviewBranchPipe,openOverrides,onPreviewReplacement,onReplace,onStageReplacement}){
  let dialog=null,epoch=0;
  const previewQueue=createLatestPreviewQueue();

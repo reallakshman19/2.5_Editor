@@ -1,4 +1,6 @@
 import {watchOverlays} from '../../core/overlays/index.js';
+import {watchSizeUnit} from '../../core/engineering/nominal-size.js';
+import {lineLabelText} from '../../geometry/line-label-placement.js';
 // Direct ownership of authored component roots. Imported GLB/CAD objects may
 // not have this index and continue to use the existing tree lookup.
 export function treeHasComponent(root,id){
@@ -35,9 +37,15 @@ export class ComponentRootIndex{
  clear(){this.overview?.clear();this.draftPick?.clear();this.roots.clear();}
 }
 
-/** Draws the parts of an overlay again when it is switched. A drawing on the canvas has no parts. */
+/** Draws the parts of an overlay again when it is switched, and writes the labels of the pipes again in the other unit. A drawing on the canvas has no parts. */
 export function followOverlays(renderer){
- return watchOverlays(({appliesTo})=>{const parts=renderer._isCadMode||!renderer._lastDomain?[]:(renderer._lastComponents||[]).filter(appliesTo);if(parts.length)renderer.reconcileComponents({updated:parts},renderer._lastDomain);renderer.invalidatePresentation();});
+ const sizes=watchSizeUnit(()=>{
+  const lines=renderer._labelPublication?.lines;if(!lines?.size)return;
+  for(const comp of renderer._lastComponents||[]){const label=lines.get(comp.id),text=label&&lineLabelText(comp);if(text)label.element.textContent=text;}
+  renderer._labelPublication.invalidate();renderer.invalidatePresentation();
+ });
+ const overlays=watchOverlays(({appliesTo})=>{const parts=renderer._isCadMode||!renderer._lastDomain?[]:(renderer._lastComponents||[]).filter(appliesTo);if(parts.length)renderer.reconcileComponents({updated:parts},renderer._lastDomain);renderer.invalidatePresentation();});
+ return ()=>{sizes();overlays();};
 }
 // WT-01 E-18: batched route pipes have no mesh root of their own, but their line label does, and so do marks on them.
 export function attachBatchLabel(renderer,comp,domain){

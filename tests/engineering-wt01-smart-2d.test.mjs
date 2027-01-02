@@ -42,7 +42,7 @@ test('E-24 a hand-resized span resolves from the class rule for its own size; re
 import {nominalSizeLabel} from '../core/engineering/nominal-size.js';
 import {nominalSizeToDn as editorNominal} from '../editor/route-engine-utils.js';
 test('E-33 MTO sizes use one format, NPS with DN',()=>{
- for(const [v,label] of [['NPS8','NPS 8 (DN 200)'],['200','NPS 8 (DN 200)'],['DN150','NPS 6 (DN 150)'],['NPS 6','NPS 6 (DN 150)'],['100','NPS 4 (DN 100)'],['50','NPS 2 (DN 50)'],['NPS 1-1/2','NPS 1-1/2 (DN 40)'],['15','NPS 1/2 (DN 15)'],['8"','NPS 8 (DN 200)']])assert.equal(nominalSizeLabel(v),label,v);
+ for(const [v,label] of [['NPS8','DN 200 (NPS 8)'],['200','DN 200 (NPS 8)'],['DN150','DN 150 (NPS 6)'],['NPS 6','DN 150 (NPS 6)'],['100','DN 100 (NPS 4)'],['50','DN 50 (NPS 2)'],['NPS 1-1/2','DN 40 (NPS 1-1/2)'],['15','DN 15 (NPS 1/2)'],['8"','DN 200 (NPS 8)']])assert.equal(nominalSizeLabel(v),label,v);
  for(const v of ['','NPS6/NPS8','Mixed','7'])assert.equal(nominalSizeLabel(v),v);
  assert.equal(editorNominal('NPS8'),200);
 });

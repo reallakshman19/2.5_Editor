@@ -1,11 +1,13 @@
 import {OccurrenceCsvCache} from './inventory-csv-cache.js';
 import {buyingList} from '../../core/engineering/buying-list.js';
+import {showSizesIn} from '../../core/engineering/nominal-size.js';
 import {EngineeringInventory} from '../../core/engineering/inventory.js';
 const inventory=new EngineeringInventory(),csvCache=new OccurrenceCsvCache();
 let revision=0,tail=Promise.resolve();
 self.onmessage=({data:m})=>{
  const run=async()=>{
   try{
+   if(m.sizeUnit)showSizesIn(m.sizeUnit);
    if(m.baseRevision!==revision)throw Error('Inventory revision mismatch');
    for(const id of m.removed)inventory.removeRoute(id);
    let count=0;

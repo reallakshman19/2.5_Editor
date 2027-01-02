@@ -22,13 +22,14 @@ import {drawnCorners} from './drawn-corners.js';
 import {lineTexts} from './line-texts.js';
 import {steelMemberWriter,steelWithoutSolid} from './steel-member-entities.js';
 import {hasLineLabel,lineLabelText} from '../../geometry/line-label-placement.js';
+import {unitOfPolicy} from '../../core/engineering/nominal-size.js';
 import {supportPipeOdMm} from '../../geometry/support-label-placement.js';
 import {isVisualRouteCorner} from '../../core/engineering/visual-route-corner.js';
 import {TextWriter} from './writer/entity-writers/text-writer.js';
 import {writeEngineeringDrawing} from './writer/engineering-drawing-writer.js';
 import {normalizeRuntimeSettings} from '../../core/engineering/runtime-settings.js';
 export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=null,occurrenceBlocks=new Map(),writtenOccurrences=[],connectedNetworkBlock=false,asShown=false,routes=[]}={}) {
-  policy=normalizeRuntimeSettings(policy);
+  const sizesIn=unitOfPolicy(policy);policy=normalizeRuntimeSettings(policy);
   const lines = [],blocks=[],corners=drawnCorners(graph,asShown&&!occurrenceBlocks.size,routes),texts=lineTexts(),steelMember=steelMemberWriter(texts);
   if(metrics&&corners.count)metrics.corners=corners.count;
 
@@ -61,7 +62,7 @@ export function cegToDxf(graph,{engineering=false,policy={},warnings=[],metrics=
         if (!a1 || !a2) break;
         const [from,to]=part===comp?[a1.point,a2.point]:[part.geometry.ep1,part.geometry.ep2];
         if(!solid&&!appendNativeLine(lines,from,to,layer))warn('Invalid line coordinates; omitted');
-        const label=hasLineLabel(comp,from,to)&&lineLabelText(comp,' ');
+        const label=hasLineLabel(comp,from,to)&&lineLabelText(comp,' ',sizesIn);
         if(label)texts(lines,label,from,to,layer,solid?supportPipeOdMm(comp)/2:0);
         break;
       }

@@ -3,7 +3,7 @@
 // a tee's run (runIn -> runOut, never into its branch), and stop at the next reducer or the
 // route end. Inline fittings sit on segments and are passed. The size is the reducer's small
 // end as a DN string (the segments' size format).
-import {nominalOutsideDiameterMm,npsToDn} from './nominal-size.js';
+import {nominalOutsideDiameterMm,nominalSizeName,npsToDn} from './nominal-size.js';
 import {createCommand,CommandTypes} from '../../editor/command-types.js';
 
 const NPS=[0.125,0.25,0.375,0.5,0.75,1,1.25,1.5,2,2.5,3,3.5,4,5,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,42,48];
@@ -34,7 +34,7 @@ export function reducerDownstreamResizePlan(route,reducerId){
   seen.add(seg.id);out.push(seg);node=seg.from===node?seg.to:seg.from;
  }
  const change=out.filter(s=>String(s.properties?.size??route.spec?.size??'')!==target.size);
- return {ok:true,size:target.size,nps:target.nps,segmentIds:out.map(s=>s.id),changeIds:change.map(s=>s.id),label:'Resize downstream run to NPS '+target.nps+' ('+change.length+' of '+out.length+' spans)'};
+ return {ok:true,size:target.size,nps:target.nps,segmentIds:out.map(s=>s.id),changeIds:change.map(s=>s.id),label:'Resize downstream run to '+nominalSizeName(target.size)+' ('+change.length+' of '+out.length+' spans)'};
 }
 
 export function reducerDownstreamResizeCommands(route,reducerId,meta={source:'reducer-downstream-resize'}){

@@ -11,7 +11,7 @@ import {serializeEngineeringExport} from '../formats/engineering/export-snapshot
 import {hydrateEditableUxml} from '../formats/uxml/editable-uxml-import.js';
 import {uxmlToCeg} from '../formats/uxml/ceg-uxml-bridge.js';
 
-const P=(x,y,z=0)=>({x,y,z}),S8={size:'NPS8',schedule:'40',odMm:219.1,wallThicknessMm:8.18},LABEL='CW-001 NPS 8 SCH 40';
+const P=(x,y,z=0)=>({x,y,z}),S8={size:'NPS8',schedule:'40',odMm:219.1,wallThicknessMm:8.18},LABEL='CW-001 DN 200 SCH 40';
 const draw=(id,points,spec=S8,engine=createRouteEngine({}))=>{engine.execute({type:'ROUTE_POLYLINE_CREATE',payload:{routeId:id,points,spec}});return engine;};
 const command=(ids,value)=>createCommand(CommandTypes.SET_LINE_NUMBER,{routeIds:[ids].flat(),value}),set=(engine,ids,value)=>engine.execute(command(ids,value));
 const named=(...a)=>{const e=draw('A',...a);set(e,'A','CW-001');return e;};
@@ -25,11 +25,11 @@ const names=engine=>[...new Set(engine.getDerivedComponents().map(c=>c.type+' '+
 
 test('the text has line number, size and schedule, as far as the pipe has them',()=>{
  const of=(SCHEDULE,more={})=>lineLabelText({attributes:{'PIPELINE-REFERENCE':'CW-001',SIZE:'200',SCHEDULE,...more}});
- for(const [schedule,shown] of [['40','SCH 40'],[80,'SCH 80'],['10s','SCH 10S'],['STD','STD'],['XS','XS'],['XXS','XXS'],['SCH 40','SCH 40'],['S-160','S-160']])assert.equal(of(schedule),'CW-001 · NPS 8 '+shown);
- for(const none of [undefined,null,'',' '])assert.equal(of(none),'CW-001 · NPS 8');
+ for(const [schedule,shown] of [['40','SCH 40'],[80,'SCH 80'],['10s','SCH 10S'],['STD','STD'],['XS','XS'],['XXS','XXS'],['SCH 40','SCH 40'],['S-160','S-160']])assert.equal(of(schedule),'CW-001 · DN 200 '+shown);
+ for(const none of [undefined,null,'',' '])assert.equal(of(none),'CW-001 · DN 200');
  assert.equal(of('40',{SIZE:undefined}),'CW-001 · SCH 40');
  // A pipe without a line number does not show the word that the app keeps for that.
- assert.equal(of('40',{'PIPELINE-REFERENCE':'ROUTE-AUTHORED'}),'NPS 8 SCH 40');assert.equal(lineLabelText({attributes:{'PIPELINE-REFERENCE':'ROUTE-AUTHORED'}}),null);
+ assert.equal(of('40',{'PIPELINE-REFERENCE':'ROUTE-AUTHORED'}),'DN 200 SCH 40');assert.equal(lineLabelText({attributes:{'PIPELINE-REFERENCE':'ROUTE-AUTHORED'}}),null);
 });
 test('the DXF has the text beside every pipe of at least 1 m, on the layer of its line',()=>{
  const m=named([P(0,0),P(6000,0),P(6000,4000),P(6000,4000,4000),P(6000,4600,4000)]).getState().model;
@@ -37,7 +37,7 @@ test('the DXF has the text beside every pipe of at least 1 m, on the layer of it
   const found=texts(m,{},asShown).filter(t=>t.text!=='ELBOW');assert.deepEqual(found.map(t=>[t.text,t.layer,Math.round(t.turn)]),[[LABEL,'CW-001',0],[LABEL,'CW-001',90],[LABEL,'CW-001',0]],'plan, plan and riser; not the last 600 mm');
   assert.ok(found.every(t=>t.height===100));assert.deepEqual([found[0].at.y,Math.round(found[1].at.x)],[40,5960]);assert.ok(found[0].at.x>1700&&found[0].at.x<1900,'30 % along the pipe');assert.ok(found[2].at.x>6000&&found[2].at.z>1800&&found[2].at.z<2200,'beside the riser, half way up');
  }
- assert.deepEqual(texts(draw('A',[P(0,0),P(999,0)]).getState().model),[]);assert.equal(texts(draw('A',[P(0,0),P(1000,0)]).getState().model)[0].text,'NPS 8 SCH 40');
+ assert.deepEqual(texts(draw('A',[P(0,0),P(999,0)]).getState().model),[]);assert.equal(texts(draw('A',[P(0,0),P(1000,0)]).getState().model)[0].text,'DN 200 SCH 40');
  // A pipe that no line of the model owns has no label on the screen either.
  assert.deepEqual(texts({routes:[],guides:[],connections:[],components:[{id:'p',type:'PIPE',geometry:{ep1:P(0,0),ep2:P(5000,0),odMm:219.1},attributes:{SIZE:'200'},metadata:{}}]}),[]);
 });

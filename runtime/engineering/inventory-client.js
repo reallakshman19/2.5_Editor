@@ -1,3 +1,4 @@
+import {sizeUnit} from '../../core/engineering/nominal-size.js';
 import {encodeOccurrenceCsv} from '../../formats/engineering/export-mto-csv.js';
 import {RUNTIME_SETTINGS} from '../../core/engineering/runtime-settings.js';
 import {routeAppendChange} from '../../core/engineering/route-append-change.js';
@@ -35,7 +36,7 @@ export class EngineeringInventoryClient{
    }else batches.push(routes);
    let result,revision=this.revision;
    for(let i=0;i<batches.length;i++){
-    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,buying:last&&Boolean(buying),occurrenceCsv:last&&occurrenceCsv,chunkRows,cacheLimitBytes:cacheMiB*1048576,routeOrder:last?routeOrder:undefined,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
+    const first=i===0,last=i===batches.length-1,message={id:++this.seq,baseRevision:revision,revision:revision+1,includeOccurrences:last&&includeOccurrences,buying:last&&Boolean(buying),sizeUnit:sizeUnit(),occurrenceCsv:last&&occurrenceCsv,chunkRows,cacheLimitBytes:cacheMiB*1048576,routeOrder:last?routeOrder:undefined,routes:batches[i],deltas:last?deltas:[],removed:first?removed:[],inline:last&&this.inline!==snapshot.components?snapshot.components:undefined,connections:last&&this.connections!==snapshot.connections?snapshot.connections:undefined};
     result=await this.dispatch(message,signal);revision=message.revision;
    }
    this.routes=next;this.inline=snapshot.components;this.connections=snapshot.connections;this.revision=revision;
