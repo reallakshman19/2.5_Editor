@@ -1,6 +1,7 @@
 // Client-side ingestion for 3D DXF (BLOCK/INSERT polyfaces + MESH + LINE), DWF XML metadata lookup,
 // and direct Smart 2D / 3D Edit geometry selection snapshots.
 
+import {nominalSizeToDn} from '../../../core/engineering/nominal-size.js';
 import {reportedPipeNominalSize} from '../../../core/engineering/quantity-input-evidence.js';
 
 export const DEFAULT_COMP_COLORS = {
@@ -420,6 +421,8 @@ export function applyDwfXmlMetadataToScene(scene, xmlText) {
   return matched;
 }
 
+// The sheets name every size by its DN number. A size typed as NPS 8 gave "DNNPS 8" in the parts list.
+const dnNumber = v => nominalSizeToDn(v) ?? v;
 /** What the studio knows about a part of the editor besides its shape. A DWF file of the editor carries the same. */
 export function isoPartMeta(c, ent = {}) {
   const a = c?.attributes || {}, g = c?.geometry || {}, ownerId = ent.ownerId || ent.id || c?.id;
@@ -434,8 +437,8 @@ export function isoPartMeta(c, ent = {}) {
     OccurrenceId: c?.id || ownerId,
     Pipeline: line,
     Name: a.NAME || ownerId,
-    NominalBore: rawType === 'PIPE' ? reportedPipeNominalSize(c) : a.SIZE ?? g.bore ?? '',
-    BranchBore: a.BRANCH_BORE || a.BRANCH_SIZE || g.branchBore || '',
+    NominalBore: dnNumber(rawType === 'PIPE' ? reportedPipeNominalSize(c) : a.SIZE ?? g.bore ?? ''),
+    BranchBore: dnNumber(a.BRANCH_BORE || a.BRANCH_SIZE || g.branchBore || ''),
     ANGLE: a.ANGLE ?? '',
     FACING: comp === 'FLANGE' ? a.FACING ?? '' : '',
     Subtype: SUPPORT_CATS.has(comp) || comp === 'PIPE' ? '' : String(a.SUBTYPE ?? '').replace(/[_-]+/g, ' '),

@@ -47,6 +47,7 @@ export const RUNTIME_SETTINGS=Object.freeze({
  maxGeometryWorkers:{label:'Maximum geometry computation workers',initial:2,min:1,max:16},
  geometryWorkerIdleMs:{label:'Idle geometry worker retention (ms)',initial:30000,min:0,max:600000},
  propertyEditorPageSize:{label:'Property definition editor rows per page',initial:50,min:5,max:1000},
+ pipeSizeInches:{label:'Pipe sizes in labels, DXF texts and the buying list (0 DN, 1 NPS)',initial:0,min:0,max:1},
  inventoryReportPageSize:{label:'Inventory / support report rows per page',initial:100,min:10,max:1000},
  inventoryWorkerIdleMs:{label:'Inventory worker idle retention (ms, 0 releases after report)',initial:30000,min:0,max:600000},
  nativePcfChunkBlocks:{label:'Native PCF file encoding blocks per chunk',initial:512,min:16,max:16384},

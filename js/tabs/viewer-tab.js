@@ -4,7 +4,7 @@ import {engineeringDraftRevision} from '../../editor/catalogue-source-custody.js
 import {chooseNativeDxfVersion} from '../ui/cad/native-dxf-version-editor.js';
 import {activatePaletteCommand} from '../ui/palette-activation.js';import {showActiveTool} from '../ui/tool-status.js';
 import {createViewerModifyAdapter} from './viewer-palette-adapter.js';
-import {createViewerSelectionBar} from '../ui/selection-bar-host.js';import {createMasterDbPopup} from '../../data/masterdb-popup.js';import {addOverlaySwitches} from '../ui/overlay-switches.js';import {attachObjectLibrary} from '../glb/object-library-host.js';import {pickInsideOutline,pickUpright} from '../renderer/engineering-outline-pick.js'; import {createSharedEngineeringEditController,appendSharedGeometryActions} from '../ui/shared-engineering-edit-controller.js';
+import {createViewerSelectionBar} from '../ui/selection-bar-host.js';import {createMasterDbPopup} from '../../data/masterdb-popup.js';import {addOverlaySwitches} from '../ui/overlay-switches.js';import {addSizeSwitch,keepSizeUnit} from '../ui/size-switch.js';import {attachObjectLibrary} from '../glb/object-library-host.js';import {pickInsideOutline,pickUpright} from '../renderer/engineering-outline-pick.js'; import {createSharedEngineeringEditController,appendSharedGeometryActions} from '../ui/shared-engineering-edit-controller.js';
 import {createSharedGeometrySelection} from '../../core/selection/shared-geometry-selection.js';
 import {EngineeringGeometryClient} from '../../runtime/engineering/geometry-client.js';
 import {configureFittingResolution} from '../vendor/buildDraftingScene.js';
@@ -482,7 +482,7 @@ export function initViewerTab() {
   });
   let storage;try{storage=globalThis.localStorage;}catch{}
   const runtimeSettings=createRuntimeSettings({storage,onWarning:message=>appLogger.warn('ENGINEERING_SETTINGS',{message})});
-  _cad.session.setRuntimeSettings(runtimeSettings);configureFittingResolution(runtimeSettings.get());
+  _cad.session.setRuntimeSettings(runtimeSettings);configureFittingResolution(runtimeSettings.get());const leaveSizeUnit=keepSizeUnit(runtimeSettings);
   let previousFittingPolicy=runtimeSettings.get(),fittingEpoch=0,closedFittingPolicy=false;
   const unsubscribeFittings=runtimeSettings.subscribe(next=>{
     const viewChanged=['showPipeInsulation','insulationOpacityPercent','pipeInstanceCapacity','pipeLineCapacity','pipeSpatialCellMm','pipeOverviewThresholdPx','pipeFarThresholdPx','pipeOverviewRadialSegments','pipeOverviewMode','pipeOverviewCapacity','pipeOverviewCellMm'].some(k=>next[k]!==previousFittingPolicy[k]);
@@ -498,7 +498,7 @@ export function initViewerTab() {
     }};
     rebuild().catch(e=>appLogger.warn('FITTING_RESOLUTION',{message:e.message}));
   });
-  _disposeFittingPolicy=()=>{closedFittingPolicy=true;fittingEpoch++;unsubscribeFittings();};
+  _disposeFittingPolicy=()=>{closedFittingPolicy=true;fittingEpoch++;unsubscribeFittings();leaveSizeUnit();};
   _engineeringScheduler=new EngineeringWorkScheduler({settings:runtimeSettings});
   _engineeringGeometry=new EngineeringGeometryClient({scheduler:_engineeringScheduler,settings:runtimeSettings});
   _sceneRenderer.setEngineeringGeometryClient(_engineeringGeometry,runtimeSettings);
@@ -527,7 +527,7 @@ export function initViewerTab() {
     _lastLoadMeta = buildLoadMeta('route-engine-reconcile', { sourceName: 'route-engine', sourceType: 'route', snapshot,reconcile: summarizeRouteRenderDiff(diff) });
     emit('model-loaded', _lastLoadMeta);
   });
-  _exposeSceneRenderer(_sceneRenderer);addOverlaySwitches(byId('hifi-menu-display'),{after:byId('hifi-toggle-labels')?.closest('label'),status:setViewerStatus});
+  _exposeSceneRenderer(_sceneRenderer);addOverlaySwitches(byId('hifi-menu-display'),{after:byId('hifi-toggle-labels')?.closest('label'),status:setViewerStatus});addSizeSwitch(byId('hifi-menu-display'),{after:byId('hifi-toggle-labels')?.closest('label')});
   _cad.inspectorController.panel=_propertyPanel;if(sidePanel)openComponentPanel(null);
   setViewerStatus('Viewer ready', 'idle');
   _selectionBar=createViewerSelectionBar({container,renderer:_sceneRenderer,cad:()=>_cad,engine:getRouteEngine,selection:()=>sharedSelection.read(),isActive:()=>_viewerActive,components:getSceneComponents,pick:pickDesigner,hud:()=>_hudApi,sharedEdit:()=>_sharedEdit,edit:openCommonGeometryEdit,

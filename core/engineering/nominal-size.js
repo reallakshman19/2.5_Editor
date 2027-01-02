@@ -37,13 +37,23 @@ export function nominalSizeReading(value){
 export function nominalDn(value){
   const text=String(value??'').trim();return nominalSizeToDn(text)??(/^\d+(?:\.\d+)?$/.test(text)?Number(text):null);
 }
-// E-33: one display format for a nominal size, "NPS 8 (DN 200)". A bare number
+// The unit in which the editor writes a size: DN, as its tools ask for it, or NPS where the person chose inches.
+// Only texts follow it. No size in a model, a catalogue query or a PCF does.
+let shown='DN';const watchers=new Set();
+export const sizeUnit=()=>shown;
+export function showSizesIn(unit){const next=unit==='NPS'?'NPS':'DN';if(next===shown)return;shown=next;for(const tell of watchers)tell(next);}
+/** @returns {Function} stops telling */
+export function watchSizeUnit(tell){watchers.add(tell);return ()=>watchers.delete(tell);}
+/** The unit that runtime settings ask for. Settings that say nothing leave the current one. */
+export const unitOfPolicy=policy=>policy?.pipeSizeInches===undefined?shown:policy.pipeSizeInches===1?'NPS':'DN';
+// E-33: one display format for a nominal size, "DN 200 (NPS 8)", or "NPS 8 (DN 200)" in inches. A bare number
 // is the editor's DN convention. Unrecognised text is returned unchanged.
-export function nominalSizeLabel(value){
-  const text=String(value??'').trim();if(!text)return '';
-  const dn=nominalDn(text),nps=dn===null?null:dnToNps(dn);
-  return nps===null?text:'NPS '+npsText(nps)+' (DN '+dn+')';
+const inBoth=value=>{const text=String(value??'').trim(),dn=text?nominalDn(text):null,nps=dn===null?null:dnToNps(dn);return nps===null?{text}:{text,DN:'DN '+dn,NPS:'NPS '+npsText(nps)};};
+export function nominalSizeLabel(value,unit=shown){
+  const size=inBoth(value);return size.DN?unit==='NPS'?size.NPS+' ('+size.DN+')':size.DN+' ('+size.NPS+')':size.text;
 }
+/** The size in the one unit, for a label with little room: "DN 200" or "NPS 8". */
+export function nominalSizeName(value,unit=shown){const size=inBoth(value);return size[unit]??size.text;}
 
 // ASME B36.10M outside diameter (mm) by NPS. Used only where a fitting gives its nominal
 // size but no OD (WT-01 SP-03: a tee branch with no catalogue record).

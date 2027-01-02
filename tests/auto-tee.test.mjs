@@ -22,7 +22,7 @@ async function press(runs,{select=null,defaults,masterDbResolver=there,engine=cr
  if(made)assert.deepEqual(chosen,[made.id]);else assert.equal(engine.getState().model,before,'nothing has changed');
  return {engine,made,said:said.join(),pipes:pipes().map(c=>[...round(c.geometry.ep1),...round(c.geometry.ep2)].join())};
 }
-const placed='ok: Placed an equal tee (BW) for NPS 8 (DN 200), schedule 40',none=why=>'active: No tee yet: '+why;
+const placed='ok: Placed an equal tee (BW) for DN 200 (NPS 8), schedule 40',none=why=>'active: No tee yet: '+why;
 
 test('it finds the place from the run, from the branch and without a selection, whether the run has a point there or not',async()=>{
  const run=[P(0,0),P(2500,0),P(5000,0)],after=['0,0,0,2322,0,0','2678,0,0,5000,0,0','2500,178,0,2500,2000,0'];
@@ -37,15 +37,15 @@ test('it finds the place from the run, from the branch and without a selection, 
 test('its size and end type come from the pipes, the piping class and the project',async()=>{
  for(const size of ['NPS8','NPS 8','8"','DN 200','200'])assert.equal((await press([['H',H,{...S8,size}],['B',B]])).said,placed,size);
  assert.equal((await press([['H',H,{...S8,size:'200'}],['B',B]])).said,placed,'one size written in two ways');
- const reducing=await press([['H',H],['B',B,S4]]);assert.equal(reducing.said,'ok: Placed a reducing tee (BW) for NPS 8 (DN 200) x NPS 4 (DN 100), schedule 40');assert.equal(reducing.pipes[2],'2500,156,0,2500,2000,0');
+ const reducing=await press([['H',H],['B',B,S4]]);assert.equal(reducing.said,'ok: Placed a reducing tee (BW) for DN 200 (NPS 8) x DN 100 (NPS 4), schedule 40');assert.equal(reducing.pipes[2],'2500,156,0,2500,2000,0');
  // The catalogue has no diameter for the branch. An equal tee has that of its run, a reducing one that of the pipe at its end.
  const end=c=>[c.geometry.odMm,c.geometry.branchOdMm,c.geometry.branchWallThicknessMm,c.attributes['BRANCH-OD-SOURCE']];assert.deepEqual(end(reducing.made),[219,114.3,6.02,'BRANCH_PIPE']);assert.deepEqual(end((await press([['H',H],['B',B]])).made),[219,219,8.18,'RUN_OF_EQUAL_TEE']);
  for(const size of ['NPS4','100'])assert.deepEqual(end((await press([['H',H],['B',B,{size}]])).made),[219,114.3,undefined,'NPS_TABLE']);assert.deepEqual(end((await press([['H',H,{size:'NPS8',schedule:'40'}],['B',B,{size:'NPS8'}]])).made).slice(0,2),[219,219]);
- const small={size:'NPS1',schedule:'3000'},socket=await press([['H',H,small],['B',B,small]],{defaults:{teeEndType:'SOCKET_WELD'}});assert.equal(socket.said,'ok: Placed an equal tee (SOCKET_WELD) for NPS 1 (DN 25), schedule 3000');assert.deepEqual(socket.made.geometry.bp,{x:2500,y:22.5,z:0},'one length serves run and branch');
+ const small={size:'NPS1',schedule:'3000'},socket=await press([['H',H,small],['B',B,small]],{defaults:{teeEndType:'SOCKET_WELD'}});assert.equal(socket.said,'ok: Placed an equal tee (SOCKET_WELD) for DN 25 (NPS 1), schedule 3000');assert.deepEqual(socket.made.geometry.bp,{x:2500,y:22.5,z:0},'one length serves run and branch');
  const rules=[{component:'TEE',size:'NPS8',fields:{schedule:'80',subtype:'EQUAL'}}],ruled={...S8,schedule:undefined,catalogueRules:rules};assert.equal((await press([['H',H,ruled],['B',B]],{defaults:{teeEndType:'BW'}})).said,placed.replace('40','80'));
  // A class rule for the run size does not turn a reducing tee into an equal one.
- assert.match((await press([['H',H,ruled],['B',B,S4]])).said,/the catalogue has no single reducing tee \(BW\) for NPS 8 \(DN 200\) x NPS 4 \(DN 100\), schedule 80$/);
- assert.equal((await press([['H',H],['B',B]],{defaults:{teeEndType:'THREADED'}})).said,none('the catalogue has no single equal tee (THREADED) for NPS 8 (DN 200), schedule 40'));
+ assert.match((await press([['H',H,ruled],['B',B,S4]])).said,/the catalogue has no single reducing tee \(BW\) for DN 200 \(NPS 8\) x DN 100 \(NPS 4\), schedule 80$/);
+ assert.equal((await press([['H',H],['B',B]],{defaults:{teeEndType:'THREADED'}})).said,none('the catalogue has no single equal tee (THREADED) for DN 200 (NPS 8), schedule 40'));
 });
 test('where no tee fits the pipes stay whole, and the message says why',async()=>{
  const needs=what=>`it needs a ${what}, see Advanced engineering properties of a pipe in Smart 2D Model`,S10={size:'NPS10',schedule:'40'};
@@ -57,7 +57,7 @@ test('where no tee fits the pipes stay whole, and the message says why',async()=
   ['a pipe there is 150 mm long, and the tee takes 178 mm of it',[['H',H],['B',[P(2500,0),P(2500,150)]]]],
   ['a pipe there is 100 mm long, and the tee takes 178 mm of it',[['H',[P(0,0),P(2600,0)]],['B',B]]],
   [needs('schedule'),[['H',H,{size:'NPS8'}],['B',B]]],[needs('pipe size'),[['H',H,{schedule:'40'}],['B',B,{schedule:'40'}]]],
-  ['the catalogue has no lengths for the equal tee (BW) for NPS 10 (DN 250), schedule 40',[['H',H,S10],['B',B,S10]]],
+  ['the catalogue has no lengths for the equal tee (BW) for DN 250 (NPS 10), schedule 40',[['H',H,S10],['B',B,S10]]],
   ['the catalogue is not available (offline)',[['H',H],['B',B]],{masterDbResolver:away}],
  ])assert.equal((await press(runs,options)).said,none(why));
  const small={size:'NPS1',schedule:'3000'};assert.equal((await press([['H',H,small],['B',[P(2500,0),P(2500,20)],small]],{defaults:{teeEndType:'SOCKET_WELD'}})).said,none('a pipe there is 20 mm long, and the tee takes 22.5 mm of it'));

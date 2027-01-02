@@ -5,7 +5,7 @@ import {nativeConversionRecord} from '../../formats/dxf/semantic/native-piping-c
 import {nativePipingGeometry} from '../../formats/dxf/semantic/native-piping-geometry.js';
 import {resolveEngineeringUnitPolicy} from '../../formats/dxf/semantic/piping-semantic-projector.js';
 import {pipeSectionChoices} from '../../core/engineering/pipe-section.js';
-import {npsToDn} from '../../core/engineering/nominal-size.js';
+import {nominalSizeLabel,npsToDn} from '../../core/engineering/nominal-size.js';
 import {appendSteelConversion,steelConversionHost} from '../ui/cad/steel-conversion-panel.js';
 import {el,select,number,readNumber,text} from '../ui/steel-fields.js';
 import {activeSettings} from '../../core/workspaces/index.js';
@@ -44,7 +44,7 @@ export function openToModel(host,{session,entities,getEngine,status,showModel}){
  function pipe(){
   const form=el('form'),unit=resolveEngineeringUnitPolicy(doc),rows=pipeSectionChoices(),message=el('div'),lines=entities.filter(e=>LINES.has(String(e.type).toUpperCase()));message.setAttribute('role','status');
   body.append(el('p',lines.length?lines.length===1?'The line becomes a pipe along the same path.':lines.length+' lines become pipes along the same path.':'Select lines or polylines to make pipes.'));if(!lines.length)return;
-  const sizes=[...new Set(rows.map(r=>r.nps))],size=rows.length?select(form,'Nominal size',sizes.map(n=>[n,'NPS '+n+(npsToDn(n)?' · DN '+npsToDn(n):'')]),last.nps??(sizes.includes('6')?'6':sizes[0])):null,schedule=size&&select(form,'Schedule',[]);
+  const sizes=[...new Set(rows.map(r=>r.nps))],size=rows.length?select(form,'Nominal size',sizes.map(n=>[n,nominalSizeLabel('NPS '+n)]),last.nps??(sizes.includes('6')?'6':sizes[0])):null,schedule=size&&select(form,'Schedule',[]);
   const fill=()=>{const list=rows.filter(r=>r.nps===size.value);schedule.replaceChildren(...list.map(r=>{const o=el('option',r.schedule+' · '+r.odMm+' × '+r.wallThicknessMm+' mm');o.value=r.schedule;return o;}));schedule.value=list.some(r=>r.schedule===last.schedule)?last.schedule:list.some(r=>r.schedule==='40')?'40':list[0]?.schedule;};if(size){size.onchange=fill;fill();}
   // Without the pipe table the same three values are typed.
   const dn=size?null:number(form,'Nominal size (DN)'),od=size?null:number(form,'Outside diameter (mm)'),wall=size?null:number(form,'Wall (mm)');

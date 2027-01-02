@@ -27,8 +27,8 @@ test('E-08: an unresolved fitting says which check failed',()=>{
 });
 
 test('E-06/E-07: a bare size number is reported as DN with its NPS',()=>{
- const r=nominalSizeReading('8');assert.equal(r.bare,true);assert.match(r.message,/read as NPS 1\/4 \(DN 8\).*Write NPS8/);
- assert.deepEqual([nominalSizeReading('NPS8').bare,nominalSizeReading('NPS8').label],[false,'NPS 8 (DN 200)']);
+ const r=nominalSizeReading('8');assert.equal(r.bare,true);assert.match(r.message,/read as DN 8 \(NPS 1\/4\).*Write NPS8/);
+ assert.deepEqual([nominalSizeReading('NPS8').bare,nominalSizeReading('NPS8').label],[false,'DN 200 (NPS 8)']);
  assert.equal(nominalSizeReading(''),null);assert.equal(nominalSizeReading('abc'),null);
 });
 
@@ -53,10 +53,10 @@ import {componentTreeLabel,hostSpanLabel} from '../js/ui/engineering-readable-la
 import {contextCompatibility} from '../data/catalogue/discovery.js';
 test('E-34: tree rows and host spans show size, length and end points',()=>{
  const pipe={id:'route:0811cb79-bca8:seg:d1018202-aaaa',type:'PIPE',attributes:{SIZE:'NPS8'},geometry:{ep1:{x:0,y:0,z:1000},ep2:{x:3000,y:0,z:1000}}};
- assert.equal(componentTreeLabel(pipe),'PIPE · d1018202… · NPS 8 (DN 200) · 3000 mm · (0,0,1000)→(3000,0,1000)');
+ assert.equal(componentTreeLabel(pipe),'PIPE · d1018202… · DN 200 (NPS 8) · 3000 mm · (0,0,1000)→(3000,0,1000)');
  assert.equal(componentTreeLabel({id:'S-07',type:'SUPPORT',attributes:{'SUPPORT-NAME':'S-07'},geometry:{origin:{x:5,y:6,z:7}}}),'SUPPORT · S-07 · at (5,6,7)');
  const route={spec:{size:'NPS6'},nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:0,y:2500,z:0}]};
- assert.equal(hostSpanLabel(route,{id:'seg-1',from:'a',to:'b'}),'PIPE seg-1 · NPS 6 (DN 150) · 2500 mm · (0,0,0)→(0,2500,0)');
+ assert.equal(hostSpanLabel(route,{id:'seg-1',from:'a',to:'b'}),'PIPE seg-1 · DN 150 (NPS 6) · 2500 mm · (0,0,0)→(0,2500,0)');
 });
 test('E-20: an olet record cannot confirm the header size',()=>{
  const c=contextCompatibility({component:'OLET',size:'150',nominalNps:'6'},{SIZE:'NPS6'});
