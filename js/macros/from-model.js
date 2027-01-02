@@ -24,6 +24,14 @@ function guideText({guideType,points,options={}}){
 }
 const TRANSFORM={mirror:t=>opt('PIVOT',pt(t.pivot))+opt('ANGLE',num(t.angle)),scale:t=>opt('PIVOT',pt(t.pivot))+opt('FACTOR',num(t.factor)),array:t=>opt('DELTA',pt(t.delta))+opt('COUNT',t.count),stretch:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),trim:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),extend:t=>opt('END',t.endpoint)+opt('POINT',pt(t.point)),break:t=>opt('POINT',pt(t.point)),offset:t=>opt('DISTANCE',num(t.distance)),explode:()=>'',
  join:()=>' WITH=PICKED2',matchprop:()=>' WITH=PICKED2',fillet:t=>' WITH=PICKED2'+opt('RADIUS',num(t.radius)),chamfer:t=>' WITH=PICKED2'+opt('DISTANCE1',num(t.distance1))+opt('DISTANCE2',num(t.distance2))};
+/** What was done by clicks on guide lines, for one guide or for several. */
+function clickText(e,pick){
+ const all=words=>({lines:[pick(e.ids),...e.ids.map((_,i)=>'GUIDE_EDIT PICKED'+(i+1)+' '+words)]}),at=e.point?opt('AT',pt(e.point)):'';
+ if(e.kind==='MIRROR')return all('MIRROR'+opt('FROM',pt(e.from))+opt('TO',pt(e.to))+opt('KEEP',e.keep?'YES':'NO'));
+ if(e.kind==='SCALE'||e.kind==='ARRAY')return all(e.kind+TRANSFORM[e.kind.toLowerCase()](e));
+ if(e.ids.length<2)return all(e.kind+at+(e.kind==='OFFSET'?opt('DISTANCE',num(e.distance)):''));
+ const [a,b]=e.ids,one=a===b;return {lines:[pick(one?[a]:[a,b]),'GUIDE_EDIT PICKED1 '+e.kind+' WITH=PICKED'+(one?1:2)+at+(e.point2?opt('AT2',pt(e.point2)):'')+(e.kind==='FILLET'?opt('RADIUS',num(e.radius)):e.kind==='CHAMFER'?opt('DISTANCE1',num(e.distance1))+opt('DISTANCE2',num(e.distance2)):'')]};
+}
 const WAYS={translate:c=>'MOVE_PART @'+pt(c.delta),copy:c=>(c.count||1)===1?'COPY_PART @'+pt(c.delta):null,rotate:c=>'ROTATE_PART '+num(c.angle)+opt('PIVOT',pt(c.pivot))+opt('AXIS',c.axis),stretch:c=>'STRETCH_PART @'+pt(c.delta)+opt('END',c.end==='start'?0:1),delete:()=>'DELETE_PART',set:c=>c.values?.material&&Object.keys(c.values).length===1?'MATERIAL PICKED '+words(c.values.material):null};
 /** An outlet with the dimensions of its catalogue row. Dimensions typed by hand and a branch pipe drawn with it have no words. */
 function outletText(p,model){
@@ -58,6 +66,7 @@ export function modelLines(command,before,after,parts){
   const made=newIn(after.guides,before.guides)[0],g=made&&projectDimensionGuides(after.routes,after.components,[made])[0]?.annotation;if(!g)return null;const [a,b]=g.definition,line=g.segments.find(s=>Math.hypot(s[0].x-a.x,s[0].y-a.y)>1e-6&&Math.hypot(s[0].x-b.x,s[0].y-b.y)>1e-6)||[a];
   return {lines:['DIM_ALIGNED '+[a,b,line[0]].map(q=>pt(q)).join(' ')+opt('HEIGHT',g.height)]};
  }
+ if(first.type==='GUIDE_TRANSFORM'&&p.transform.kind==='replace')return clickText(p.transform.edit,pick);
  if(first.type==='GUIDE_TRANSFORM'){const t=p.transform,make=TRANSFORM[t.kind];return make?{lines:[pick([p.id,...(t.otherId?[t.otherId]:[])]),'GUIDE_EDIT PICKED1 '+t.kind.toUpperCase()+make(t)]}:null;}
  if(first.type==='GUIDE_MOVE'&&p.delta)return {lines:[pick([p.id]),'MOVE_PART @'+pt(p.delta)]};
  if(first.type==='GUIDE_DELETE')return {lines:[pick([p.id]),'DELETE_PART']};

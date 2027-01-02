@@ -24,6 +24,8 @@ export class Hand extends Person{
  async press(sel){await this.page.locator(sel).click();await this.page.waitForTimeout(80);await this.settle();}
  /** Picks what is at a point; no tool is active. */
  async pick(x,y,o){await this.click(x,y,o);await this.until(()=>this.picked(),ids=>ids.length>0,'something picked at '+[x,y]);}
+ /** What the right button offers at a point while a tool runs. */
+ async menu(name,x,y){const p=await this.spot(x,y);await this.page.mouse.move(p.x,p.y,{steps:3});await this.page.mouse.click(p.x,p.y,{button:'right'});const m=this.page.locator('.designer-context-menu[role=menu]');await m.waitFor();await this.offered?.(name);await m.getByRole('menuitem',{name,exact:true}).click();await m.waitFor({state:'detached'});await this.page.waitForTimeout(120);await this.settle();}
  /** Starts a tool from its button on the rail, or by its short name. */
  async tool(id=this.toolId,{typed=false}={}){
   const c=command(id),run=c.runs.model,at=run.indexOf(':'),kind=run.slice(0,at),arg=run.slice(at+1);

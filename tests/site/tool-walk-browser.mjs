@@ -43,6 +43,8 @@ class Walker extends Hand{
  async change(v,b){await this.step('the change form');await this.still(()=>super.change(v,b));await this.step('changed '+JSON.stringify(v));}
  async bar(n){await this.still(()=>super.bar(n));await this.step('pressed '+n+' in the bar');}
  async right(x,y){const p=await this.at([x,y,0]);await this.page.mouse.move(p.x,p.y,{steps:3});await this.page.mouse.click(p.x,p.y,{button:'right'});await this.page.waitForTimeout(300);await this.step(`right click at ${x}, ${y}`);}
+ async offered(){await this.step('what the right button offers');}
+ async menu(n,x,y){await super.menu(n,x,y);await this.step('chose '+n);}
  async looks(name){const l=await look(this.page);this.log.push({what:'how '+name+' looks',bad:l.bad,seen:l.seen});}
 }
 const queue=WALKS.filter((w,i)=>(only?only.some(o=>w.id===o||w.id.startsWith(o+'-')):i%shares===share-1)),done=[];

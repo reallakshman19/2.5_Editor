@@ -1,5 +1,6 @@
 // What the Smart 2D Model commands of macro-smart-2d.js do. Every one goes through the same planning and the same engine
 // command as its tool on the screen. Catalogue values come from the catalogue; what is missing is an error, never a guess.
+import {clickCommand} from '../core/engineering/guide-clicks.js';
 import {dimensionAxis} from '../core/engineering/note-geometry.js';
 import {createCommand,CommandTypes} from '../editor/command-types.js';
 import {uid} from '../editor/route-engine-utils.js';
@@ -140,6 +141,15 @@ const COMMANDS={
  MOVE_PART:(s,a)=>edit(s,a,'move'),COPY_PART:(s,a)=>edit(s,a,'copy'),ROTATE_PART:(s,a)=>edit(s,a,'rotate'),STRETCH_PART:(s,a)=>edit(s,a,'stretch'),DELETE_PART:(s,a)=>edit(s,a,'delete'),
  async GUIDE_EDIT(s,{opts,values}){
   const g=s.guide(values[0]),kind=String(values[1]||'').toLowerCase(),n=(k,o)=>num(opts[k],k,o),at=k=>vector(opts[k],k);let transform;
+  // A click on the screen: the same edit as the click made, at the same place.
+  if(has(opts.AT)&&/^(trim|extend|offset|fillet|chamfer)$/.test(kind)||kind==='join'||kind==='mirror'&&has(opts.TO)){
+   const two=has(opts.WITH)?s.guide(opts.WITH).id:null,op={kind:kind.toUpperCase(),ids:two?[g.id,two]:[g.id],...(has(opts.AT)?{point:at('AT')}:{}),...(has(opts.AT2)?{point2:at('AT2')}:{})};
+   if(['join','fillet','chamfer'].includes(kind)&&!two)throw Error(kind.toUpperCase()+' needs WITH=id of the other line');
+   if(kind==='offset')op.distance=n('DISTANCE',{positive:true});if(kind==='fillet')op.radius=n('RADIUS');
+   if(kind==='chamfer'){op.distance1=n('DISTANCE1',{positive:true});op.distance2=has(opts.DISTANCE2)?n('DISTANCE2',{positive:true}):op.distance1;}
+   if(kind==='mirror')Object.assign(op,{from:at('FROM'),to:at('TO'),keep:/^(1|YES|TRUE)$/i.test(opts.KEEP||'NO')});
+   return s.send(CommandTypes.GUIDE_TRANSFORM,clickCommand(s.model(),op,()=>uid('guide')),'Guide '+g.id+': '+kind+' done');
+  }
   switch(kind){
    case 'mirror':transform={kind,pivot:at('PIVOT'),angle:n('ANGLE')};break;
    case 'scale':transform={kind,pivot:at('PIVOT'),factor:n('FACTOR',{positive:true})};break;
@@ -147,11 +157,11 @@ const COMMANDS={
    case 'stretch':case 'trim':case 'extend':transform={kind,endpoint:n('END'),point:at('POINT')};break;
    case 'break':transform={kind,point:at('POINT')};break;
    case 'offset':transform={kind,distance:n('DISTANCE')};break;
-   case 'join':case 'matchprop':transform={kind,otherId:s.guide(opts.WITH||opts.FROM).id};break;
+   case 'matchprop':transform={kind,otherId:s.guide(opts.WITH||opts.FROM).id};break;
    case 'fillet':transform={kind,otherId:s.guide(opts.WITH).id,radius:n('RADIUS',{positive:true})};break;
    case 'chamfer':transform={kind,otherId:s.guide(opts.WITH).id,distance1:n('DISTANCE1',{positive:true}),distance2:n(has(opts.DISTANCE2)?'DISTANCE2':'DISTANCE1',{positive:true})};break;
    case 'explode':transform={kind};break;
-   default:throw Error('Usage: GUIDE_EDIT id MIRROR PIVOT= ANGLE= | SCALE PIVOT= FACTOR= | ARRAY DELTA= COUNT= | STRETCH|TRIM|EXTEND END=0|1 POINT= | BREAK POINT= | OFFSET DISTANCE= | JOIN|MATCHPROP WITH= | FILLET WITH= RADIUS= | CHAMFER WITH= DISTANCE1= DISTANCE2= | EXPLODE');
+   default:throw Error('Usage: GUIDE_EDIT id MIRROR PIVOT= ANGLE= | SCALE PIVOT= FACTOR= | ARRAY DELTA= COUNT= | STRETCH|TRIM|EXTEND END=0|1 POINT= | BREAK POINT= | OFFSET DISTANCE= | JOIN|MATCHPROP WITH= | FILLET WITH= RADIUS= | CHAMFER WITH= DISTANCE1= DISTANCE2= | EXPLODE. As a click does it: TRIM|EXTEND AT=x,y | OFFSET AT= DISTANCE= | FILLET|CHAMFER WITH= AT= AT2= | MIRROR FROM= TO= KEEP=YES');
   }
   const copies=kind==='array'?transform.count:['break','fillet','chamfer'].includes(kind)?1:kind==='explode'?(g.planar?.vertices.length??(g.path?.definition.length??1)-1)-1:0;if(kind==='array'&&(!Number.isInteger(copies)||copies>1000))throw Error('COUNT must be a whole number up to 1000');
   return s.send(CommandTypes.GUIDE_TRANSFORM,{id:g.id,transform,...(copies>0?{copyIds:Array.from({length:copies},()=>uid('guide'))}:{})},'Guide '+g.id+': '+kind+' done');

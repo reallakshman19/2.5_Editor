@@ -85,7 +85,8 @@ export function createPipeDrawing({
     const payload = finishPolylineDraftPayload(state.draft || {});
     if (!payload.ok) { store.patch({ errors: payload.errors || [] }); trace('POLYLINE_COMMIT_FAIL', { errors: payload.errors || [] }, false); return; }
     const engine=shellApi.getRouteEngine?.(),generation=getGeneration();
-    const current=()=>generation===getGeneration()&&store.getState().mode==='polyline-draw'&&store.getState().draft===state.draft&&!isCadActive()&&shellApi.getRouteEngine?.()===engine;
+    // The mouse may move on while the run is made; only another point makes it another run.
+    const current=()=>generation===getGeneration()&&store.getState().mode==='polyline-draw'&&store.getState().draft?.points===state.draft.points&&!isCadActive()&&shellApi.getRouteEngine?.()===engine;
     const finish = () => {
       store.patch({ mode: 'idle', draft: null, draftPoints: [], currentPreviewPoint: null, errors: [], pipeConnection: null });
       trace('POLYLINE_COMMIT', { points: payload.points.length, segments: payload.segments.length }, true);

@@ -173,6 +173,8 @@ export function createSelectionBar(options){
    if(kind==='swap'&&!(subject.kind==='attachment'&&['VALVE','ELBOW'].includes(subject.part.type)))return status('Pick a valve or an elbow to swap','active');
    return kind==='match'?changer.match():changer.open(kind==='swap'?{field:'subtype',scope:'PARTS'}:{});
   },changeTo:want=>changer.open(want),close:()=>{changer.close();if(!running){end();show();}},isOpen:()=>Boolean(mode||drag||changer.isOpen()),
+  /** What a right click offers while a part is moved, copied, turned or stretched. */
+  actions:()=>mode&&!running?{finish:changed()?()=>void commit():null,cancel}:null,
   captureDraft(){if(!mode||running||!subject?.native)return null;const s=source();return {engine:s.session,model:s.session.document,revision:s.session.document.revision,componentId:s.ids.at(-1),selectionIds:[...s.ids],intent:draftOf(mode,turnPoint())};},
   /** Goes on with a change begun in the numeric panel of 3D Edit, with the same point, axis lock and grid. */
   resume(d){

@@ -34,7 +34,7 @@ export function lazySelectionBar(options){
   },
   /** Opens the list of what follows from a new size, class or section. False when another tool is open. */
   changeTo(want){const s=options.source();if(!s||s.native||options.busy()||bar?.isOpen())return false;void load().then(b=>{if(!b)return;b.refresh();requestAnimationFrame(()=>requestAnimationFrame(()=>b.changeTo(want)));});return true;},
-  close(){rest();bar?.close();},isOpen:()=>Boolean(bar?.isOpen()),captureDraft:()=>bar?.captureDraft()??null,
+  close(){rest();bar?.close();},isOpen:()=>Boolean(bar?.isOpen()),actions:()=>bar?.actions()||null,captureDraft:()=>bar?.captureDraft()??null,
   destroy(){gone=true;rest();for(const e of ['pointerup','keyup'])window.removeEventListener(e,first,true);bar?.destroy();bar=null;}};
  return api;
 }

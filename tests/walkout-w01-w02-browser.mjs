@@ -34,10 +34,10 @@ export async function runWalkoutBatchOne(context,address){
   await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.locator('[data-view="'+view+'"]').click();await frames();
   const before=await read(),old=before.guides||[],ids=new Set(old.map(g=>g.id));
   await page.locator('#hifi-tool-'+tool).click();
-  const planeField=page.locator('[data-field="guidePlane"]'),offsetField=page.locator('[data-field="guidePlaneOffset"]');
+  const planeField=page.locator('.edit-strip').getByLabel('Working plane',{exact:true}),offsetField=page.locator('.edit-strip').getByLabel({XY:'Level (mm)',XZ:'At Y (mm)',YZ:'At X (mm)'}[plane],{exact:true});
   await planeField.waitFor({state:'visible'});assert.equal(await planeField.inputValue(),plane);
   const offset=await page.evaluate(async({direction})=>{const {SCALE}=await import('/geometry/pipe-geometry.js'),t=window.__viewerShell.renderer._controls.target,v=[t.x,t.y,t.z];return Math.round(v.reduce((sum,c,i)=>sum+c*direction[i],0)/SCALE);},{direction:WCS_SCENE_DIRECTION[fixed.toUpperCase()]});
-  await offsetField.fill(String(offset));if(kind==='POLYGON')await page.locator('[data-field="guideSides"]').fill('5');await frames();
+  await offsetField.fill(String(offset));await offsetField.blur();if(kind==='POLYGON'){const sides=page.locator('.edit-strip').getByLabel('Sides (3 to 64)',{exact:true});await sides.fill('5');await sides.blur();}await frames();
   const clicks=await page.evaluate(async({axis,offset,directions})=>{
    const {SCALE}=await import('/geometry/pipe-geometry.js'),r=window.__viewerShell.renderer,T=r.getThree(),canvas=r._renderer.domElement,b=canvas.getBoundingClientRect(),cam=r._camera;cam.updateMatrixWorld(true);
    const world=v=>Object.fromEntries(['x','y','z'].map(k=>{const d=directions[k.toUpperCase()];return [k,(v.x*d[0]+v.y*d[1]+v.z*d[2])/SCALE];}));
