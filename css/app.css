@@ -2767,7 +2767,6 @@ body {
   font-size: 10px;
   font-family: var(--font-code);
 }
-.hud-say { margin: 0; padding: 7px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text-primary); border-bottom: 1px solid var(--steel); }
 /* The box of a tool in Smart 2D Model: letters that can be read. */
 #hifi-shell[data-mode="model"] .hud-header-icon { font-size: 14px; }
 #hifi-shell[data-mode="model"] .hud-header-title { font-family: var(--font-ui); font-size: 12.5px; letter-spacing: 0; }
