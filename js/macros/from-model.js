@@ -11,8 +11,12 @@ const pipeText=route=>{const s=route.spec||{},line=routeLineNumber(route);return
 const steelText=route=>{const m=readSteelMember(route.spec?.custom||{}),tray=Boolean(m.section&&isTray(m.section)),grade=m.grade||route.spec?.material||'',prefix=/^(\D*?)\d*$/.exec(m.mark||'')?.[1];
  return (tray?'TRAY ':'STEEL PROFILE ')+pt(route.nodes[0])+' '+pt(route.nodes.at(-1))+opt('SECTION',m.sectionId)+opt('GRADE',grade)+(m.rollDeg?opt('ROLL',num(m.rollDeg)):'')+opt('POINT',m.insertionPoint)+(tray?'':opt('PREFIX',prefix));};
 function solidText(c){
- const g=c.geometry,material=opt('MATERIAL',c.attributes?.MATERIAL);
+ const g=c.geometry,material=opt('MATERIAL',c.attributes?.MATERIAL),name=opt('NAME',c.attributes?.NAME);
  if(g.kind==='WALL'){const [a,b]=wallLine(c);return 'WALL '+pt(a)+' '+pt(b)+opt('HEIGHT',num(g.heightMm))+opt('THICKNESS',num(g.thicknessMm))+material;}
+ if(g.kind==='REVOLVE')return 'REVOLVE '+g.profile.map(([r,z])=>num(r)+','+num(z)).join(' ')+opt('ORIGIN',pt(g.origin))+(g.phiLengthDeg&&g.phiLengthDeg<360?opt('PHI',num(g.phiLengthDeg)):'')+material+name;
+ if(g.kind==='TUBE')return 'TUBE '+(g.path??g.points).map(([x,y,z])=>[num(x),num(y),num(z)].join(',')).join(' ')+opt('ORIGIN',pt(g.origin))+opt('RADIUS',num(g.radiusMm))+material+name;
+ if(g.kind==='COIL')return 'COIL '+pt(g.origin)+opt('RADIUS',num(g.radiusMm))+opt('HEIGHT',num(g.heightMm))+opt('TURNS',num(g.turns))+material+name;
+ if(g.kind==='MESH_GRID')return 'MESH_GRID '+pt(g.origin)+opt('WIDTH',num(g.widthMm))+opt('DEPTH',num(g.depthMm))+opt('HEIGHT',num(g.heightMm))+material+name;
  if(!['SLAB','EXTRUSION'].includes(g.kind)||!g.outline)return null;const axes=solidAxes(g);return (g.kind==='SLAB'?'SLAB ':'EXTRUDE ')+g.outline.map(([x,y])=>pt(localToModel(g,axes,[x,y,0]))).join(' ')+opt(g.kind==='SLAB'?'THICKNESS':'HEIGHT',num(g.heightMm))+material;
 }
 const GUIDES=new Set(['RECTANGLE','CIRCLE','ARC','POLYGON','ELLIPSE','HATCH','DIM_LINEAR','DIM_ALIGNED','DIM_RADIUS','MTEXT','LEADER']);

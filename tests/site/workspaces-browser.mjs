@@ -18,7 +18,7 @@ async function switching(){
  const before=await model(page),plant=await tools(page),exports=await entries(page,'export'),checks=await entries(page,'check');assert.ok(plant.includes('Pipe')&&plant.includes('Steel')&&exports.includes('PCF')||exports.some(e=>/PCF/.test(e)));
  const asked=site.asked.length;await choose(page,'general-3d');assert.ok(site.asked.length>asked,'the settings are fetched on first use');
  assert.equal(await model(page),before);assert.deepEqual(await tools(page),['Select','Wall','Slab','Opening','Extrude','Profile','Object','Array','Material','Catalogue','Modify','Guide','Note','Measure']);
- const now=await entries(page,'export');assert.ok(now.some(e=>/GLB/.test(e)));assert.ok(!now.some(e=>/PCF|UXML|LFEA|LAFEA/i.test(e)),now.join());assert.deepEqual((await entries(page,'check')).sort(),['Contacts','Quantities']);
+ const now=await entries(page,'export');assert.ok(now.some(e=>/GLB/.test(e)));assert.ok(now.some(e=>/UXML/.test(e)));assert.ok(!now.some(e=>/PCF|LFEA|LAFEA/i.test(e)),now.join());assert.deepEqual((await entries(page,'check')).sort(),['Contacts','Quantities']);
  await page.click('#hifi-mode-draw');const drawing=await tools(page);assert.ok(drawing.includes('Line')&&drawing.includes('Polyline'),drawing.join());await page.click('#hifi-btn-piping');
  await typed(page,'V');await page.waitForFunction(()=>/tool of the Plant workspace/.test(document.getElementById('hifi-status-text').textContent));
  await page.click('#hifi-tab-three-edit');await page.waitForSelector('[data-command-id="3d.move"]');assert.equal(await page.locator('[data-command-id="3d.reroute-pipe"]').evaluate(b=>b.checkVisibility()),false);await page.click('#hifi-btn-piping');

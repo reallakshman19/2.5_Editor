@@ -19,7 +19,7 @@ import {isSolidRecord,solidName} from '../core/engineering/solid-edit.js';
 import {shapeRecord,wallGeometry,outlineGeometry,isWall} from '../core/engineering/shape-solid.js';
 import {openingPlace,openingValues,openingFits} from '../core/engineering/wall-openings.js';
 import {SHAPE_VALUES,boxOutline} from '../core/engineering/shape-values.js';
-import {NAMED_MATERIALS} from '../core/engineering/named-materials.js';
+import {NAMED_MATERIALS,anySolidMaterial} from '../core/engineering/named-materials.js';
 import {createSteelMemberRoute} from '../core/engineering/steel-member.js';
 import {nextSteelMark} from '../formats/dxf/semantic/steel-from-drawing.js';
 import {isTray,steelSection} from '../data/catalogue/steel-catalogue.js';
@@ -120,6 +120,27 @@ const COMMANDS={
   s.ctx.lastPoint=p.at(-1);return addSolids(s,p.slice(1).map((b,i)=>shapeRecord('shape:'+globalThis.crypto.randomUUID(),wallGeometry(p[i],b,size),{material})),plural(p.length-1,'wall')+' added');
  },
  SLAB:(s,a)=>outline(s,a,'SLAB'),EXTRUDE:(s,a)=>outline(s,a,'EXTRUSION'),
+ async REVOLVE(s,{opts,values}){
+  const pts=values.map(v=>v.split(',').map(Number)).filter(p=>p.length>=2&&p.every(Number.isFinite));
+  if(pts.length<2)throw Error('Usage: REVOLVE r1,z1 r2,z2 … [ORIGIN=x,y,z XAXIS= YAXIS= ZAXIS= PHI=360 SEGMENTS=36 MATERIAL=]');
+  const v=SHAPE_VALUES.REVOLVE,o=has(opts.ORIGIN)?vector(opts.ORIGIN,'ORIGIN'):{x:0,y:0,z:0};
+  const xAxis=has(opts.XAXIS)?vector(opts.XAXIS,'XAXIS'):{x:1,y:0,z:0},zAxis=has(opts.ZAXIS)?vector(opts.ZAXIS,'ZAXIS'):{x:0,y:0,z:1};
+  return addSolids(s,[shapeRecord('shape:'+globalThis.crypto.randomUUID(),{kind:'REVOLVE',origin:o,xAxis,zAxis,profile:pts,phiStartDeg:has(opts.PHISTART)?num(opts.PHISTART,'PHISTART'):0,phiLengthDeg:has(opts.PHI)?num(opts.PHI,'PHI',{positive:true}):v.phiLengthDeg,segments:has(opts.SEGMENTS)?num(opts.SEGMENTS,'SEGMENTS',{positive:true}):v.segments},{name:opts.NAME?wordsOf(opts.NAME):undefined,material:materialOf(opts,v)})],'Revolve added');
+ },
+ async TUBE(s,{opts,values}){
+  const pts=values.map(v=>v.split(',').map(Number)).filter(p=>p.length>=3&&p.slice(0,3).every(Number.isFinite));
+  if(pts.length<2)throw Error('Usage: TUBE x1,y1,z1 x2,y2,z2 … [RADIUS=140 BEND=280 MODE=fillet_elbow|catmull_rom MATERIAL=]');
+  const v=SHAPE_VALUES.TUBE,o=has(opts.ORIGIN)?vector(opts.ORIGIN,'ORIGIN'):{x:0,y:0,z:0};
+  return addSolids(s,[shapeRecord('shape:'+globalThis.crypto.randomUUID(),{kind:'TUBE',origin:o,xAxis:{x:1,y:0,z:0},zAxis:{x:0,y:0,z:1},path:pts,radiusMm:has(opts.RADIUS)?num(opts.RADIUS,'RADIUS',{positive:true}):v.radiusMm,bendRadiusMm:has(opts.BEND)?num(opts.BEND,'BEND',{positive:true}):v.bendRadiusMm,cornerMode:opts.MODE==='catmull_rom'?'catmull_rom':'fillet_elbow',closed:/^(1|true|yes)$/i.test(opts.CLOSED||'')},{name:opts.NAME?wordsOf(opts.NAME):undefined,material:materialOf(opts,v)})],'Tube added');
+ },
+ async COIL(s,{opts,values}){
+  const v=SHAPE_VALUES.COIL,o=values[0]?points([values[0]],s.ctx)[0]:{x:0,y:0,z:0};
+  return addSolids(s,[shapeRecord('shape:'+globalThis.crypto.randomUUID(),{kind:'COIL',origin:o,xAxis:{x:1,y:0,z:0},zAxis:has(opts.ZAXIS)?vector(opts.ZAXIS,'ZAXIS'):{x:0,y:0,z:1},radiusMm:has(opts.RADIUS)?num(opts.RADIUS,'RADIUS',{positive:true}):v.radiusMm,wireRadiusMm:has(opts.WIRE)?num(opts.WIRE,'WIRE',{positive:true}):v.wireRadiusMm,heightMm:has(opts.HEIGHT)?num(opts.HEIGHT,'HEIGHT',{positive:true}):v.heightMm,turns:has(opts.TURNS)?num(opts.TURNS,'TURNS',{positive:true}):v.turns},{name:opts.NAME?wordsOf(opts.NAME):undefined,material:materialOf(opts,v)})],'Coil added');
+ },
+ async MESH_GRID(s,{opts,values}){
+  const v=SHAPE_VALUES.MESH_GRID,o=values[0]?points([values[0]],s.ctx)[0]:{x:0,y:0,z:0};
+  return addSolids(s,[shapeRecord('shape:'+globalThis.crypto.randomUUID(),{kind:'MESH_GRID',origin:o,xAxis:has(opts.XAXIS)?vector(opts.XAXIS,'XAXIS'):{x:1,y:0,z:0},zAxis:has(opts.ZAXIS)?vector(opts.ZAXIS,'ZAXIS'):{x:0,y:0,z:1},widthMm:has(opts.WIDTH)?num(opts.WIDTH,'WIDTH',{positive:true}):v.widthMm,depthMm:has(opts.DEPTH)?num(opts.DEPTH,'DEPTH',{positive:true}):v.depthMm,heightMm:has(opts.HEIGHT)?num(opts.HEIGHT,'HEIGHT',{positive:true}):v.heightMm},{name:opts.NAME?wordsOf(opts.NAME):undefined,material:materialOf(opts,v)})],'Mesh grid added');
+ },
  async OPENING(s,{opts,values}){
   const kind=String(values[0]||opts.KIND||'DOOR').toUpperCase(),size=SHAPE_VALUES.OPENING[kind];if(!size)throw Error('OPENING needs DOOR, WINDOW or OPENING');const [wall]=s.parts(list(opts.WALL),{});if(!isWall(wall))throw Error('OPENING needs WALL=id of a wall');
   const width=has(opts.WIDTH)?num(opts.WIDTH,'WIDTH',{positive:true}):size.widthMm,at=openingPlace(wall,num(opts.ALONG,'ALONG, the distance of its middle from the start of the wall,'),width);if(at===null)throw Error('This wall is too short for '+width+' mm');
@@ -127,7 +148,7 @@ const COMMANDS={
   return s.send(CommandTypes.EDIT_SOLIDS,{operation:'opening',ids:[wall.id],openingId:'opening:'+globalThis.crypto.randomUUID(),values:v},kind.toLowerCase()+' made in '+solidName(wall));
  },
  async MATERIAL(s,{values,opts}){
-  const name=wordsOf(opts.NAME||values.at(-1)),row=NAMED_MATERIALS.find(m=>m.name.toUpperCase()===name.toUpperCase());if(!row)throw Error('Choose one of: '+NAMED_MATERIALS.map(m=>m.name).join(', '));
+  const name=wordsOf(opts.NAME||values.at(-1)),row=anySolidMaterial(name);if(!row)throw Error('Choose one of: '+NAMED_MATERIALS.map(m=>m.name).join(', '));
   const parts=s.parts(values.length>1?list(values[0]):[]);if(!parts.every(isSolidRecord))throw Error('MATERIAL works on walls, slabs and objects');return s.send(CommandTypes.EDIT_SOLIDS,{operation:'set',ids:parts.map(p=>p.id),values:{material:row.name}},row.name+' given to '+plural(parts.length,'part'));
  },
  CHANGE:(s,{opts,values})=>change(s,s.parts(list(values[0]),opts),wanted(opts),opts),
@@ -177,7 +198,7 @@ const COMMANDS={
  AUTO_BEND:(s,a,before)=>auto(s,a,before,autoBendRouteOp,'AUTO_BEND'),AUTO_TEE:(s,a,before)=>auto(s,a,before,autoTeeRouteOp,'AUTO_TEE'),
 };
 function picked(s,ids){s.ctx.select?.(ids);const chosen=new Set(ids);return {message:pickText(s.model(),s.components().filter(c=>chosen.has(c.id))),count:ids.length};}
-function materialOf(opts,first){if(!has(opts.MATERIAL))return first.material;const name=wordsOf(opts.MATERIAL),row=NAMED_MATERIALS.find(m=>m.name.toUpperCase()===name.toUpperCase());if(!row)throw Error('Choose one of: '+NAMED_MATERIALS.map(m=>m.name).join(', '));return row.name;}
+function materialOf(opts,first){if(!has(opts.MATERIAL))return first.material;const name=wordsOf(opts.MATERIAL),row=anySolidMaterial(name);if(!row)throw Error('Choose one of: '+NAMED_MATERIALS.map(m=>m.name).join(', '));return row.name;}
 const addSolids=(s,components,message)=>s.send(CommandTypes.EDIT_SOLIDS,{operation:'add',components},message);
 function outline(s,{opts,values},kind){
  const v=SHAPE_VALUES[kind],size=kind==='SLAB'?opts.THICKNESS??opts.HEIGHT:opts.HEIGHT,p=points(values,s.ctx),z=has(opts.LEVEL)?num(opts.LEVEL,'LEVEL'):p[0]?.z;if(p.length<2)throw Error('Usage: '+(kind==='SLAB'?'SLAB':'EXTRUDE')+' two corners, or an outline of three points or more [HEIGHT= MATERIAL= LEVEL=]');

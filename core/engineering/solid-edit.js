@@ -29,7 +29,12 @@ function turned(c,tr){const g=c.geometry,tidy=v=>{const l=Math.hypot(v.x,v.y,v.z
 function scaled(c,pivot,k){
  const g=c.geometry,origin=Object.fromEntries(KEYS.map(x=>[x,pivot[x]+(g.origin[x]-pivot[x])*k])),ring=r=>r.map(p=>p.map(v=>v*k));
  if(isPlaced(c))return {...c,geometry:{...g,origin,scale:placedScale(g).map(v=>v*k)}};
- const {ends,...rest}=g;return {...c,geometry:{...rest,origin,heightMm:g.heightMm*k,...(g.kind==='WALL'?{lengthMm:g.lengthMm*k,thicknessMm:g.thicknessMm*k,openings:(g.openings||[]).map(o=>({...o,alongMm:o.alongMm*k,widthMm:o.widthMm*k,sillMm:o.sillMm*k,heightMm:o.heightMm*k}))}:{outline:ring(g.outline),...(g.holes?{holes:g.holes.map(ring)}:{})})}};
+ const {ends,...rest}=g;
+ if(g.kind==='REVOLVE')return {...c,geometry:{...rest,origin,profile:ring(g.profile)}};
+ if(g.kind==='TUBE')return {...c,geometry:{...rest,origin,path:ring(g.path??g.points),radiusMm:g.radiusMm*k,...(g.bendRadiusMm?{bendRadiusMm:g.bendRadiusMm*k}:{})}};
+ if(g.kind==='COIL')return {...c,geometry:{...rest,origin,radiusMm:g.radiusMm*k,heightMm:g.heightMm*k,...(g.wireRadiusMm?{wireRadiusMm:g.wireRadiusMm*k}:{})}};
+ if(g.kind==='MESH_GRID')return {...c,geometry:{...rest,origin,widthMm:g.widthMm*k,depthMm:g.depthMm*k,heightMm:g.heightMm*k}};
+ return {...c,geometry:{...rest,origin,heightMm:g.heightMm*k,...(g.kind==='WALL'?{lengthMm:g.lengthMm*k,thicknessMm:g.thicknessMm*k,openings:(g.openings||[]).map(o=>({...o,alongMm:o.alongMm*k,widthMm:o.widthMm*k,sillMm:o.sillMm*k,heightMm:o.heightMm*k}))}:{outline:ring(g.outline),...(g.holes?{holes:g.holes.map(ring)}:{})})}};
 }
 /** Copies along a direction, in a grid, or turned about a point: every step after the first one. */
 function copySteps(p){
@@ -38,7 +43,7 @@ function copySteps(p){
  for(const {delta,count} of rows){if(!finite(delta)||!Number.isInteger(count)||count<0||count&&!Math.hypot(delta.x,delta.y,delta.z))throw Error('Enter a distance and a number of copies');if(steps.length*(count+1)>MAX_SOLIDS_PER_EDIT)throw Error('At most '+MAX_SOLIDS_PER_EDIT+' copies at a time');steps=Array.from({length:count+1},(_,i)=>steps.map(s=>plus(s,{x:delta.x*i,y:delta.y*i,z:delta.z*i}))).flat();}
  return steps.slice(1).map(d=>c=>moved(c,d));
 }
-const SIZES={WALL:['heightMm','thicknessMm'],SLAB:['heightMm'],EXTRUSION:['heightMm']};
+const SIZES={WALL:['heightMm','thicknessMm'],SLAB:['heightMm'],EXTRUSION:['heightMm'],REVOLVE:['phiLengthDeg','segments'],TUBE:['radiusMm','bendRadiusMm'],COIL:['radiusMm','wireRadiusMm','heightMm','turns'],MESH_GRID:['widthMm','depthMm','heightMm']};
 function assigned(c,values){
  let g=c.geometry,attributes=c.attributes,label=c.label;
  for(const [key,v] of Object.entries(values)){
@@ -47,7 +52,7 @@ function assigned(c,values){
   else if(key==='material'){const {MATERIAL,...rest}=attributes;attributes=clean(v)?{...rest,MATERIAL:clean(v)}:rest;}
   else if(key==='levelMm'){if(!Number.isFinite(v))throw Error('Enter a level');g={...g,origin:{...g.origin,z:v}};}
   else if(key==='scale'){if(!isPlaced(c))continue;if(!(v>0)||!Number.isFinite(v))throw Error('Enter a scale above 0');g={...g,scale:[v,v,v]};}
-  else if(['heightMm','thicknessMm'].includes(key)){if(!isShape(c)||!SIZES[g.kind].includes(key))continue;if(!(v>=MIN_MM))throw Error('Enter a size of 1 mm or more');g={...g,[key]:v};}
+  else if(['heightMm','thicknessMm','radiusMm','wireRadiusMm','bendRadiusMm','widthMm','depthMm','turns','phiLengthDeg','segments'].includes(key)){if(!isShape(c)||!(SIZES[g.kind]||[]).includes(key))continue;if(!(v>0)||!Number.isFinite(v))throw Error('Enter a size above 0');g={...g,[key]:v};}
   else throw Error('Unknown value: '+key);
  }
  return {...c,label,geometry:g,attributes};

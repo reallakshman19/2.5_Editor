@@ -7,5 +7,12 @@ const rows=[
  ['Glass','#bcd9e2',.05,0,.35],['Fabric grey','#7d8288',1],['Fabric blue','#4a6785',1],['Leather brown','#7b4b2f',.6],['Carpet','#8f8a80',1],['Rubber','#33363a',.9],
 ];
 export const NAMED_MATERIALS=Object.freeze(rows.map(([name,color,roughness,metalness=0,opacity=1])=>Object.freeze({name,color,roughness,metalness,opacity})));
-const plain=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase(),byName=new Map(NAMED_MATERIALS.map(m=>[plain(m.name),m]));
+const processRows=[
+ ['Brushed steel','#94a3b8',.34,.55],['Vessel shell','#cbd5e1',.28,.45,.44],['Demister mesh','#cbd5e1',.58,.48,.88,1],
+ ['Water','#0284c7',.14,.05,.84],['Oil','#d97706',.16,.08,.84],['Gas mist','#e2e8f0',.65,0,.38],
+ ['Safety red','#dc2626',.28,.22],['Process amber','#f59e0b',.24,.75],['Dark process steel','#475569',.32,.68],
+];
+export const PROCESS_MATERIALS=Object.freeze(processRows.map(([name,color,roughness,metalness=0,opacity=1,wireframe=0])=>Object.freeze({name,color,roughness,metalness,opacity,wireframe:Boolean(wireframe)})));
+const plain=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase(),byName=new Map(NAMED_MATERIALS.map(m=>[plain(m.name),m])),allByName=new Map([...NAMED_MATERIALS,...PROCESS_MATERIALS].map(m=>[plain(m.name),m]));
 export const namedMaterial=name=>byName.get(plain(name))||null;
+export const anySolidMaterial=name=>allByName.get(plain(name))||null;
