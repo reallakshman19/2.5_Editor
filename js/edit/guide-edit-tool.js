@@ -120,7 +120,7 @@ export function openGuideEditTool({kind,host,hud,renderer,getEngine,selected,sta
   },
   /** A number typed while the tool runs is its value, not a point. */
   typed(text){const key={OFFSET:'distance',FILLET:'radius',CHAMFER:'distance1',ARRAY:'count',SCALE:'factor'}[kind],t=String(text).trim().replace(',','.');if(!key||!/^\d*\.?\d+$/.test(t))return null;changed(key,t);fields();return {ok:true,mode:'value'};},
-  update(state){if(state.draftPoints!==points){points=state.draftPoints||[];seen='';}at=state.currentPreviewPoint;if(state.errors?.length)failure='';draw();say((state.errors||[]).join(' '));},
+  update(state){if(state.draftPoints!==points){points=state.draftPoints||[];seen='';}at=state.currentPreviewPoint;if(state.errors?.length||at?.guide)failure='';draw();say((state.errors||[]).join(' '));},
   finish:list=>meaning(list).op?list:null,
   async commit(list,isCurrent){
    const m=meaning(list.map(p=>p.guide===undefined&&wants(list.slice(0,list.indexOf(p)))==='line'?{...p,guide:onGuide({raw:p}).guide?.id}:p));if(m.problem)throw Error(m.problem);if(!m.op)throw Error('There is no guide line here.');
