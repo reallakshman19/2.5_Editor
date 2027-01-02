@@ -14,7 +14,7 @@ export function openGuideStrip({host,hud}){
   if(plane)strip.fields([{key:'guidePlane',name:'Working plane',title:'The plane the shape lies in',options:[['XY','Flat (XY)'],['XZ','Upright along X (XZ)'],['YZ','Upright along Y (YZ)']],value:state.guidePlane||'XY'},{key:'guidePlaneOffset',label:{XY:'Level (mm)',XZ:'At Y (mm)',YZ:'At X (mm)'}[state.guidePlane]||'Level (mm)',number:true,value:state.guidePlaneOffset??'0'},...(shape==='POLYGON'?[{key:'guideSides',label:'Sides (3 to 64)',number:true,value:state.guideSides??'6'}]:[])]);
   strip.ways(picks?[]:[...(now?.finish&&points.length?[{label:'Finish',run:()=>void hud().toolActions()?.finish?.()}]:[]),...(points.length?[{label:'Undo last point',run:()=>void hud().toolActions()?.undo?.()}]:[])]);
   if(state.errors?.length)return strip.say(state.errors.join(' '),'problem');
-  const steps=STEPS[shape];strip.say(picks?(PICKS[at.activeTool]||'Click the part.')+' Esc ends it.':steps[Math.min(points.length,steps.length-1)]+(far>.05?' '+mm(far)+'.':'')+(points.length?'':' It is a guide line, not a pipe. Esc finishes.'));
+  const steps=STEPS[shape];strip.say(picks?(PICKS[at.activeTool]||'Click the guide line to change; its form then asks for the values.')+' Esc ends it.':steps[Math.min(points.length,steps.length-1)]+(far>.05?' '+mm(far)+'.':'')+(points.length?'':' It is a guide line, not a pipe. Esc finishes.'));
  }
  update();return {update,close(){if(closed)return;closed=true;strip.destroy();}};
 }

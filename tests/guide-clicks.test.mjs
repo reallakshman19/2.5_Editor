@@ -95,7 +95,9 @@ test('Finish makes the run also when the mouse moves on meanwhile',async()=>{
  t.hud.showSplineMode();for(const p of [[0,0],[1000,1000],[2000,0]])await t.click(...p);const made=t.hud.toolActions().finish();t.move(-2000,1500);await made;assert.equal(t.guides().length,1);t.destroy();
 });
 test('a tool that waits for a part says so in the strip',async()=>{
- const t=model(LINES);t.tool('EXPLODE');await t.until(()=>/take apart/.test(t.hint()),'the words');assert.equal(t.actions(),'cancel');t.hud.cancel();assert.equal(t.actions(),null);t.destroy();
+ const t=model(LINES);t.tool('EXPLODE');await t.until(()=>/take apart/.test(t.hint()),'the words');assert.equal(t.actions(),'cancel');t.hud.cancel();assert.equal(t.actions(),null);
+ // In a side view a guide tool waits for its line and opens the typed form.
+ t.hud.activateModifyTool('TRIM');await t.until(()=>/its form then asks/.test(t.hint()),'the words');t.destroy();
 });
 test('what was clicked is a macro line that does the same',async()=>{
  const {executeMacroAsync}=await import('../macro/macro-engine.js'),rows=[...CROSS.slice(0,6),['l','LINE',[P(-2000,-2000),P(-1000,-1500)]]];
