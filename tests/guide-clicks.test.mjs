@@ -43,7 +43,7 @@ test('pipes cut guide lines too, and one step takes an edit back',()=>{
 function model(rows){
  const engine=engineWith(rows),stage=new Node('div'),container=new Node('div'),canvas=Object.assign(new Node('canvas'),{clientHeight:1000,clientWidth:1000});container.append(canvas);container.closest=()=>null;let hud=null,selected=null,said='',form=null;
  const camera=new THREE.OrthographicCamera(-5,5,5,-5,.1,1000);camera.position.set(0,100,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.updateMatrixWorld();
- const renderer={_camera:camera,_isCadMode:false,_renderer:{domElement:canvas},getThree:()=>THREE,constructionPlaneForView:()=>'XY',pickPlane:(x,y,z)=>P(x*5000,y*5000,z),pickConstructionPlane:(x,y,plane,at)=>P(x*5000,y*5000,at),pick:()=>null,addOverlayGroup(){},removeOverlayGroup(){},invalidatePresentation(){},clearSnapGlyph(){},setSnapGlyph(){}};
+ const renderer={_camera:camera,_isCadMode:false,_renderer:{domElement:canvas},getThree:()=>THREE,constructionPlaneForView:()=>'XY',pickPlane:(x,y,z)=>P(x*5000,y*5000,z?.z??z),pickConstructionPlane:(x,y,plane,at)=>P(x*5000,y*5000,at),pick:()=>null,addOverlayGroup(){},removeOverlayGroup(){},invalidatePresentation(){},clearSnapGlyph(){},setSnapGlyph(){}};
  const shell={renderer,getRouteEngine:()=>engine,getHudApi:()=>hud,setViewerStatus:t=>{said=t;},cancelTool:()=>hud?.cancel(),getSelectedComponent:()=>selected,getSharedSelection:()=>[],getCatalogueResolver:()=>({library:{rows:()=>[],loadFamily:async()=>{}}}),queryRouteSpatial:async()=>null,queryRoutePorts:async()=>null,getSceneComponents:()=>engine.getState().model.guides,openEngineeringGeometryEdit:(c,op)=>{form=[c?.id,op];},getInlineComponents:()=>[],getDerivedComponents:()=>[]};
  const byId=document.getElementById;document.getElementById=k=>k==='hifi-viewer-stage'?stage:null;createMemberTools(shell);hud=createHudOrchestrator({container,shellApi:shell});hud.getSnapController().setSnapEnabled?.(false);
  const cad={hasDocument:()=>false},tool=createViewerModifyAdapter({cad,hud:()=>hud,model:()=>engine.getState().model,selected:()=>selected,open:(c,op)=>{form=[c?.id,op];},status:t=>{said=t;}});
@@ -88,6 +88,11 @@ test('guide shapes have the strip: plane, level, sides, and one point back',asyn
  await t.type('Sides (3 to 64)','5');await t.click(0,0);assert.ok(t.ways().includes('Undo last point'));assert.equal(t.actions(),'undo,cancel');t.hud.toolActions().undo();assert.match(t.hint(),/Click the centre/);await t.click(0,0);await t.click(2000,0);assert.equal(t.guides()[0].length,6,'five corners');
  assert.equal(t.actions(),'finish,undo,cancel');await t.hud.toolActions().undo();assert.equal(t.guides().length,0);assert.equal(t.hud.getState().draftPoints.length,1,'its centre is there again');
  t.hud.cancel();await t.until(()=>!t.hint(),'no strip');t.hud.showSplineMode();await t.until(()=>t.hint(),'the strip');for(const p of [[0,0],[1000,1000],[2000,0]])await t.click(...p);assert.ok(t.ways().includes('Finish'),t.ways().join());t.hud.toolActions().undo();assert.equal(t.hud.getState().draftPoints.length,2);await t.hud.toolActions().finish();assert.equal(t.guides()[0][0],'SPLINE');t.destroy();
+});
+test('Finish makes the run also when the mouse moves on meanwhile',async()=>{
+ const t=model([]);t.hud.showPolylineMode();for(const p of [[0,0],[3000,0],[3000,2000]])await t.click(...p);assert.equal(t.actions(),'finish,undo,cancel');t.hud.toolActions().undo();const done=t.hud.toolActions().finish();t.move(-2000,1500);await done;
+ const r=t.engine.getState().model.routes;assert.equal(r.length,1);assert.equal(r[0].nodes.length,2);assert.equal(t.hud.getState().mode,'idle');
+ t.hud.showSplineMode();for(const p of [[0,0],[1000,1000],[2000,0]])await t.click(...p);const made=t.hud.toolActions().finish();t.move(-2000,1500);await made;assert.equal(t.guides().length,1);t.destroy();
 });
 test('a tool that waits for a part says so in the strip',async()=>{
  const t=model(LINES);t.tool('EXPLODE');await t.until(()=>/take apart/.test(t.hint()),'the words');assert.equal(t.actions(),'cancel');t.hud.cancel();assert.equal(t.actions(),null);t.destroy();
