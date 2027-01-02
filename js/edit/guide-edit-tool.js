@@ -11,7 +11,7 @@ import {createModelGhost} from './model-ghost.js';
 import {openStrip} from './strip.js';
 import {drawnPoint,mm} from './tool-panel.js';
 const TOOLS={TRIM:['Trim','Trimmed'],EXTEND:['Extend','Extended'],OFFSET:['Offset','Offset copy made'],JOIN:['Join','Joined'],FILLET:['Fillet','Corner rounded'],CHAMFER:['Chamfer','Corner cut'],MIRROR:['Mirror','Mirrored'],ARRAY:['Array','Copied'],SCALE:['Scale','Scaled']};
-const FIRST={distance:null,radius:100,distance1:100,distance2:null,keep:'YES',count:3,factor:''},GONE=0xf87171;
+const FIRST={distance:null,radius:100,distance1:100,distance2:null,keep:'YES',count:3,factor:''},GONE=0xff4d4d;
 export const GUIDE_CLICKS=Object.freeze(Object.keys(TOOLS));
 const given=v=>v!==''&&v!==null;
 const positive=(v,what)=>{if(!(Number(v)>0))throw Error('Enter '+what);return Number(v);};
@@ -96,8 +96,9 @@ export function openGuideEditTool({kind,host,hud,renderer,getEngine,selected,sta
   if(closed)return;const wrong=problem||failure,waits=wants(points),ask=ASKS[kind][waits],now=at&&outcome([...points,at]),count=made?made+' done. ':'';
   strip.ways(typed()?[{label:'Type the values',run(){const form=typed();hud().cancel();if(form)openForm(...form);}}]:[]);if(wrong)return strip.say(wrong,'problem');
   // What the next click would make, or why it would make nothing.
-  const what=now?.problem&&at&&wants([...points,at])===null?' '+now.problem:now?.op?{OFFSET:' '+mm(now.op.distance||0)+' away.',SCALE:' '+now.op.factor+' times as big.',ARRAY:now.op.delta?' '+now.op.count+' copies, '+mm(Math.hypot(now.op.delta.x,now.op.delta.y))+' apart.':''}[kind]||'':'';
-  strip.say(count+(Array.isArray(ask)?ask[Math.min(points.length,1)]:ask||meaning(points).problem||'')+what+(points.length?'':' Esc finishes.'),now?.problem&&waits!=='line'?'ask':'');
+  const last=points.at(-1),moved=!last||!at||Math.hypot(at.x-last.x,at.y-last.y)>modelSnapTolerance(renderer,renderer._camera,canvas.clientHeight,9,at);
+  const what=!moved?'':now?.problem&&at&&wants([...points,at])===null?' '+now.problem:now?.op?{OFFSET:' '+mm(now.op.distance||0)+' away.',SCALE:' '+now.op.factor+' times as big.',ARRAY:now.op.delta?' '+now.op.count+' copies, '+mm(Math.hypot(now.op.delta.x,now.op.delta.y))+' apart.':''}[kind]||'':'';
+  strip.say(count+(Array.isArray(ask)?ask[Math.min(points.length,1)]:ask||meaning(points).problem||'')+what+(points.length?'':' Esc finishes.'),moved&&now?.problem&&waits!=='line'?'ask':'');
  }
  /** The form with typed values of the line at hand, where that kind of line has one. */
  function typed(){const id=points.find(p=>p.guide)?.guide||chosen[0]||first?.id,g=find(id),intent=g&&engineeringModifyIntent(kind,model(),{id,type:'GUIDE'});return intent?.kind==='shared'?[id,intent.operation]:null;}
@@ -105,7 +106,7 @@ export function openGuideEditTool({kind,host,hud,renderer,getEngine,selected,sta
   tool:kind.toLowerCase(),anyLevel:true,get straight(){return ['first','second'].includes(wants(points))&&kind!=='SCALE';},level:()=>guideLevel(find(points[0]?.guide||chosen[0])||{points:[]})??0,
   /** A line is taken where it is clicked, so nothing snaps there. */
   get free(){const w=wants(points);return w==='line'||w==='side'&&given(options.distance);},
-  cursor:list=>{const w=wants(list);return ['first','second'].includes(w)?{prompt:{MIRROR:w==='first'?'Mirror line from':'Mirror line to',ARRAY:w==='first'?'Measure from':'First copy at',SCALE:w==='first'?'Fixed point':'New size'}[kind]}:null;},
+  cursor:list=>{const w=wants(list);return ['first','second'].includes(w)?{...(w==='first'?{kind:'point'}:{}),prompt:{MIRROR:w==='first'?'Mirror line from':'Mirror line to',ARRAY:w==='first'?'Measure from':'First copy at',SCALE:w==='first'?'Fixed point':'New size'}[kind]}:null;},
   points:list=>[null,'value'].includes(wants(list))?list.length:list.length+1,
   next:()=>[],
   pick(p){
@@ -122,6 +123,8 @@ export function openGuideEditTool({kind,host,hud,renderer,getEngine,selected,sta
   typed(text){const key={OFFSET:'distance',FILLET:'radius',CHAMFER:'distance1',ARRAY:'count',SCALE:'factor'}[kind],t=String(text).trim().replace(',','.');if(!key||!/^\d*\.?\d+$/.test(t))return null;changed(key,t);fields();return {ok:true,mode:'value'};},
   update(state){if(state.draftPoints!==points){points=state.draftPoints||[];seen='';}at=state.currentPreviewPoint;if(state.errors?.length||at?.guide)failure='';draw();say((state.errors||[]).join(' '));},
   finish:list=>meaning(list).op?list:null,
+  /** A step was taken back with the right button. */
+  undone(){made=Math.max(0,made-1);seen='';},
   async commit(list,isCurrent){
    const m=meaning(list.map(p=>p.guide===undefined&&wants(list.slice(0,list.indexOf(p)))==='line'?{...p,guide:onGuide({raw:p}).guide?.id}:p));if(m.problem)throw Error(m.problem);if(!m.op)throw Error('There is no guide line here.');
    if(m.op.ids.some(id=>!id))throw Error('There is no guide line here.');

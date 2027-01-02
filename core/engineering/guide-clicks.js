@@ -97,6 +97,8 @@ export function editGuides(model,op,newId){
 }
 function moved(own,op,newId){
  const name={MIRROR:'Mirror',SCALE:'Scale',ARRAY:'Array'}[op.kind],apply=(g,t)=>{try{return transformConstructionGuide(g,t);}catch(e){throw Error(/^Annotation|associative/.test(e.message)?name+' does not work on notes and dimensions.':e.message);}};
+ if(op.kind==='ARRAY'&&!Math.hypot(op.delta.x,op.delta.y,op.delta.z||0))throw Error('The copies would lie on the line itself. Click further away.');
+ if(op.kind==='SCALE'&&op.factor===1)throw Error('The size stays as it is.');
  if(op.kind==='ARRAY')return {gone:[],rows:own.flatMap(g=>Array.from({length:op.count},(_,i)=>copied(apply(g,{kind:'copy',delta:{x:op.delta.x*(i+1),y:op.delta.y*(i+1),z:(op.delta.z||0)*(i+1)}}),newId())))};
  if(op.kind==='SCALE')return {gone:[],rows:own.map(g=>apply(g,{kind:'scale',pivot:op.pivot,factor:op.factor}))};
  if(far(op.from,op.to)<1e-6)throw Error('The two points of the mirror line are the same.');

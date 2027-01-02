@@ -15,11 +15,11 @@ export function createToolActions({store, shellApi, pathOwner, ready, patchDraft
     const back = async () => {
       const at = steps(), was = before.get(at);
       if (!await shellApi.getRouteEngine().undoAsync()) return;
-      before.delete(at);
+      before.delete(at);owner?.undone?.();
       if (store.getState().mode !== state.mode) return;
       if (line) { if (was) patchLine({...was, newLine:!was.routeId, previewPoint:null, awaitingAnchorClick:!was.anchorPoint}); }
       else if (!owner?.pointer) { const list = was || []; carried = before.has(steps()) ? list : null; store.patch({draftPoints:list, ...clear}); }
-      shellApi.setViewerStatus?.('The last point is taken back', 'ok');
+      shellApi.setViewerStatus?.('The last step is taken back', 'ok');
     };
     let undo = more ? back : null, finish = null;
     if (drawn) undo = count ? (spline ? () => patchDraft(undoSplinePoint(store.getState().draft || {})) : undoPolyline) : null;

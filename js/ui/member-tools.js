@@ -18,7 +18,8 @@ export function createMemberTools(shell){
  }
  const openSections=()=>load().then(m=>{const assign=assignment(),current=shell.getSelectedComponent()?.attributes?.['STEEL-SECTION'];m.openSectionCatalogue({selected:current,assign,use:id=>void openProfile(id)});}).catch(failed);
  const host=()=>document.getElementById('hifi-viewer-stage'),common=()=>({host:host(),hud:()=>shell.getHudApi(),renderer:shell.renderer,getEngine:()=>shell.getRouteEngine(),selected:()=>shell.getSelectedComponent(),status});
- const start=open=>()=>whileOpening(load().then(m=>{shell.cancelTool();open(m);}).catch(failed));
+ // The bar beside a picked part steps aside while a tool runs.
+ const start=open=>()=>whileOpening(load().then(m=>{shell.cancelTool();open(m);shell.selectionBar?.()?.refresh();}).catch(failed));
  /** The tools of rooms and objects, by the name of their button. */
  const room=Object.fromEntries([['wall','WALL'],['slab','SLAB'],['extrude','EXTRUSION'],['opening','OPENING']].map(([id,kind])=>[id,start(m=>m.openShapeTool({kind,...common()}))]));
  room.object=start(m=>m.openObjectTool({...common(),readFile:readObjectFile}));room.material=start(m=>m.openMaterialPanel({...common(),selection:()=>shell.getSharedSelection()}));
