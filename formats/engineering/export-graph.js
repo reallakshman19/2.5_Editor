@@ -1,3 +1,4 @@
+import {workspaceName} from '../../core/workspaces/index.js';
 import {remapEquipmentGeometry,remapEquipmentAttributes} from './export-equipment-identity.js';
 import {ADVISORY_SUPPORT_HOST,advisorySupportDeclaration} from '../uxml/advisory-support-exchange.js';
 import {routeRecords} from '../../core/engineering/network-record-index.js';
@@ -9,8 +10,10 @@ import {reconcileEditableUxml} from '../uxml/editable-uxml-export.js';
 
 // Preserve original graph envelopes and topology; add authored records without
 // mutating the source graph or replacing it with a lossy generic projection.
-export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={},mirrorEngineeringAttributes=true,boltSets=false}={}){
- if(model.uxmlSource){const {uxmlSource,...editable}=model;return reconcileEditableUxml(buildEngineeringExportGraph({model:editable,mirrorEngineeringAttributes,boltSets}),uxmlSource,editable);}
+export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[],model={},workspace=null,mirrorEngineeringAttributes=true,boltSets=false}={}){
+ const ws=workspaceName(workspace??model?.workspace);
+ const withWs=g=>{if(ws){g.uxmlDocument={...g.uxmlDocument,header:{...g.uxmlDocument?.header,workspace:ws}};}return g;};
+ if(model.uxmlSource){const {uxmlSource,...editable}=model;return withWs(reconcileEditableUxml(buildEngineeringExportGraph({model:editable,workspace:ws,mirrorEngineeringAttributes,boltSets}),uxmlSource,editable));}
  const protectedNodes=new Map();for(const l of model.connections||[])for(const end of [l.a,l.b]){if(!end?.routeId)continue;if(!protectedNodes.has(end.routeId))protectedNodes.set(end.routeId,new Set());protectedNodes.get(end.routeId).add(end.nodeId);}
  for(const c of model.components||[])for(const end of Object.values(c.metadata?.portRefs||{})){if(!end?.routeId)continue;if(!protectedNodes.has(end.routeId))protectedNodes.set(end.routeId,new Set());protectedNodes.get(end.routeId).add(end.nodeId);}
  const authored=routeModelToComponents(model.routes||[],model.components||[],model.guides||[],null,{trimAtElbows:true,protectedNodes});
@@ -42,7 +45,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
  // No imported envelope means these anchors and components already belong
  // exclusively to this export. Avoid a duplicate graph and renderer projection.
  if(!graph){if(mirrorEngineeringAttributes)for(const c of Object.values(added.components))c.derived={...c.derived,engineeringAttributes:{...c.attributes}};
-  appendAuthoredTopology(added,model,entries.slice(extras.length));return added;}
+  appendAuthoredTopology(added,model,entries.slice(extras.length));return withWs(added);}
  // Preserve the previous imported-envelope merge and collision behavior.
  // Components have distinct IDs, but imported anchor IDs may use arbitrary
  // names. Remap only colliding authored anchor IDs.
@@ -55,7 +58,7 @@ export function buildEngineeringExportGraph({sourceGraph=null,sourceComponents=[
   graph.components[id]={...comp,anchorIds:comp.anchorIds.map(a=>anchors.get(a)),derived:mirrorEngineeringAttributes?{...comp.derived,engineeringAttributes:{...comp.attributes}}:comp.derived};
  }
  appendAuthoredTopology(graph,model,entries.slice(extras.length));
- return graph;
+ return withWs(graph);
 }
 // PCF carries the derived bolt sets. The exporter and the editable-project check must build the
 // same graph, otherwise an untouched file would be rejected as changed.

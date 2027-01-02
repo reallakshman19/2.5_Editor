@@ -1,4 +1,5 @@
 import {PROJECT_FORMAT,PROJECT_VERSION} from '../../core/engineering/project-format.js';
+import {workspaceName} from '../../core/workspaces/index.js';
 import {ADVISORY_SUPPORT_HOST,restoreAdvisorySupport} from './advisory-support-exchange.js';
 import {exactGuideFromDerived,hasExactGuideBasis} from '../../geometry/engineering-guide-exchange.js';
 import {createEmptyRoute,createRouteNode,createRouteSegment} from '../../editor/route-contract.js';
@@ -19,7 +20,7 @@ const role=r=>({RUN_IN:'EP1',RUN_OUT:'EP2',BP:'BRANCH_OUT'}[r]||r);
 const internal=new Set([ADVISORY_SUPPORT_HOST,'SOURCE','ROUTE_ID','SEGMENT_ID','PREV_SEGMENT_ID','NEXT_SEGMENT_ID','ENGINEERING_ATTACHMENT_ID','ENGINEERING-PORTS','ENGINEERING-PORT-REFS','ENGINEERING-ATTACHMENT','ENGINEERING-RESTRAINTS','ENGINEERING-PLACEMENT-STATUS']);
 const fittings=new Set(['NOZZLE','ELBOW','BEND','TEE','EQUAL-TEE','REDUCING-TEE','OLET','REDUCER','REDUCER-CONCENTRIC','REDUCER-ECCENTRIC','VALVE','FLANGE','GASKET','COUPLING','UNION','STRAINER','FILTER']);
 // Only explicit source port links become constraints. Coincidence is not a link.
-export function hydrateEditableUxml({ceg,components},name='UXML',{takeOwnership=false}={}){
+export function hydrateEditableUxml({ceg,components},name='UXML',{takeOwnership=false,fallbackWorkspace=null}={}){
  const routes=[],inline=[],guides=[],connections=[],warnings=[...(ceg.uxmlDocument?.issues||[])],projectionIds=[],managedLinks=[],owners=new Map(),ports=new Map(),occurrences=new Map(),hosts=new Map(),sourcePipes=new Map(),used=new Set(Object.keys(ceg.components||{}));
  for(const c of components){
   const id=String(c.id),record=ceg.components[id],g=c.geometry||{},a=c.attributes||{};
@@ -98,5 +99,7 @@ export function hydrateEditableUxml({ceg,components},name='UXML',{takeOwnership=
  }
  restoreEquipmentShellOwnership(inline,warnings);
  bindImportedElbowCenters({ceg,inline,routes,used,warnings});
- return {project:{format:PROJECT_FORMAT,version:PROJECT_VERSION,name,model:{routes,components:inline,guides,connections,uxmlSource:{version:1,graph:takeOwnership?ceg:structuredClone(ceg),projectionIds,managedLinks}},selection:{ids:[]}},warnings};
+ const rawWs=workspaceName(ceg?.uxmlDocument?.header?.workspace),solidOnly=routes.every(r=>r.segments?.every(s=>['STEEL-MEMBER','CABLE-TRAY','CABLE_TRAY'].includes(s.kind)))&&inline.every(c=>['SHAPE','PLACED-OBJECT','DERIVED-SOLID'].includes(c.type));
+ const ws=rawWs||(fallbackWorkspace==='general-3d'&&solidOnly?'general-3d':null);
+ return {project:{format:PROJECT_FORMAT,version:PROJECT_VERSION,name,...(ws?{workspace:ws}:{}),model:{routes,components:inline,guides,connections,uxmlSource:{version:1,graph:takeOwnership?ceg:structuredClone(ceg),projectionIds,managedLinks}},selection:{ids:[]}},warnings};
 }

@@ -23,7 +23,7 @@ export function renderDesignerProperties(container,component,engine,{isCurrent,o
  root.className='designer-properties';root.dataset.componentId=component.id;
  if(isRoomPart(component)){
   // Walls, slabs and placed objects have their own form; it is loaded on first use.
-  const form=el('div');root.append(el('h3',{WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion'}[g.kind]||'Object'),form);container.append(root);const openTool=includeEquipmentControls?id=>document.getElementById('hifi-tool-'+id)?.click():null;
+  const form=el('div');root.append(el('h3',{WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion',REVOLVE:'Revolve',TUBE:'Tube',COIL:'Coil',MESH_GRID:'Mesh grid'}[g.kind]||'Object'),form);container.append(root);const openTool=includeEquipmentControls?id=>document.getElementById('hifi-tool-'+id)?.click():null;
   void import('../edit/index.js').then(m=>{if(form.isConnected)m.appendShapeEditor(form,component,engine,{isCurrent,onChange,onStatus,getSelectionIds,openTool});}).catch(e=>onStatus?.('The properties could not be loaded: '+e.message,'error'));return;
  }
  // The values themselves stand in the property grid above; here is what else can be done with the part.

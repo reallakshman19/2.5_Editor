@@ -7,11 +7,11 @@ import {sceneXYZ,SCENE_PER_MM} from '../core/engineering/scene-axes.js';
 import {setUserData,themeColor} from '../js/vendor/buildDraftingScene.js';
 import {shapeSolid,shapeProblem,shapeCorners,solidAxes,isWall,wallLine} from '../core/engineering/shape-solid.js';
 import {placedBox,placedCorners,placedScale} from '../core/engineering/placed-object.js';
-import {namedMaterial} from '../core/engineering/named-materials.js';
-const PLAIN=new Set(['MonochromeTechnical','HighContrastReview']),DEFAULTS={WALL:'Plaster',SLAB:'Concrete',EXTRUSION:'White laminate'};
+import {namedMaterial,anySolidMaterial} from '../core/engineering/named-materials.js';
+const PLAIN=new Set(['MonochromeTechnical','HighContrastReview']),DEFAULTS={WALL:'Plaster',SLAB:'Concrete',EXTRUSION:'White laminate',REVOLVE:'Brushed steel',TUBE:'Brushed steel',COIL:'Brass',MESH_GRID:'Demister mesh'};
 /** A new material for a name in the list; without one the colour given here. */
 export function surface(name,theme,fallback=0xb6bcc4){
- const m=namedMaterial(name),color=PLAIN.has(theme)?themeColor(theme,'generic'):m?.color??fallback,out=new THREE.MeshStandardMaterial({color,roughness:m?.roughness??.7,metalness:m?.metalness??0,...(m?.opacity<1?{transparent:true,opacity:m.opacity,depthWrite:false}:{})});
+ const m=anySolidMaterial(name),color=PLAIN.has(theme)?themeColor(theme,'generic'):m?.color??fallback,out=new THREE.MeshStandardMaterial({color,roughness:m?.roughness??.7,metalness:m?.metalness??0,wireframe:Boolean(m?.wireframe),...(m?.opacity<1?{transparent:true,opacity:m.opacity,depthWrite:false,side:THREE.DoubleSide}:{})});
  if(m)out.userData.materialName=m.name;return out;
 }
 function solidGeometry(positionsMm,indices,basis){
@@ -41,7 +41,7 @@ function lines(points,color,comp,warning){
  const line=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color}));setUserData(line,comp);const root=new THREE.Group();root.add(line);setUserData(root,comp);if(warning)root.userData.geometryWarning=warning;return root;
 }
 const ringPairs=ring=>ring.flatMap((p,i)=>[p,ring[(i+1)%ring.length]]);
-const inkOf=(name,theme)=>{const m=!PLAIN.has(theme)&&namedMaterial(name);return m&&!['NavisDark','DraftDark','Blueprint'].includes(theme)?new THREE.Color(m.color).multiplyScalar(.45).getHex():themeColor(theme,'generic');};
+const inkOf=(name,theme)=>{const m=!PLAIN.has(theme)&&anySolidMaterial(name);return m&&!['NavisDark','DraftDark','Blueprint'].includes(theme)?new THREE.Color(m.color).multiplyScalar(.45).getHex():themeColor(theme,'generic');};
 
 export function buildShape(comp,theme,view='solid'){
  const g=comp.geometry||{},solid=shapeSolid(comp),name=comp.attributes?.MATERIAL||DEFAULTS[g.kind],ink=inkOf(name,theme);
@@ -49,7 +49,7 @@ export function buildShape(comp,theme,view='solid'){
   const problem=shapeProblem(comp);let path=null;try{path=isWall(comp)?wallLine(comp):null;}catch{/* nothing to draw */}
   if(path)return lines(path,ink,comp,problem);const c=solid&&shapeCorners(comp);return c?lines(ringPairs(c.slice(0,c.length/2)),ink,comp,problem):null;
  }
- const geometry=solidGeometry(solid.positions,solid.indices,isWall(comp)?'Wall with openings':'Outline with height');if(!geometry)return null;
+ const basis=solid.basis||(isWall(comp)?'Wall with openings':'Outline with height'),geometry=solidGeometry(solid.positions,solid.indices,basis);if(!geometry)return null;
  const extra=isWall(comp)?windowParts(g):{frames:[],panes:[]},root=new THREE.Group();
  const part=(list,basis)=>{const b=boxes(list,solid.axes);return solidGeometry(b.positions,b.indices,basis);};
  if(view==='draft'){

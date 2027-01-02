@@ -2,9 +2,10 @@
 // with height, thickness and openings; a slab or extrusion is a flat outline with holes and a height.
 // Everything is in model millimetres; the record keeps its own axes, so it can stand at any angle.
 import {perforatedPolygonSection} from '../../geometry/support-polygon-prism.js';
+import {parametricProblem,parametricSolid,parametricCorners} from './shape-solid-parametric.js';
 export const SHAPE='SHAPE';
-export const SHAPE_KINDS=Object.freeze(['WALL','SLAB','EXTRUSION']);
-export const SHAPE_WORDS=Object.freeze({WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion'});
+export const SHAPE_KINDS=Object.freeze(['WALL','SLAB','EXTRUSION','REVOLVE','TUBE','COIL','MESH_GRID']);
+export const SHAPE_WORDS=Object.freeze({WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion',REVOLVE:'Revolve',TUBE:'Tube',COIL:'Coil',MESH_GRID:'Mesh grid'});
 export const OPENING_KINDS=Object.freeze(['DOOR','WINDOW','OPENING']);
 export const OPENING_WORDS=Object.freeze({DOOR:'Door',WINDOW:'Window',OPENING:'Opening'});
 export const MIN_MM=1;
@@ -62,13 +63,16 @@ function sections(g){
 }
 export const shapeProblem=c=>{
  const g=c?.geometry||{};if(!isShape(c)||!SHAPE_KINDS.includes(g.kind))return 'Unknown shape';if(!solidAxes(g))return 'Position or direction missing';
+ if(['REVOLVE','TUBE','COIL','MESH_GRID'].includes(g.kind))return parametricProblem(g);
  if(g.kind==='WALL'){for(const [k,w] of [['lengthMm','length'],['heightMm','height'],['thicknessMm','thickness']])if(!positive(g[k]))return 'Enter a wall '+w+' of 1 mm or more';const p=openingProblem(g);if(p)return p;}
  else if(!positive(g.heightMm))return 'Enter a height of 1 mm or more';
  return sections(g)?'':g.kind==='WALL'?'The wall can not be built with these sizes':'The outline crosses itself, or a hole is not inside it';
 };
 /** Vertices (model directions, relative to the origin, mm) and triangles, with the exact volume and surface. */
 export function shapeSolid(c){
- const g=c?.geometry||{},axes=isShape(c)&&solidAxes(g),s=axes&&sections(g);if(!s)return null;
+ const g=c?.geometry||{},axes=isShape(c)&&solidAxes(g);if(!axes)return null;
+ if(['REVOLVE','TUBE','COIL','MESH_GRID'].includes(g.kind))return parametricSolid(c,axes);
+ const s=sections(g);if(!s)return null;
  const [a,b]=s.caps,N=a.points.length,positions=new Float64Array(N*6),indices=[],box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
  s.caps.forEach((cap,k)=>cap.points.forEach((p,i)=>{const l=s.at(p,s.depths[k]);for(let j=0;j<3;j++){box[j]=Math.min(box[j],l[j]);box[j+3]=Math.max(box[j+3],l[j]);}const q=(k*N+i)*3;for(const [n,m] of [[0,'x'],[1,'y'],[2,'z']])positions[q+n]=l[0]*axes.x[m]+l[1]*axes.y[m]+l[2]*axes.z[m];}));
  const put=(i,j,k)=>s.turned?indices.push(i,k,j):indices.push(i,j,k);
@@ -79,7 +83,9 @@ export function shapeSolid(c){
 }
 /** Box and corners of any solid record in model millimetres, for snapping, selecting and measuring. */
 export function shapeCorners(c){
- const g=c?.geometry||{},axes=isShape(c)&&solidAxes(g),s=axes&&sections(g);if(!s)return null;
+ const g=c?.geometry||{},axes=isShape(c)&&solidAxes(g);if(!axes)return null;
+ if(['REVOLVE','TUBE','COIL','MESH_GRID'].includes(g.kind))return parametricCorners(g,axes,localToModel);
+ const s=sections(g);if(!s)return null;
  return s.caps.flatMap((cap,k)=>(cap.rings?cap.rings[0]:cap.points.map((_,i)=>i)).map(i=>localToModel(g,axes,s.at(cap.points[i],s.depths[k]))));
 }
 /** The two ends of the line a wall stands on. */
@@ -93,4 +99,4 @@ export function outlineGeometry(kind,points,heightMm,holes=[]){
  const o=points[0],local=ring=>ring.map(p=>[p.x-o.x,p.y-o.y]);
  return {kind,origin:{x:o.x,y:o.y,z:o.z},xAxis:{x:1,y:0,z:0},zAxis:{x:0,y:0,z:1},heightMm,outline:local(points),...(holes.length?{holes:holes.map(local)}:{})};
 }
-export const shapeRecord=(id,geometry,{name,group,material}={})=>({id,type:SHAPE,label:name||SHAPE_WORDS[geometry.kind],geometry,attributes:{NAME:name||SHAPE_WORDS[geometry.kind],GROUP:group||{WALL:'Walls',SLAB:'Slabs',EXTRUSION:'Objects'}[geometry.kind],...(material?{MATERIAL:material}:{})},metadata:{}});
+export const shapeRecord=(id,geometry,{name,group,material}={})=>({id,type:SHAPE,label:name||SHAPE_WORDS[geometry.kind],geometry,attributes:{NAME:name||SHAPE_WORDS[geometry.kind],GROUP:group||{WALL:'Walls',SLAB:'Slabs',EXTRUSION:'Objects',REVOLVE:'Objects',TUBE:'Objects',COIL:'Objects',MESH_GRID:'Objects'}[geometry.kind]||'Objects',...(material?{MATERIAL:material}:{})},metadata:{}});

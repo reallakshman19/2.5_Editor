@@ -165,7 +165,7 @@ async function openTextModel(textOrBytes, sourceName = 'text-model') {
     if(file&&isUxml)text=file;
     if(!current())return [];
     if(isUxml){
-      const result=await uxmlToCegWithCatalogue(text,{name:sourceName},_masterDbResolver),hydrated=hydrateEditableUxml(result,sourceName,{takeOwnership:true});(await damaged()).refuseEmptyModel(hydrated.project.model);
+      const result=await uxmlToCegWithCatalogue(text,{name:sourceName},_masterDbResolver),hydrated=hydrateEditableUxml(result,sourceName,{takeOwnership:true,fallbackWorkspace:_engineeringWorkspace?.workspace?.()});(await damaged()).refuseEmptyModel(hydrated.project.model);
       if(!current()||!await _engineeringWorkspace.restoreProject({...hydrated,takeFreshUxmlModelOwnership:true,restoreMeta:{sourceName,sourceType:'uxml'},sourceCurrent:current})||!current())return [];
       const tag=rawContainer&&rawContainer.format!=='PLAIN'?` [${rawContainer.format}]`:'';
       setViewerStatus((hydrated.warnings.length?hydrated.warnings.join('; '):result.components.length+' UXML components loaded into editable model')+tag,hydrated.warnings.length?'active':'ok');

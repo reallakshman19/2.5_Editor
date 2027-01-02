@@ -46,7 +46,7 @@ const usedIn=new WeakMap();
 
 /** One part of the view with its record. */
 function locate(model,routes,index,c){
- const ref=index.get(c.id),route=ref?.routeId?routes.get(ref.routeId):null,steel=Boolean(route&&isSteelRoute(route));if(!route)return {id:c.id,c,ref:ref||null,route:null,record:null,kind:isRoomPart(c)?({WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion'}[c.geometry?.kind]||'Object'):isVisualRouteCorner(c)?'Corner without elbow':kindName(c.type,{subtype:c.attributes?.SUBTYPE})};
+ const ref=index.get(c.id),route=ref?.routeId?routes.get(ref.routeId):null,steel=Boolean(route&&isSteelRoute(route));if(!route)return {id:c.id,c,ref:ref||null,route:null,record:null,kind:isRoomPart(c)?({WALL:'Wall',SLAB:'Slab',EXTRUSION:'Extrusion',REVOLVE:'Revolve',TUBE:'Tube',COIL:'Coil',MESH_GRID:'Mesh grid'}[c.geometry?.kind]||'Object'):isVisualRouteCorner(c)?'Corner without elbow':kindName(c.type,{subtype:c.attributes?.SUBTYPE})};
  const entity=route.engineering?.[routeDependencies(route).attachments.get(ref.id)]||null,segment=entity?null:routeSegment(route,ref.id),record=entity||segment;
  const kind=steel?isTrayMember(c.attributes)?'Cable tray':steelKind({route,a:route.nodes[0],b:route.nodes.at(-1)}):segment&&(!segment.kind||segment.kind==='PIPE')?'Pipe':kindName(c.type,{subtype:record?.payload?.subtype??c.attributes?.SUBTYPE});
  return {id:c.id,c,ref,route,routeId:route.id,record,entity,segment,steel,kind,pipe:kind==='Pipe'};

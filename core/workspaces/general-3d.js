@@ -11,13 +11,13 @@ export default {
  // In these menus only the named entries are offered, also when a later version adds more.
  only:{
   '#hifi-menu-check':['#hifi-btn-engineering-inventory','#hifi-btn-engineering-diagnostics'],
-  '#hifi-menu-export':['#hifi-btn-export-glb','#hifi-btn-export-dxf','#hifi-btn-export-dxf+.hifi-btn','#hifi-btn-save-dwg','#hifi-btn-export-pdf','#hifi-btn-export-steel','#hifi-btn-cancel-native-exports'],
+  '#hifi-menu-export':['#hifi-btn-export-glb','#hifi-btn-export-dxf','#hifi-btn-export-dxf+.hifi-btn','#hifi-btn-save-dwg','#hifi-btn-export-pdf','#hifi-btn-export-uxml','#hifi-btn-export-steel','#hifi-btn-cancel-native-exports'],
  },
  hide:[
   '[data-overlay=support-symbols]',
   '#hifi-stage-top-left .designer-context-menu','[data-section=linked-model-views]',
   '#hifi-viewer-inspector [data-section=advanced-engineering-properties]','#hifi-viewer-inspector [data-section=connections-and-component-operations]',
-  ...['reroute-pipe','edit-attachment','topofix','catalogue','fit-branch','isolate-branch','export-uxml'].map(id=>`.three-edit-toolbar [data-command-id="3d.${id}"]`),
+  ...['reroute-pipe','edit-attachment','topofix','catalogue','fit-branch','isolate-branch'].map(id=>`.three-edit-toolbar [data-command-id="3d.${id}"]`),
  ],
  names:{'hifi-btn-engineering-inventory':'Quantities','hifi-btn-engineering-diagnostics':'Contacts','hifi-btn-export-steel':'Export profiles'},
 };
