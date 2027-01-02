@@ -10,6 +10,8 @@ export {openBranchConnectionTool} from './branch-connection-tool.js';
 export {openProductionTeeTool,resolveTeeRunPick} from './production-tee-tool.js';
 export {openMeasureTool} from './measure-tool.js';
 export {openNoteTool} from './note-tool.js';
+export {openGuideEditTool} from './guide-edit-tool.js';
+export {openGuideStrip} from './guide-strip.js';
 export {openObjectTool} from './object-tool.js';
 export {openArrayPanel} from './array-panel.js';
 export {appendSpecificationEditor} from '../ui/engineering-specification-editor.js';

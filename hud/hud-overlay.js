@@ -3,14 +3,12 @@ import {lastOptions,keepOptions} from '../js/ui/last-options.js';
 import {candidateOptions} from './engineering-elevation-selection.js';
 import { formatMm, formatPt, formatProvenanceLabel } from './hud-format.js';
 import { polylineSegmentTableRows } from './hud-polyline-professional.js';
-import { splinePointTableRows } from './hud-spline-professional.js';
 import { buildCadToolViewSpec } from './hud-cad-schema.js';
 import {
   escHtml as esc,
   fieldRowHtml as fieldRow,
   infoStripHtml as infoStrip,
   segmentTableHtml as segmentTable,
-  pointTableHtml as pointTable,
   actionsBarHtml as actionsBar,
   headerBarHtml,
   renderCadSpecHtml,
@@ -20,24 +18,14 @@ import {
 const TOOL_COLOR = {
   'line-draw':        '#3b82f6',
   'polyline-draw':    '#3b82f6',
-  'spline-draw':      '#3b82f6',
-  'circle-draw':      '#10b981',
-  'arc-draw':         '#f97316',
-  'planar-guide': '#10b981',
   'insert-component': '#a78bfa',
-  'modify-tool':      '#f59e0b',
   'idle':             '#64748b',
 };
 
 const TOOL_TITLE = {
   'line-draw':        'LINE DRAW',
   'polyline-draw':    'POLYLINE',
-  'spline-draw':      'SPLINE GUIDE',
-  'circle-draw':      'CIRCLE',
-  'arc-draw':         'ARC DRAW',
-  'planar-guide':'PLANAR GUIDE',
   'insert-component': 'INSERT',
-  'modify-tool':      'MODIFY',
   'idle':             'MESSAGE',
 };
 // The tools whose values are typed beside the mouse: js/cursor.
@@ -45,20 +33,18 @@ const ASKED_AT_CURSOR=new Set(['draw:line','draw:polyline','draw:rectangle','dra
 /** What is rarely changed waits behind one line, so that the form is short; it stays open for whoever opens it. The insert
  * form is opened to enter sizes by hand, so there the sizes are shown until somebody folds them away. */
 const moreHtml=(rows,key='more')=>rows?`<details class="hud-more" data-keep="${key}"${lastOptions('hud',{more:false,sizes:true,box:false})[key]?' open':''}><summary>More options</summary><div class="hud-fields-section">${rows}</div></details>`:'';
+/** Tools with a strip at the top of the view: js/edit/guide-strip.js and the tools of their own. */
+const IN_STRIP = new Set(['external-edit','planar-guide','circle-draw','arc-draw','spline-draw','modify-tool']);
 const INSERT_TITLE  = { VALVE:'VALVE', FLANGE:'FLANGE', ELBOW:'ELBOW', TEE:'TEE', REDUCER:'REDUCER', SUPPORT:'SUPPORT' };
-const MODIFY_TITLE  = { MOVE:'MOVE', STRETCH:'STRETCH', ROTATE:'ROTATE', BREAK:'BREAK', DELETE:'DELETE' };
 
 function legacyHeaderHtml(state) {
   const mode = state.mode || 'idle';
   const ac   = TOOL_COLOR[mode] || '#64748b';
   const ins  = state.insertContext?.component;
-  const tool = state.activeTool;
 
   let title = TOOL_TITLE[mode] || 'OPTIONS';
   let icon=hudIconKey(mode.replace(/-draw$/,''));
-  if(mode==='planar-guide'){icon=hudIconKey(state.guideType);title=String(state.guideType||'PLANAR GUIDE');}
   if(mode==='insert-component'&&ins){title=INSERT_TITLE[ins]||ins;icon=hudIconKey(ins);}
-  if((mode==='modify-tool'||mode==='external-edit')&&tool){title=String(MODIFY_TITLE[tool]||tool).replaceAll('-',' ').toUpperCase();icon=hudIconKey(tool);}
   return headerBarHtml(icon, title, ac, '');
 }
 
@@ -157,73 +143,6 @@ function polylineDraftHtml(state) {
     + actionsBar([{ label:'Add', action:'poly-add', primary:true }, { label:'Undo', action:'poly-undo' }, { label:'Close', action:'poly-close' }, { label:'Finish', action:'poly-finish', primary:true }, { label:'Esc', action:'cancel', danger:true }], ac);
 }
 
-function splineDraftHtml(state) {
-  const draft = state.draft || {};
-  const pts = draft.points || state.draftPoints || [];
-  const rows = splinePointTableRows(draft);
-  const ac = TOOL_COLOR['spline-draw'];
-  if (!draft.currentPoint) return infoStrip(['Start', 'Click canvas to set first control point']) + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
-  return '<div class="hud-fields-section">'
-    + fieldRow([{ id:'axis', label:'Axis', type:'seg', opts:['X','Y','Z'], val: draft.axis || 'X', flex:1 }, { id:'sign', label:'Dir', type:'seg', opts:['+','−'], val: (draft.sign >= 0 ? '+' : '−'), flex:1 }])
-    + fieldRow([{ id:'lengthMm', label:'Length mm', type:'number', val: String(draft.lengthMm || ''), flex:2 }, { id:'pipelineRef', label:'Guide Ref', type:'text', val: draft.pipelineRef || '', flex:3 }])
-    + fieldRow([{ id:'commandText', label:'Input', type:'text', val: draft.commandText || '', flex:1 }])
-    + '</div>'
-    + infoStrip(['Pts', String(pts.length), 'Current', formatPt(draft.currentPoint), 'Preview', formatPt(draft.previewPoint), 'Type', 'SPLINE guide'])
-    + pointTable(rows)
-    + actionsBar([{ label:'Add', action:'spline-add', primary:true }, { label:'Undo', action:'spline-undo' }, { label:'Clear', action:'spline-clear' }, { label:'Finish', action:'spline-finish', primary:true }, { label:'Esc', action:'cancel', danger:true }], ac);
-}
-
-function constructionPlaneFields(state){return fieldRow([{id:'guidePlane',label:'Working plane',type:'select',opts:['XY','XZ','YZ'],val:state.guidePlane||'XY',flex:1},{id:'guidePlaneOffset',label:'Plane at (mm)',type:'number',val:state.guidePlaneOffset??'',flex:1}]);}
-function circleDraftHtml(state) {
-  const pts = state.draftPoints || [];
-  const ac = TOOL_COLOR['circle-draw'];
-  return constructionPlaneFields(state)+`<div class="hud-fields-section">${fieldRow([{ id:'step', label:'Step', type:'badge', val: pts.length === 0 ? '1 / 2' : '2 / 2', flex:1 }])}</div>`
-    + infoStrip(['Action', pts.length === 0 ? 'Click the centre' : 'Click a point on the circle', 'Centre', pts[0] ? `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}` : '—'])
-    + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
-}
-
-function arcDraftHtml(state) {
-  const pts = state.draftPoints || [];
-  const ac = TOOL_COLOR['arc-draw'];
-  let step = '1 / 3', info = ['Action', 'Click the centre'];
-  if (pts.length === 1) { step = '2 / 3'; info = ['Action', 'Click where the arc starts', 'Centre', `${Math.round(pts[0].x)}, ${Math.round(pts[0].y)}`]; }
-  else if (pts.length >= 2) {
-    const r = Math.round(Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y, (pts[1].z || 0) - (pts[0].z || 0)));
-    step = '3 / 3'; info = ['Action', 'Click where the arc ends', 'Radius', `${r} mm`];
-  }
-  return constructionPlaneFields(state)+`<div class="hud-fields-section">${fieldRow([{ id:'step', label:'Step', type:'badge', val: step, flex:1 }])}</div>`
-    + infoStrip(info)
-    + actionsBar([{ label:'Esc', action:'cancel', danger:true }], ac);
-}
-
-function planarGuideHtml(state){
- const type=state.guideType,pts=state.draftPoints||[],steps=type==='LINE'?['Start point','End point']:type==='POLYLINE'?['First point','Next point; Finish when complete']:type==='RECTANGLE'?['First corner','Opposite corner']:type==='POLYGON'?['Centre','A corner']:['Centre','End of the first axis','How wide it is across that'];
- return (!['LINE','POLYLINE'].includes(type)?constructionPlaneFields(state):'')+(type==='POLYGON'?`<div class="hud-fields-section">${fieldRow([{id:'guideSides',label:'Sides (3–64)',type:'number',val:state.guideSides??'',flex:1}])}</div>`:'')+infoStrip(['Next',steps[Math.min(pts.length,steps.length-1)],'This is','a guide line, not a pipe'])+actionsBar([...(type==='POLYLINE'?[{label:'Finish',action:'construction-finish',primary:true}]:[]),{label:'Esc',action:'cancel',danger:true}],TOOL_COLOR['planar-guide']);
-}
-const LINES = 'Works on guide lines. ';
-const MODIFY_HINTS = {MOVE:'Click the part to move.', COPY:'Click the part to copy.', ROTATE:'Click the part to turn.', STRETCH:'Click the pipe or member whose end moves.', BREAK:'Click a pipe or a guide line where it is to be cut.', DELETE:'Click the part to delete.', ARRAY:'Click the part to repeat.', SCALE:'Click the guide line or object to scale.', MIRROR:LINES + 'Click the one to mirror.', TRIM:LINES + 'Click the one to shorten.', EXTEND:LINES + 'Click the one to lengthen.', OFFSET:LINES + 'Click the one to copy at a distance.', JOIN:LINES + 'Click the first of the two.', FILLET:LINES + 'Click the first line of the corner to round.', CHAMFER:LINES + 'Click the first line of the corner to cut.', EXPLODE:LINES + 'Click the polyline or shape to take apart.', MATCHPROP:'Click the part whose values are to be copied.'};
-
-function modifyToolHtml(state) {
-  const tool = state.activeTool || '';
-  const draft = state.modifyDraft || {};
-  const ac = TOOL_COLOR['modify-tool'];
-  const say = state.modifyDraft ? 'Click where it goes.' : MODIFY_HINTS[tool] || 'Click the part.';
-
-  let extraFields = '';
-  if (tool === 'ROTATE') {
-    extraFields = `<div class="hud-fields-section">${fieldRow([{ id:'angle', label:'Angle', type:'text', val: draft.angle ?? '90', flex:1 }, { id:'around', label:'Axis', type:'seg', opts:['X','Y','Z'], val: draft.around || 'Z', flex:1 }])}</div>`;
-  } else if (tool === 'MOVE' || tool === 'STRETCH') {
-    extraFields = `<div class="hud-fields-section">${fieldRow([{ id:'snap', label:'Snap', type:'text', val: draft.snap ?? '250 mm', flex:1 }])}</div>`;
-  }
-
-  const actions = tool === 'ROTATE'
-    ? [{ label:'↵ Apply', action:'modify-apply', primary:true }, { label:'Esc', action:'cancel', danger:true }]
-    : tool === 'DELETE'
-    ? [{ label:'↵ Confirm', action:'modify-apply', primary:true }, { label:'Esc', action:'cancel' }]
-    : [{ label:'Esc', action:'cancel', danger:true }];
-  return `<p class="hud-say">${esc(say)} Esc ends it.</p>` + extraFields + actionsBar(actions, ac);
-}
-
 export function createHudOverlay(container, handlers = {}) {
   const dock = container?.querySelector?.('#hifi-stage-top-left') || container?.parentElement?.querySelector?.('#hifi-stage-top-left') || null;
   const stage = container?.closest?.('#hifi-viewer-stage') || container?.parentElement?.closest?.('#hifi-viewer-stage') || container;
@@ -281,17 +200,11 @@ export function createHudOverlay(container, handlers = {}) {
     if (action === 'poly-undo')     return handlers.undoPolylineSegment?.();
     if (action === 'poly-close')    return handlers.closePolyline?.();
     if (action === 'poly-finish')   return handlers.finishPolyline?.();
-    if (action === 'spline-add')    return handlers.addSplinePoint?.();
-    if (action === 'spline-undo')   return handlers.undoSplinePoint?.();
-    if (action === 'spline-clear')  return handlers.clearSpline?.();
     if(action==='construction-mode')return handlers.activateConstruction?.();
-    if(action==='construction-finish')return handlers.finishConstruction?.();
-    if (action === 'spline-finish') return handlers.finishSpline?.();
     if (action === 'commit-insert') return handlers.commitInsert?.();
     if (action === 'rise')          return handlers.commitRise?.();
     if (action === 'drop')          return handlers.commitDrop?.();
     if (action === 'riser-run')     return handlers.commitRiser?.();
-    if (action === 'modify-apply')  return handlers.commitModify?.();
     if (action?.startsWith('cad-')) return handlers.cadAction?.(action);
     if (action?.startsWith('chip-')) return handlers.updateField?.(action.slice(5), el.dataset.val);
     if (action?.startsWith('seg-')) {
@@ -328,8 +241,8 @@ export function createHudOverlay(container, handlers = {}) {
     const cadTool = state.cadToolState?.tool || 'idle';
     // These are the options of the tool in use. Without a tool there is nothing to show: commands go
     // on the command line, and a selection has its own bar.
-    // A shared form beside it says everything itself.
-    const idle = mode === 'external-edit' || mode === 'planar-guide' && Boolean(state.pathOwner) || (isCad ? cadTool === 'idle' : mode === 'idle') && !(state.errors || []).length;
+    // A shared form beside it, or the strip of the tool, says everything itself.
+    const idle = IN_STRIP.has(mode) || (isCad ? cadTool === 'idle' : mode === 'idle') && !(state.errors || []).length;
     // Where the values are asked for at the cursor, the box with the same values is folded to its button.
     const asked=ASKED_AT_CURSOR.has(isCad?(state.cadToolState.family==='draft'?'draw:':'-')+String(cadTool).toLowerCase():mode)&&lastOptions('cursor',{on:true}).on,folded=asked&&!lastOptions('hud',{more:false,sizes:true,box:false}).box&&!(state.errors||[]).length;last=asked?state:null;
     const visible = state.visible !== false && !idle && !folded;
@@ -366,11 +279,6 @@ export function createHudOverlay(container, handlers = {}) {
       if (mode === 'line-draw') body += lineDraftHtml(state)+actionsBar([{label:'Construction line',action:'construction-mode'}],TOOL_COLOR[mode]);
       else if (mode === 'insert-component') body += insertDraftHtml(state);
       else if (mode === 'polyline-draw') body += polylineDraftHtml(state)+actionsBar([{label:'Construction polyline',action:'construction-mode'}],TOOL_COLOR[mode]);
-      else if (mode === 'spline-draw') body += splineDraftHtml(state);
-      else if (mode === 'circle-draw') body += circleDraftHtml(state);
-      else if (mode === 'arc-draw') body += arcDraftHtml(state);
-      else if(mode==='planar-guide')body+=planarGuideHtml(state);
-      else if (mode === 'modify-tool') body += modifyToolHtml(state);
       return body + errors;
     };
     patchHudRoot(root, sKey, buildLegacy, null, state.errors || []);

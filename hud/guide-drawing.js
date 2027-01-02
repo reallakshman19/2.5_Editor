@@ -30,7 +30,7 @@ export function createGuideDrawing({store, shellApi, patchDraft, isCadActive, ow
     if (!payload.ok) { store.patch({errors:payload.errors || []}); trace('SPLINE_COMMIT_FAIL', {errors:payload.errors || []}, false); return; }
     try {
       const engine = shellApi.getRouteEngine?.(), meta = {source:'hud-spline', pipelineRef:payload.pipelineRef || undefined};
-      const isCurrent = () => store.getState().mode === 'spline-draw' && store.getState().draft === state.draft && shellApi.getRouteEngine?.() === engine && !isCadActive();
+      const isCurrent = () => store.getState().mode === 'spline-draw' && store.getState().draft?.points === state.draft.points && shellApi.getRouteEngine?.() === engine && !isCadActive();
       if (engine.executeAsync) { if (!await engine.executeAsync(createCommand(CommandTypes.GUIDE_CREATE, {id:uid('guide'), points:payload.points, guideType:payload.guideType}, meta), {isCurrent})) return; }
       else engine.createGuide(payload.points, payload.guideType, meta);
       store.patch({mode:'idle', draft:null, draftPoints:[], currentPreviewPoint:null, errors:[]});

@@ -52,7 +52,14 @@ export function validateOrientedPlanar(g){
  const turns=edges.map((e,i)=>Math.atan2(dot3(normal,cross3(e,edges[(i+1)%n])),dot3(e,edges[(i+1)%n])));
  return lengths.every(l=>Math.abs(l-lengths[0])<=tol)&&turns.every(a=>Math.abs(a-turns[0])<1e-8)&&Math.abs(Math.abs(turns[0])-2*Math.PI/n)<1e-8;
 }
+/** Guides that a click worked out (core/engineering/guide-clicks.js): changed ones keep their place, new ones follow. */
+function replaceGuides(guides,{id,copyIds,transform:{rows}}){
+ const old=new Set(id),made=new Set(copyIds),next=new Map((rows||[]).map(r=>[r.id,r]));
+ if([...old].some(k=>!guides.some(g=>g.id===k))||guides.some(g=>made.has(g.id))||next.size!==rows?.length||[...made].some(k=>!next.has(k))||rows.some(r=>!old.has(r.id)&&!made.has(r.id)||!r.points?.length||!r.points.every(finite)))throw Error('The guide lines changed. Do it again');
+ return [...guides.flatMap(g=>old.has(g.id)?next.get(g.id)||[]:g),...copyIds.map(k=>next.get(k))];
+}
 export function planGuideEdit(guides,payload){
+ if(payload.transform?.kind==='replace')return replaceGuides(guides,payload);
  const g=guides.find(x=>x.id===payload.id);if(!g)throw Error('Guide no longer exists');
  const op=payload.transform;
  if(!op||typeof op.kind!=='string')throw Error('Choose guide operation');

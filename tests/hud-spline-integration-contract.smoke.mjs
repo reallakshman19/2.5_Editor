@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 // The orchestrator hands the points of guides to guide-drawing.js.
-const orchestrator = fs.readFileSync('hud/hud-orchestrator.js', 'utf8') + fs.readFileSync('hud/guide-drawing.js', 'utf8');
+const orchestrator = fs.readFileSync('hud/hud-orchestrator.js', 'utf8') + fs.readFileSync('hud/guide-drawing.js', 'utf8') + fs.readFileSync('hud/tool-actions.js', 'utf8');
 const overlay = fs.readFileSync('hud/hud-overlay.js', 'utf8');
+const strip = fs.readFileSync('js/edit/guide-strip.js', 'utf8') + fs.readFileSync('hud/tool-actions.js', 'utf8');
 const pkg = fs.readFileSync('package.json', 'utf8');
 
 function mustContain(source, text, label = text) {
@@ -14,30 +15,21 @@ function mustContain(source, text, label = text) {
   'hud-spline-professional.js',
   'createSplineDraft',
   'addSplineAbsolutePoint',
-  'addSplinePoint',
   'undoSplinePoint',
-  'clearSplineDraft',
   'finishSplineDraftPayload',
   'setSplinePreviewPoint',
-  'updateSplineDraftField',
   'SPLINE_POINT_ADDED',
-  'SPLINE_UNDO',
-  'SPLINE_CLEAR',
   'SPLINE_COMMIT',
 ].forEach((text) => mustContain(orchestrator, text, `orchestrator ${text}`));
 
+// Its options are in the strip at the top of the view, not in the box.
 [
-  'splinePointTableRows',
-  'pointTable',
-  'spline-add',
-  'spline-undo',
-  'spline-clear',
-  'spline-finish',
-  'handlers.addSplinePoint',
-  'handlers.undoSplinePoint',
-  'handlers.clearSpline',
-  'handlers.finishSpline',
-].forEach((text) => mustContain(overlay, text, `overlay ${text}`));
+  'SPLINE',
+  'Undo last point',
+  'Finish',
+  'toolActions',
+].forEach((text) => mustContain(strip, text, `strip ${text}`));
+assert.ok(overlay.includes("'spline-draw'") && !overlay.includes('spline-finish'), 'The box of the tool options leaves the spline to its strip');
 
 [
   'test:hud-spline-professional',
